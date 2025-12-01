@@ -375,11 +375,11 @@ export default function Puzzle() {
                 variant="ghost" 
                 onClick={autoSolve}
                 disabled={isAutoSolving || raceMode}
-                className="text-primary hover:bg-primary/20 gap-0.5 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
+                className="text-primary hover:bg-primary/20 gap-1 text-xs h-7 px-2 font-semibold"
                 data-testid="button-auto-solve"
               >
-                <Trophy className="w-2.5 h-2.5" />
-                <span className="hidden sm:inline">Auto</span>
+                <Trophy className="w-3 h-3" />
+                <span>Auto Solve</span>
               </Button>
               <Button 
                 size="sm" 

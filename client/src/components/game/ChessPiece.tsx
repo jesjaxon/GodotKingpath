@@ -1,8 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { PieceType } from '@/lib/chess-logic';
-import { KingSVG, QueenSVG, RookSVG, BishopSVG, KnightSVG, PawnSVG } from './ChessPieceSVG';
+import { PieceType, PIECE_NAMES } from '@/lib/chess-logic';
 
 interface ChessPieceProps {
   type: PieceType;
@@ -11,23 +10,21 @@ interface ChessPieceProps {
   className?: string;
 }
 
-const getPieceSVG = (pieceType: PieceType, color: 'white' | 'black') => {
-  const size = 54;
-  const components: Record<PieceType, React.FC<{ color: 'white' | 'black'; size?: number }>> = {
-    K: KingSVG,
-    Q: QueenSVG,
-    R: RookSVG,
-    B: BishopSVG,
-    N: KnightSVG,
-    P: PawnSVG,
+const getPieceSymbol = (pieceType: PieceType) => {
+  const symbols: Record<PieceType, string> = {
+    K: '♔',
+    Q: '♕',
+    R: '♖',
+    B: '♗',
+    N: '♘',
+    P: '♙',
   };
-  const Component = components[pieceType];
-  return <Component color={color} size={size} />;
+  return symbols[pieceType];
 };
 
 export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent, className }) => {
   const displayType = isKing ? 'K' : type;
-  const isWhitePiece = isCurrent || isKing;
+  const symbol = getPieceSymbol(displayType);
   
   return (
     <motion.div
@@ -40,20 +37,33 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
         className
       )}
     >
-      {/* Piece Background Glow */}
+      {/* Piece Circle Background */}
       <div
         className={cn(
-          "absolute inset-0 rounded-full blur-sm opacity-60",
-          isWhitePiece
-            ? "bg-yellow-400/30"
-            : "bg-slate-600/20"
+          "absolute inset-0 rounded-full flex items-center justify-center",
+          isCurrent || isKing
+            ? "bg-white/30"
+            : "bg-gradient-to-br from-slate-700 to-slate-900"
         )}
       />
 
-      {/* Piece SVG */}
-      <div className="relative z-10">
-        {getPieceSVG(displayType, isWhitePiece ? 'white' : 'black')}
-      </div>
+      {/* Piece Symbol - Uniform sizing */}
+      <span
+        className={cn(
+          "relative z-10 font-bold leading-none drop-shadow-xl",
+          "text-center",
+          // Consistent sizing for all pieces
+          isCurrent ? "text-white text-3xl sm:text-5xl" : isKing ? "text-white text-3xl sm:text-5xl" : "text-white text-3xl sm:text-5xl"
+        )}
+        style={{
+          fontFamily: 'serif',
+          fontWeight: 900,
+          lineHeight: 1,
+          textShadow: '0 3px 6px rgba(0,0,0,0.8)',
+        }}
+      >
+        {symbol}
+      </span>
     </motion.div>
   );
 };

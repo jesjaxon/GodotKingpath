@@ -12,7 +12,8 @@ import {
   BoardState, 
   Position, 
   PieceType,
-  SolverResult
+  SolverResult,
+  PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
 import { RotateCcw, Trophy, ArrowLeft, BrainCircuit, Eye, X } from 'lucide-react';
@@ -368,14 +369,27 @@ export default function Puzzle() {
                     Start: ({gridSize - 1}, 0) - King
                   </span>
                 </div>
-                {solverResult.path.map((pos, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-2 bg-background/50 rounded border border-border/50 text-sm">
-                    <span className="font-mono font-bold text-primary w-8">#{idx + 1}</span>
-                    <span className="text-foreground">
-                      ({pos.row}, {pos.col})
-                    </span>
-                  </div>
-                ))}
+                {solverResult.path.map((pos, idx) => {
+                  const prevPos = idx === 0 ? { row: gridSize - 1, col: 0 } : solverResult.path[idx - 1];
+                  const fromPiece = board[prevPos.row]?.[prevPos.col]?.type;
+                  const toPiece = board[pos.row]?.[pos.col]?.type;
+                  const fromName = fromPiece ? PIECE_NAMES[fromPiece] : 'Unknown';
+                  const toName = toPiece ? PIECE_NAMES[toPiece] : 'Unknown';
+                  
+                  return (
+                    <div key={idx} className="flex items-center gap-2 p-2 bg-background/50 rounded border border-border/50 text-sm">
+                      <span className="font-mono font-bold text-primary w-8">#{idx + 1}</span>
+                      <div className="flex flex-col flex-1">
+                        <span className="text-primary font-medium">
+                          {fromName} → {toName}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          ({prevPos.row}, {prevPos.col}) to ({pos.row}, {pos.col})
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground">

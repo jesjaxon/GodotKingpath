@@ -1,0 +1,89 @@
+TITLE: King’s Path – 6x6 Chess Conversion Puzzle
+
+OBJECTIVE:
+Create a 6x6 grid puzzle game where a single King piece moves across the board and converts every tile it passes over or lands on into a King. The King changes its movement ability based on the piece type located on the tile it last landed on. The goal is to convert all 36 tiles into King tiles in the lowest number of moves and the fastest time.
+
+CORE MECHANICS
+
+The board is a 6x6 grid.
+
+Each tile contains one chess piece type: King, Queen, Rook, Bishop, Knight, or Pawn.
+
+The player's King starts in a corner tile. The starting tile should contain a King.
+
+Only the King moves. No other piece moves.
+
+When the King lands on a tile, that tile converts into a King tile.
+
+Every tile the King travels through during its movement also converts into a King tile, except when moving as a Knight.
+
+Knight movement converts only the landing tile because the Knight move is a jump.
+
+After each move, the King’s movement ability becomes the same as the piece type on the tile it just landed on.
+
+If the King lands on a tile already containing a King, its movement resets to standard King movement (one square in any direction).
+
+The puzzle is solved when all 36 tiles are converted into King tiles.
+
+MOVEMENT RULES
+Standard King Movement
+
+One square in any direction. Only the landing tile converts.
+
+Rook Movement
+
+Straight line horizontally or vertically. Every tile in the line between start and end converts, including the landing tile.
+
+Bishop Movement
+
+Diagonal movement. Every tile in the diagonal path converts.
+
+Queen Movement
+
+Combination of rook and bishop movement. Converts every tile along the movement path.
+
+Knight Movement
+
+L-shaped movement. Only the landing tile converts.
+
+CONVERSION RULES
+
+Every tile the King travels through on a move converts into a King tile.
+
+Exception: Knight movement converts only the landing tile.
+
+Landing on a King tile resets movement ability to standard King movement.
+
+WIN CONDITION
+
+The puzzle is complete when all 36 tiles contain King tiles.
+Scoring should include:
+
+Number of moves
+
+Total time taken
+Ties are broken by fastest time.
+
+UI REQUIREMENTS
+
+Display a 6x6 grid with clear piece icons (no emojis required).
+
+Highlight all legal moves based on the King’s current movement ability.
+
+Animate conversion of path tiles upon each move.
+
+Show current movement ability (King, Queen, Rook, Bishop, Knight).
+
+Display move counter and timer.
+
+When all tiles are Kings, trigger a puzzle complete message and final score.
+
+PUZZLE GENERATION
+
+Fill the 6x6 grid with random chess piece types.
+
+Place the starting King in a corner.
+
+Validate at least one full-board solution by running a reverse solver or basic pathfinding sequence.
+
+Store the grid for use as a puzzle.

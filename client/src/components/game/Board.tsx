@@ -45,7 +45,7 @@ export const Board: React.FC<BoardProps> = ({
         <div className="flex gap-2 mb-2">
           <div className="w-8" /> {/* Spacer for row labels */}
           {Array.from({ length: gridSize }).map((_, c) => (
-            <div key={`col-${c}`} className="w-12 sm:w-16 text-center text-sm font-display text-muted-foreground font-bold">
+            <div key={`col-${c}`} className="w-12 sm:w-16 text-center text-sm font-display text-primary font-bold">
               {colLetters[c]}
             </div>
           ))}
@@ -56,7 +56,7 @@ export const Board: React.FC<BoardProps> = ({
           {/* Row Labels */}
           <div className="flex flex-col gap-2">
             {Array.from({ length: gridSize }).map((_, r) => (
-              <div key={`row-${r}`} className="w-8 h-12 sm:h-16 flex items-center justify-center text-sm font-display text-muted-foreground font-bold">
+              <div key={`row-${r}`} className="w-8 h-12 sm:h-16 flex items-center justify-center text-sm font-display text-primary font-bold">
                 {gridSize - r}
               </div>
             ))}

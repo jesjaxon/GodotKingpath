@@ -35,28 +35,43 @@ export const Board: React.FC<BoardProps> = ({
     setValidMoves(moveSet);
   }, [board, currentPos, currentAbility, isWon]);
 
-  const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+  
+  // Responsive tile size based on grid size
+  const getTileSize = () => {
+    if (typeof window === 'undefined') return 'w-10 h-10';
+    const isMobile = window.innerWidth < 640;
+    if (isMobile) {
+      if (gridSize >= 8) return 'w-6 h-6';
+      if (gridSize >= 7) return 'w-7 h-7';
+      if (gridSize >= 6) return 'w-8 h-8';
+      return 'w-10 h-10';
+    }
+    if (gridSize >= 8) return 'w-10 h-10';
+    if (gridSize >= 7) return 'w-12 h-12';
+    return 'w-16 h-16';
+  };
 
   return (
-    <div className={cn("relative p-4 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
+    <div className={cn("relative p-2 sm:p-4 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl overflow-x-auto", className)}>
       {/* Grid with Labels */}
       <div className="w-fit mx-auto">
         {/* Column Labels */}
-        <div className="flex gap-2 mb-2">
-          <div className="w-8" /> {/* Spacer for row labels */}
+        <div className="flex gap-1 sm:gap-2 mb-1 sm:mb-2">
+          <div className="w-5 sm:w-8" /> {/* Spacer for row labels */}
           {Array.from({ length: gridSize }).map((_, c) => (
-            <div key={`col-${c}`} className="w-12 sm:w-16 text-center text-sm font-display text-primary font-bold">
+            <div key={`col-${c}`} className="w-6 h-6 sm:w-12 sm:h-auto sm:w-16 text-center text-xs sm:text-sm font-display text-primary font-bold flex items-center justify-center">
               {colLetters[c]}
             </div>
           ))}
         </div>
 
         {/* Main Grid with Row Labels */}
-        <div className="flex gap-2">
+        <div className="flex gap-1 sm:gap-2">
           {/* Row Labels */}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1 sm:gap-2">
             {Array.from({ length: gridSize }).map((_, r) => (
-              <div key={`row-${r}`} className="w-8 h-12 sm:h-16 flex items-center justify-center text-sm font-display text-primary font-bold">
+              <div key={`row-${r}`} className="w-5 sm:w-8 h-6 sm:h-12 sm:h-16 flex items-center justify-center text-xs sm:text-sm font-display text-primary font-bold">
                 {gridSize - r}
               </div>
             ))}
@@ -64,7 +79,7 @@ export const Board: React.FC<BoardProps> = ({
 
           {/* Game Grid */}
           <div 
-            className="grid gap-2 w-fit"
+            className="grid gap-1 sm:gap-2 w-fit"
             style={{ 
               gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` 
             }}
@@ -82,8 +97,8 @@ export const Board: React.FC<BoardProps> = ({
                     onClick={() => isValid && onMove({ row: r, col: c })}
                     disabled={!isValid}
                     className={cn(
-                      "w-12 h-12 sm:w-16 sm:h-16 rounded-md flex items-center justify-center relative overflow-hidden",
-                      "transition-all duration-200 border-2",
+                      "w-6 h-6 sm:w-12 sm:h-12 md:w-16 md:h-16 rounded-md flex items-center justify-center relative overflow-hidden",
+                      "transition-all duration-200 border-2 text-xs sm:text-base",
                       
                       // Base State
                       "bg-card border-border/30",

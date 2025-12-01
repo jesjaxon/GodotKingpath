@@ -303,28 +303,29 @@ export default function Puzzle() {
       {/* Overlay for readability */}
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
-      <div className="relative z-10 w-full max-w-4xl flex flex-col items-center">
-        <div className="w-full flex flex-wrap justify-between items-center mb-6 max-w-2xl gap-4">
+      <div className="relative z-10 w-full flex flex-col items-center px-2">
+        {/* Header - Responsive Mobile First */}
+        <div className="w-full flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 sm:mb-6 gap-2">
           <Button 
             variant="ghost" 
             size="sm" 
             onClick={() => setLocation('/')}
-            className="text-muted-foreground hover:text-foreground order-1"
+            className="text-muted-foreground hover:text-foreground text-xs sm:text-sm"
           >
-            <ArrowLeft className="w-4 h-4 mr-2" /> Home
+            <ArrowLeft className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" /> Home
           </Button>
           
-          <h1 className="text-3xl font-display font-bold text-primary text-shadow-glow order-2 w-full sm:w-auto text-center">
+          <h1 className="text-xl sm:text-3xl font-display font-bold text-primary text-shadow-glow text-center order-2">
             King's Path
           </h1>
 
-          <div className="flex items-center gap-2 order-3">
+          <div className="flex items-center gap-1 sm:gap-2 justify-end">
              <Select 
                value={gridSize.toString()} 
                onValueChange={(val) => setGridSize(parseInt(val))}
                disabled={isSolving || raceMode}
              >
-              <SelectTrigger className="w-[100px] bg-card/50 border-primary/20">
+              <SelectTrigger className="w-[80px] sm:w-[100px] bg-card/50 border-primary/20 text-xs sm:text-sm">
                 <SelectValue placeholder="Size" />
               </SelectTrigger>
               <SelectContent>
@@ -351,62 +352,68 @@ export default function Puzzle() {
           </div>
         </div>
 
-        {/* Optimal Moves Display & Show Solution Button */}
-        <div className="mb-4 flex items-center gap-3 bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
-          <BrainCircuit className="w-4 h-4 text-primary" />
-          <span className="text-sm font-medium text-primary-foreground/80">
-            Best Possible: 
-          </span>
-          {isSolving ? (
-            <Skeleton className="h-4 w-8 bg-primary/20" />
-          ) : (
-            <span className="text-sm font-bold text-primary">
-              {solverResult ? `${solverResult.moves} moves` : "Searching..."}
+        {/* Optimal Moves Display & Show Solution Button - Mobile Responsive */}
+        <div className="mb-3 sm:mb-4 w-full max-w-2xl flex flex-col sm:flex-row sm:items-center gap-2 bg-primary/10 px-3 sm:px-4 py-2 rounded-lg sm:rounded-full border border-primary/20">
+          <div className="flex items-center gap-2">
+            <BrainCircuit className="w-3 h-3 sm:w-4 sm:h-4 text-primary flex-shrink-0" />
+            <span className="text-xs sm:text-sm font-medium text-primary-foreground/80">
+              Best: 
             </span>
-          )}
+            {isSolving ? (
+              <Skeleton className="h-3 w-6 bg-primary/20" />
+            ) : (
+              <span className="text-xs sm:text-sm font-bold text-primary">
+                {solverResult ? `${solverResult.moves}` : "..."}
+              </span>
+            )}
+          </div>
           
           {!isSolving && solverResult && !isWon && (
-            <div className="ml-auto flex gap-2">
+            <div className="flex gap-1 sm:gap-2 sm:ml-auto">
               <Button 
                 size="sm" 
                 variant="ghost" 
                 onClick={autoSolve}
                 disabled={isAutoSolving || raceMode}
-                className="text-primary hover:bg-primary/20 gap-1"
+                className="text-primary hover:bg-primary/20 gap-0.5 text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
                 data-testid="button-auto-solve"
               >
                 <Trophy className="w-3 h-3" />
-                Auto Solve
+                <span className="hidden sm:inline">Auto Solve</span>
+                <span className="sm:hidden">Auto</span>
               </Button>
               <Button 
                 size="sm" 
                 variant="ghost" 
                 onClick={() => setShowSolution(true)}
-                className="text-primary hover:bg-primary/20 gap-1"
+                className="text-primary hover:bg-primary/20 gap-0.5 text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
               >
                 <Eye className="w-3 h-3" />
-                Show Solution
+                <span className="hidden sm:inline">Show</span>
+                <span className="sm:hidden">View</span>
               </Button>
             </div>
           )}
         </div>
 
-        <GameStats 
-          moves={moves} 
-          time={time} 
-          currentAbility={currentAbility}
-          convertedCount={convertedCount}
-          totalTiles={totalTiles}
-        />
+        <div className="w-full max-w-2xl">
+          <GameStats 
+            moves={moves} 
+            time={time} 
+            currentAbility={currentAbility}
+            convertedCount={convertedCount}
+            totalTiles={totalTiles}
+          />
 
-        <Board 
-          board={board} 
-          currentPos={currentPos} 
-          currentAbility={currentAbility} 
-          onMove={handleMove}
-          isWon={isWon}
-          gridSize={gridSize}
-        />
+          <Board 
+            board={board} 
+            currentPos={currentPos} 
+            currentAbility={currentAbility} 
+            onMove={handleMove}
+            isWon={isWon}
+            gridSize={gridSize}
+          />
+        </div>
       </div>
 
       {/* Solution Side Panel - No Overlay */}

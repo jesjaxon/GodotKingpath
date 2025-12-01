@@ -293,7 +293,7 @@ export default function Puzzle() {
 
   return (
     <div 
-      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background text-foreground relative overflow-hidden"
+      className="min-h-screen w-full flex flex-col items-center justify-center p-2 sm:p-3 bg-background text-foreground relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
         backgroundSize: 'cover',
@@ -303,9 +303,9 @@ export default function Puzzle() {
       {/* Overlay for readability */}
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
-      <div className="relative z-10 w-full flex flex-col items-center px-2">
+      <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
         {/* Header - Responsive Mobile First */}
-        <div className="w-full flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 sm:mb-6 gap-2">
+        <div className="w-full flex flex-col sm:flex-row sm:justify-between sm:items-center mb-2 sm:mb-3 gap-1 sm:gap-2">
           <Button 
             variant="ghost" 
             size="sm" 
@@ -353,7 +353,7 @@ export default function Puzzle() {
         </div>
 
         {/* Optimal Moves Display & Show Solution Button - Mobile Responsive */}
-        <div className="mb-3 sm:mb-4 w-full max-w-2xl flex flex-col sm:flex-row sm:items-center gap-2 bg-primary/10 px-3 sm:px-4 py-2 rounded-lg sm:rounded-full border border-primary/20">
+        <div className="mb-2 sm:mb-2 w-full flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 bg-primary/10 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg sm:rounded-full border border-primary/20 text-xs sm:text-sm">
           <div className="flex items-center gap-2">
             <BrainCircuit className="w-3 h-3 sm:w-4 sm:h-4 text-primary flex-shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-primary-foreground/80">
@@ -396,7 +396,7 @@ export default function Puzzle() {
           )}
         </div>
 
-        <div className="w-full max-w-2xl">
+        <div className="w-full flex-1 flex flex-col items-center justify-center gap-2">
           <GameStats 
             moves={moves} 
             time={time} 
@@ -405,14 +405,16 @@ export default function Puzzle() {
             totalTiles={totalTiles}
           />
 
-          <Board 
-            board={board} 
-            currentPos={currentPos} 
-            currentAbility={currentAbility} 
-            onMove={handleMove}
-            isWon={isWon}
-            gridSize={gridSize}
-          />
+          <div className="flex-1 flex items-center justify-center w-full">
+            <Board 
+              board={board} 
+              currentPos={currentPos} 
+              currentAbility={currentAbility} 
+              onMove={handleMove}
+              isWon={isWon}
+              gridSize={gridSize}
+            />
+          </div>
         </div>
       </div>
 

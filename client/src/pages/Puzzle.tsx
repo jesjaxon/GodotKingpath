@@ -360,11 +360,14 @@ export default function Puzzle() {
           </DrawerHeader>
           
           <div className="px-4 pb-4 overflow-y-auto max-h-[calc(100vh-120px)] space-y-2">
-            <div className="text-sm font-medium text-primary-foreground/80 mb-4">
-              Starting at position: Bottom-Left (0,0)
-            </div>
             {solverResult?.path && solverResult.path.length > 0 ? (
               <div className="space-y-1">
+                <div className="flex items-center gap-3 p-2 bg-primary/20 rounded border border-primary/30 text-sm">
+                  <span className="font-mono font-bold text-primary w-8">#0</span>
+                  <span className="text-foreground font-medium">
+                    Start: ({gridSize - 1}, 0) - King
+                  </span>
+                </div>
                 {solverResult.path.map((pos, idx) => (
                   <div key={idx} className="flex items-center gap-3 p-2 bg-background/50 rounded border border-border/50 text-sm">
                     <span className="font-mono font-bold text-primary w-8">#{idx + 1}</span>

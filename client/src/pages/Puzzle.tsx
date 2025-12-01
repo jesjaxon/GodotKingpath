@@ -289,6 +289,7 @@ export default function Puzzle() {
                 <SelectValue placeholder="Size" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="3">3x3 Grid</SelectItem>
                 <SelectItem value="4">4x4 Grid</SelectItem>
                 <SelectItem value="5">5x5 Grid</SelectItem>
                 <SelectItem value="6">6x6 Grid</SelectItem>

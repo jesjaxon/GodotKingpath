@@ -97,8 +97,8 @@ export const Board: React.FC<BoardProps> = ({
                     onClick={() => isValid && onMove({ row: r, col: c })}
                     disabled={!isValid}
                     className={cn(
-                      "w-6 h-6 sm:w-12 sm:h-12 md:w-16 md:h-16 rounded-md flex items-center justify-center relative overflow-hidden",
-                      "transition-all duration-200 border-2 text-xs sm:text-base",
+                      "w-8 h-8 sm:w-14 sm:h-14 md:w-20 md:h-20 rounded-md flex items-center justify-center relative overflow-hidden",
+                      "transition-all duration-200 border-2 text-xs sm:text-lg",
                       
                       // Base State
                       "bg-card border-border/30",

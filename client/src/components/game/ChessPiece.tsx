@@ -11,16 +11,12 @@ interface ChessPieceProps {
 }
 
 export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent, className }) => {
-  // If it's converted (isKing), we show it as a King, 
-  // BUT we might want to show a hint of what it was?
-  // The rules say: "converts into a King tile".
-  // So visually it should look like a King.
-  
-  const symbol = isKing ? FILLED_PIECE_SYMBOLS['K'] : FILLED_PIECE_SYMBOLS[type];
+  // All pieces use filled symbols for consistent look
+  const symbol = FILLED_PIECE_SYMBOLS[isKing ? 'K' : type];
   
   return (
     <div className={cn(
-      "relative flex items-center justify-center w-full h-full text-4xl select-none",
+      "relative flex items-center justify-center w-full h-full text-5xl select-none",
       "transition-colors duration-300",
       className
     )}>
@@ -30,8 +26,7 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
         key={`${type}-${isKing}`} // Re-animate on change
         className={cn(
           "font-serif leading-none drop-shadow-md",
-          isKing ? "text-primary" : "text-foreground/80",
-          isCurrent && "text-background"
+          isCurrent ? "text-white" : isKing ? "text-white" : "text-slate-800"
         )}
       >
         {symbol}

@@ -58,9 +58,9 @@ export const Board: React.FC<BoardProps> = ({
       <div className="w-fit mx-auto">
         {/* Column Labels */}
         <div className="flex gap-1 sm:gap-2 mb-1 sm:mb-2">
-          <div className="w-5 sm:w-8" /> {/* Spacer for row labels */}
+          <div className="w-6 sm:w-10" /> {/* Spacer for row labels */}
           {Array.from({ length: gridSize }).map((_, c) => (
-            <div key={`col-${c}`} className="w-6 h-6 sm:w-12 sm:h-auto sm:w-16 text-center text-xs sm:text-sm font-display text-primary font-bold flex items-center justify-center">
+            <div key={`col-${c}`} className="w-12 sm:w-20 md:w-28 text-center text-xs sm:text-sm font-display text-primary font-bold flex items-center justify-center">
               {colLetters[c]}
             </div>
           ))}
@@ -71,7 +71,7 @@ export const Board: React.FC<BoardProps> = ({
           {/* Row Labels */}
           <div className="flex flex-col gap-1 sm:gap-2">
             {Array.from({ length: gridSize }).map((_, r) => (
-              <div key={`row-${r}`} className="w-5 sm:w-8 h-6 sm:h-12 sm:h-16 flex items-center justify-center text-xs sm:text-sm font-display text-primary font-bold">
+              <div key={`row-${r}`} className="w-6 sm:w-10 h-12 sm:h-20 md:h-28 flex items-center justify-center text-xs sm:text-sm font-display text-primary font-bold">
                 {gridSize - r}
               </div>
             ))}
@@ -97,7 +97,7 @@ export const Board: React.FC<BoardProps> = ({
                     onClick={() => isValid && onMove({ row: r, col: c })}
                     disabled={!isValid}
                     className={cn(
-                      "w-10 h-10 sm:w-16 sm:h-16 md:w-24 md:h-24 rounded-md flex items-center justify-center relative overflow-hidden",
+                      "w-12 h-12 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-md flex items-center justify-center relative overflow-hidden",
                       "transition-all duration-200 border-2 text-xs sm:text-lg",
                       
                       // Base State

@@ -8,12 +8,13 @@ import {
   generateBoard, 
   executeMove, 
   checkWin, 
+  solveBoard,
   BoardState, 
   Position, 
   PieceType 
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Settings, BrainCircuit } from 'lucide-react';
 import { 
   Dialog,
   DialogContent,
@@ -22,6 +23,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 export default function Puzzle() {
@@ -33,10 +42,15 @@ export default function Puzzle() {
   const [time, setTime] = useState(0);
   const [isWon, setIsWon] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
+  
+  // New States
+  const [gridSize, setGridSize] = useState(6);
+  const [optimalMoves, setOptimalMoves] = useState<number | null>(null);
+  const [isSolving, setIsSolving] = useState(false);
 
   // Initialize game
-  const initGame = () => {
-    const { board: newBoard, startPos } = generateBoard();
+  const initGame = (size = gridSize) => {
+    const { board: newBoard, startPos } = generateBoard(size);
     setBoard(newBoard);
     setCurrentPos(startPos);
     setCurrentAbility('K');
@@ -44,11 +58,22 @@ export default function Puzzle() {
     setTime(0);
     setIsWon(false);
     setGameStarted(true);
+    
+    // Trigger solver
+    setOptimalMoves(null);
+    setIsSolving(true);
+    
+    // Use setTimeout to allow UI to render before heavy calculation
+    setTimeout(() => {
+      const solution = solveBoard(newBoard, startPos);
+      setOptimalMoves(solution);
+      setIsSolving(false);
+    }, 100);
   };
 
   useEffect(() => {
-    initGame();
-  }, []);
+    initGame(gridSize);
+  }, [gridSize]);
 
   // Timer
   useEffect(() => {
@@ -82,7 +107,7 @@ export default function Puzzle() {
 
   // Calculate converted count
   const convertedCount = board.flat().filter(t => t.isKing).length;
-  const totalTiles = 36;
+  const totalTiles = gridSize * gridSize;
 
   return (
     <div 
@@ -97,29 +122,61 @@ export default function Puzzle() {
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-4xl flex flex-col items-center">
-        <div className="w-full flex justify-between items-center mb-6 max-w-2xl">
+        <div className="w-full flex flex-wrap justify-between items-center mb-6 max-w-2xl gap-4">
           <Button 
             variant="ghost" 
             size="sm" 
             onClick={() => setLocation('/')}
-            className="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground order-1"
           >
             <ArrowLeft className="w-4 h-4 mr-2" /> Home
           </Button>
           
-          <h1 className="text-3xl font-display font-bold text-primary text-shadow-glow">
+          <h1 className="text-3xl font-display font-bold text-primary text-shadow-glow order-2 w-full sm:w-auto text-center">
             King's Path
           </h1>
 
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={initGame}
-            className="rounded-full hover:bg-primary/20 border-primary/30"
-            title="Restart Puzzle"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </Button>
+          <div className="flex items-center gap-2 order-3">
+             <Select 
+               value={gridSize.toString()} 
+               onValueChange={(val) => setGridSize(parseInt(val))}
+               disabled={isSolving && moves === 0} // Prevent spamming while solving
+             >
+              <SelectTrigger className="w-[100px] bg-card/50 border-primary/20">
+                <SelectValue placeholder="Size" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="4">4x4 Grid</SelectItem>
+                <SelectItem value="5">5x5 Grid</SelectItem>
+                <SelectItem value="6">6x6 Grid</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button 
+              variant="outline" 
+              size="icon" 
+              onClick={() => initGame(gridSize)}
+              className="rounded-full hover:bg-primary/20 border-primary/30"
+              title="Restart Puzzle"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Optimal Moves Display */}
+        <div className="mb-4 flex items-center gap-2 bg-primary/10 px-4 py-2 rounded-full border border-primary/20 animate-in fade-in slide-in-from-top-2">
+          <BrainCircuit className="w-4 h-4 text-primary" />
+          <span className="text-sm font-medium text-primary-foreground/80">
+            Best Possible: 
+          </span>
+          {isSolving ? (
+            <Skeleton className="h-4 w-8 bg-primary/20" />
+          ) : (
+            <span className="text-sm font-bold text-primary">
+              {optimalMoves !== null ? `${optimalMoves} moves` : "Searching..."}
+            </span>
+          )}
         </div>
 
         <GameStats 
@@ -136,11 +193,12 @@ export default function Puzzle() {
           currentAbility={currentAbility} 
           onMove={handleMove}
           isWon={isWon}
+          gridSize={gridSize}
         />
       </div>
 
       {/* Win Dialog */}
-      <Dialog open={isWon} onOpenChange={(open) => !open && initGame()}>
+      <Dialog open={isWon} onOpenChange={(open) => !open && initGame(gridSize)}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex flex-col items-center gap-2">
@@ -152,19 +210,25 @@ export default function Puzzle() {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="grid grid-cols-2 gap-4 py-4">
+          <div className="grid grid-cols-3 gap-4 py-4">
             <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Total Moves</span>
-              <span className="text-2xl font-mono font-bold">{moves}</span>
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Moves</span>
+              <span className="text-xl font-mono font-bold">{moves}</span>
+            </div>
+             <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Best</span>
+              <span className="text-xl font-mono font-bold text-primary">
+                {optimalMoves || "?"}
+              </span>
             </div>
             <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Time Taken</span>
-              <span className="text-2xl font-mono font-bold">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Time</span>
+              <span className="text-xl font-mono font-bold">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
             </div>
           </div>
 
           <DialogFooter className="sm:justify-center">
-            <Button onClick={initGame} className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button onClick={() => initGame(gridSize)} className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
               Play Again
             </Button>
           </DialogFooter>

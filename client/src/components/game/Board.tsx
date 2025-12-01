@@ -11,6 +11,7 @@ interface BoardProps {
   onMove: (to: Position) => void;
   className?: string;
   isWon: boolean;
+  gridSize?: number;
 }
 
 export const Board: React.FC<BoardProps> = ({ 
@@ -19,7 +20,8 @@ export const Board: React.FC<BoardProps> = ({
   currentAbility, 
   onMove, 
   className,
-  isWon
+  isWon,
+  gridSize = 6
 }) => {
   const [validMoves, setValidMoves] = React.useState<Set<string>>(new Set());
 
@@ -36,7 +38,12 @@ export const Board: React.FC<BoardProps> = ({
   return (
     <div className={cn("relative p-4 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
       {/* Grid Background */}
-      <div className="grid grid-cols-6 gap-2 w-fit mx-auto">
+      <div 
+        className="grid gap-2 w-fit mx-auto"
+        style={{ 
+          gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` 
+        }}
+      >
         {board.map((row, r) => (
           row.map((tile, c) => {
             const isCurrent = r === currentPos.row && c === currentPos.col;

@@ -15,7 +15,7 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, BrainCircuit } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, BrainCircuit, Eye } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -55,6 +55,9 @@ export default function Puzzle() {
   const [raceMode, setRaceMode] = useState(false);
   const [botProgress, setBotProgress] = useState(0);
   const [winner, setWinner] = useState<'Player' | 'Bot' | null>(null);
+  
+  // Solution Display
+  const [showSolution, setShowSolution] = useState(false);
 
   // Initialize game
   const initGame = (size = gridSize) => {
@@ -283,8 +286,8 @@ export default function Puzzle() {
           </div>
         </div>
 
-        {/* Optimal Moves Display */}
-        <div className="mb-4 flex items-center gap-2 bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
+        {/* Optimal Moves Display & Show Solution Button */}
+        <div className="mb-4 flex items-center gap-3 bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
           <BrainCircuit className="w-4 h-4 text-primary" />
           <span className="text-sm font-medium text-primary-foreground/80">
             Best Possible: 
@@ -295,6 +298,18 @@ export default function Puzzle() {
             <span className="text-sm font-bold text-primary">
               {solverResult ? `${solverResult.moves} moves` : "Searching..."}
             </span>
+          )}
+          
+          {!isSolving && solverResult && !isWon && (
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              onClick={() => setShowSolution(true)}
+              className="ml-auto text-primary hover:bg-primary/20 gap-1"
+            >
+              <Eye className="w-3 h-3" />
+              Show Solution
+            </Button>
           )}
         </div>
 
@@ -315,6 +330,60 @@ export default function Puzzle() {
           gridSize={gridSize}
         />
       </div>
+
+      {/* Solution Dialog */}
+      <Dialog open={showSolution} onOpenChange={(open) => {
+        if (!open) {
+          setShowSolution(false);
+          initGameWithState(gridSize);
+        }
+      }}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <Eye className="w-6 h-6" />
+              Solution Path
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              The optimal sequence of {solverResult?.moves} moves
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4 space-y-2">
+            <div className="text-sm font-medium text-primary-foreground/80 mb-4">
+              Starting at position: Bottom-Left (0,0)
+            </div>
+            {solverResult?.path && solverResult.path.length > 0 ? (
+              <div className="space-y-1">
+                {solverResult.path.map((pos, idx) => (
+                  <div key={idx} className="flex items-center gap-3 p-2 bg-background/50 rounded border border-border/50 text-sm">
+                    <span className="font-mono font-bold text-primary w-8">#{idx + 1}</span>
+                    <span className="text-foreground">
+                      Move to ({pos.row}, {pos.col})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                No solution path available
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button 
+              onClick={() => {
+                setShowSolution(false);
+                initGameWithState(gridSize);
+              }} 
+              className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Play Next Puzzle
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Win Dialog */}
       <Dialog open={isWon} onOpenChange={(open) => !open && initGameWithState(gridSize)}>

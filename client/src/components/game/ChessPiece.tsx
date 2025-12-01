@@ -42,26 +42,24 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
         className={cn(
           "absolute inset-0 rounded-full flex items-center justify-center",
           isCurrent || isKing
-            ? "bg-white/20"
-            : "bg-slate-800/10"
+            ? "bg-white/30"
+            : "bg-gradient-to-br from-slate-700 to-slate-900"
         )}
       />
 
       {/* Piece Symbol - Uniform sizing */}
       <span
         className={cn(
-          "relative z-10 font-bold leading-none drop-shadow-lg",
+          "relative z-10 font-bold leading-none drop-shadow-xl",
           "text-center",
           // Consistent sizing for all pieces
-          isCurrent ? "text-white text-3xl sm:text-4xl" : isKing ? "text-white text-3xl sm:text-4xl" : "text-slate-800 text-3xl sm:text-4xl"
+          isCurrent ? "text-white text-3xl sm:text-5xl" : isKing ? "text-white text-3xl sm:text-5xl" : "text-white text-3xl sm:text-5xl"
         )}
         style={{
           fontFamily: 'serif',
           fontWeight: 900,
           lineHeight: 1,
-          textShadow: isCurrent || isKing 
-            ? '0 2px 4px rgba(0,0,0,0.5)' 
-            : '0 1px 2px rgba(0,0,0,0.3)',
+          textShadow: '0 3px 6px rgba(0,0,0,0.8)',
         }}
       >
         {symbol}

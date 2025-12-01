@@ -49,7 +49,9 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   for (let r = 0; r < size; r++) {
     const row: Tile[] = [];
     for (let c = 0; c < size; c++) {
-      const randomType = pieceTypes[Math.floor(Math.random() * pieceTypes.length)];
+      // Pawns cannot be on top row (row 0) because they can only move forward
+      const availablePieces = r === 0 ? ['K', 'Q', 'R', 'B', 'N'] : pieceTypes;
+      const randomType = availablePieces[Math.floor(Math.random() * availablePieces.length)] as PieceType;
       row.push({
         row: r,
         col: c,
@@ -60,11 +62,13 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
     board.push(row);
   }
 
-  // Set start position (0,0) to King and converted
-  board[0][0].type = 'K';
-  board[0][0].isKing = true;
+  // Set start position to bottom-left (size-1, 0) and set to King
+  const startRow = size - 1;
+  const startCol = 0;
+  board[startRow][startCol].type = 'K';
+  board[startRow][startCol].isKing = true;
 
-  return { board, startPos: { row: 0, col: 0 } };
+  return { board, startPos: { row: startRow, col: startCol } };
 }
 
 export function isValidMove(from: Position, to: Position, ability: PieceType): boolean {
@@ -84,8 +88,8 @@ export function isValidMove(from: Position, to: Position, ability: PieceType): b
       return (dr === 0 || dc === 0) || (dr === dc);
     case 'N': // Knight: L-shape
       return (dr === 2 && dc === 1) || (dr === 1 && dc === 2);
-    case 'P': // Pawn treated as King
-      return dr <= 1 && dc <= 1;
+    case 'P': // Pawn: only one space forward (increasing row)
+      return to.row === from.row + 1 && dc === 0;
     default:
       return false;
   }
@@ -274,7 +278,7 @@ export function solveBoard(board: BoardState, startPos: Position): SolverResult 
           case 'B': isValid = dr === dc; break;
           case 'Q': isValid = (dr === 0 || dc === 0) || (dr === dc); break;
           case 'N': isValid = (dr === 2 && dc === 1) || (dr === 1 && dc === 2); break;
-          case 'P': isValid = dr <= 1 && dc <= 1; break;
+          case 'P': isValid = tr === current.r + 1 && dc === 0; break;
         }
 
         if (!isValid) continue;

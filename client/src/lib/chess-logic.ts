@@ -49,8 +49,8 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   for (let r = 0; r < size; r++) {
     const row: Tile[] = [];
     for (let c = 0; c < size; c++) {
-      // Pawns cannot be on top row (row 0) because they can only move forward
-      const availablePieces = r === 0 ? ['K', 'Q', 'R', 'B', 'N'] : pieceTypes;
+      // Pawns cannot be on bottom row (size-1) because they move up and would be stuck
+      const availablePieces = r === size - 1 ? ['K', 'Q', 'R', 'B', 'N'] : pieceTypes;
       const randomType = availablePieces[Math.floor(Math.random() * availablePieces.length)] as PieceType;
       row.push({
         row: r,

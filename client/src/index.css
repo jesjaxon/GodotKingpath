@@ -69,6 +69,16 @@
   --radius: 0.5rem;
 }
 
+/* Fix drawer overlay not blocking pointer events */
+[data-vaul-drawer-trigger],
+[data-vaul-overlay] {
+  pointer-events: none !important;
+}
+
+[data-vaul-drawer] {
+  pointer-events: auto !important;
+}
+
 @layer base {
   * {
     border-color: var(--border);

@@ -341,7 +341,7 @@ export default function Puzzle() {
 
       {/* Solution Side Panel */}
       <Drawer open={showSolution} onOpenChange={setShowSolution}>
-        <DrawerContent className="bg-card border-primary/20 max-w-sm ml-auto">
+        <DrawerContent className="bg-card border-primary/20 max-w-sm ml-auto pointer-events-auto fixed right-0 top-0 bottom-0 h-screen w-96" style={{pointerEvents: 'auto'}}>
           <DrawerHeader className="flex items-center justify-between pb-2">
             <div>
               <DrawerTitle className="text-2xl font-display text-primary flex items-center gap-2">

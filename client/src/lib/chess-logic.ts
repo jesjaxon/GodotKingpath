@@ -145,8 +145,6 @@ export function executeMove(
   if (landingTile.isKing) {
     newAbility = 'K';
   }
-  
-  if (newAbility === 'P') newAbility = 'K';
 
   return { newBoard, newAbility, convertedCount };
 }
@@ -303,7 +301,6 @@ export function solveBoard(board: BoardState, startPos: Position): SolverResult 
         const isLandingAlreadyKing = (current.mask & (BigInt(1) << BigInt(tr * size + tc))) !== BigInt(0);
         let newAbility = landingTile.type;
         if (isLandingAlreadyKing) newAbility = 'K';
-        if (newAbility === 'P') newAbility = 'K';
 
         // Heuristic: Remaining tiles / Max conversion per move (approx 6)
         // We want to MINIMIZE moves.

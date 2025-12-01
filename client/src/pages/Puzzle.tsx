@@ -60,6 +60,7 @@ export default function Puzzle() {
   // Solution Display
   const [showSolution, setShowSolution] = useState(false);
   const [solutionPieces, setSolutionPieces] = useState<PieceType[]>([]);
+  const [isAutoSolving, setIsAutoSolving] = useState(false);
 
   // Initialize game
   const initGame = (size = gridSize) => {
@@ -159,27 +160,65 @@ export default function Puzzle() {
     }
   };
 
+  // Auto Solve - Play through solution automatically
+  const autoSolve = async () => {
+    if (!solverResult || isAutoSolving || isWon) return;
+    
+    setIsAutoSolving(true);
+    let currentBoard = board;
+    let currentPosition = currentPos;
+    let currentAbility_ = currentAbility;
+    let moveCount = moves;
+    
+    // Reset if player hasn't moved yet
+    if (moves === 0 && initialBoard.length > 0) {
+      currentBoard = JSON.parse(JSON.stringify(initialBoard));
+      currentPosition = { row: gridSize - 1, col: 0 };
+      currentAbility_ = 'K';
+    }
+    
+    setBoard(currentBoard);
+    setCurrentPos(currentPosition);
+    setCurrentAbility(currentAbility_);
+    setMoves(moveCount);
+    
+    // Execute each move in the solution with delay
+    for (const nextPos of solverResult.path) {
+      await new Promise(resolve => setTimeout(resolve, 400)); // 400ms delay between moves
+      
+      const { newBoard, newAbility } = executeMove(currentBoard, currentPosition, nextPos, currentAbility_);
+      currentBoard = newBoard;
+      currentPosition = nextPos;
+      currentAbility_ = newAbility;
+      moveCount += 1;
+      
+      setBoard(JSON.parse(JSON.stringify(newBoard)));
+      setCurrentPos(nextPos);
+      setCurrentAbility(newAbility);
+      setMoves(moveCount);
+      
+      // Check if won
+      if (checkWin(newBoard)) {
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#fbbf24', '#f59e0b', '#d97706', '#ffffff']
+        });
+        setIsWon(true);
+        break;
+      }
+    }
+    
+    setIsAutoSolving(false);
+  };
+
   // Start Race
   const startRace = () => {
     if (!solverResult) return;
     setRaceMode(true);
     setMoves(0);
     setTime(0);
-    // Reset board to start if already moved?
-    // The user might have already moved. 
-    // "Race the computer on how long it takes to solve" implies starting fresh.
-    // Let's reset the board but keep the same puzzle.
-    // But we don't have the original board stored separately easily unless we deep copy.
-    // Actually, let's just assume race starts from CURRENT state? No, unfair.
-    // Let's regenerate? No, want same puzzle.
-    // Let's just warn user "Race restarts the puzzle".
-    // For simplicity: We just enable race mode. If user moved, they have a head start or handicap.
-    // Ideally we reset.
-    // To reset: We need to store initial board state.
-    // Let's just add a "Reset & Race" behavior.
-    // I'll just call `generateBoard` again? No, random.
-    // I need `initialBoard`.
-    // I'll add `initialBoard` to state.
   };
   
   // We need to store initial board for reset
@@ -324,15 +363,28 @@ export default function Puzzle() {
           )}
           
           {!isSolving && solverResult && !isWon && (
-            <Button 
-              size="sm" 
-              variant="ghost" 
-              onClick={() => setShowSolution(true)}
-              className="ml-auto text-primary hover:bg-primary/20 gap-1"
-            >
-              <Eye className="w-3 h-3" />
-              Show Solution
-            </Button>
+            <div className="ml-auto flex gap-2">
+              <Button 
+                size="sm" 
+                variant="ghost" 
+                onClick={autoSolve}
+                disabled={isAutoSolving || raceMode}
+                className="text-primary hover:bg-primary/20 gap-1"
+                data-testid="button-auto-solve"
+              >
+                <Trophy className="w-3 h-3" />
+                Auto Solve
+              </Button>
+              <Button 
+                size="sm" 
+                variant="ghost" 
+                onClick={() => setShowSolution(true)}
+                className="text-primary hover:bg-primary/20 gap-1"
+              >
+                <Eye className="w-3 h-3" />
+                Show Solution
+              </Button>
+            </div>
           )}
         </div>
 

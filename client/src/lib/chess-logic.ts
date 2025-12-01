@@ -175,9 +175,25 @@ interface SolverState {
   ability: PieceType;
   mask: bigint; // Bitmask of converted tiles
   moves: number;
+  path: Position[];
+  score: number; // Heuristic score (f = g + h)
 }
 
-export function solveBoard(board: BoardState, startPos: Position): number | null {
+export interface SolverResult {
+  moves: number;
+  path: Position[];
+}
+
+function countSetBits(n: bigint): number {
+  let count = 0;
+  while (n > BigInt(0)) {
+    n &= (n - BigInt(1));
+    count++;
+  }
+  return count;
+}
+
+export function solveBoard(board: BoardState, startPos: Position): SolverResult | null {
   const size = board.length;
   const totalTiles = size * size;
   const targetMask = (BigInt(1) << BigInt(totalTiles)) - BigInt(1);
@@ -193,51 +209,65 @@ export function solveBoard(board: BoardState, startPos: Position): number | null
     });
   });
 
+  // Priority Queue (simple array sorted by score)
   const queue: SolverState[] = [{
     r: startPos.row,
     c: startPos.col,
-    ability: 'K', // Starts as King
+    ability: 'K',
     mask: initialMask,
-    moves: 0
+    moves: 0,
+    path: [],
+    score: 0
   }];
 
   const visited = new Set<string>();
   // Key: r,c,ability,mask
-  // To save space, we can use a string key.
   
   const startTime = performance.now();
+  let bestState: SolverState | null = null;
+  let maxConverted = 0;
 
   while (queue.length > 0) {
-    // Safety timeout for large grids (2 seconds)
-    if (performance.now() - startTime > 2000) {
-      return null; // Timeout
-    }
-
+    // Sort queue by score (lowest first) - simplistic Priority Queue
+    // Optimization: Only sort occasionally or use buckets. 
+    // For JS, splice insertion is O(N). Sort is O(N log N).
+    // Let's just pop best.
+    queue.sort((a, b) => a.score - b.score);
     const current = queue.shift()!;
+
+    // Timeout check (3 seconds)
+    if (performance.now() - startTime > 3000) {
+      // Return best found if timeout
+      if (bestState) {
+        return { moves: bestState.moves, path: bestState.path };
+      }
+      return null;
+    }
     
     if (current.mask === targetMask) {
-      return current.moves;
+      return { moves: current.moves, path: current.path };
     }
 
-    // Generate key
+    // Track best state found so far (most converted)
+    const currentConverted = countSetBits(current.mask);
+    if (currentConverted > maxConverted) {
+      maxConverted = currentConverted;
+      bestState = current;
+    }
+
+    // Visited check
     const stateKey = `${current.r},${current.c},${current.ability},${current.mask.toString()}`;
     if (visited.has(stateKey)) continue;
     visited.add(stateKey);
 
-    // Get valid moves
-    // We re-implement getValidMoves logic here for speed/adaptation
-    // Or just reuse logic but optimized
-    
-    // Try all target cells
+    // Expand
     for (let tr = 0; tr < size; tr++) {
       for (let tc = 0; tc < size; tc++) {
-        // Check if move is valid from (current.r, current.c) to (tr, tc) with current.ability
         const dr = Math.abs(tr - current.r);
         const dc = Math.abs(tc - current.c);
         if (dr === 0 && dc === 0) continue;
 
         let isValid = false;
-        // Inline validity check for speed
         switch (current.ability) {
           case 'K': isValid = dr <= 1 && dc <= 1; break;
           case 'R': isValid = dr === 0 || dc === 0; break;
@@ -251,13 +281,9 @@ export function solveBoard(board: BoardState, startPos: Position): number | null
 
         // Calculate new mask
         let newMask = current.mask;
-        
-        // Path calculation
-        // Knight: Only landing
         if (current.ability === 'N') {
            newMask |= (BigInt(1) << BigInt(tr * size + tc));
         } else {
-           // Path logic
            const steps = Math.max(dr, dc);
            const rStep = (tr - current.r) / steps;
            const cStep = (tc - current.c) / steps;
@@ -268,31 +294,33 @@ export function solveBoard(board: BoardState, startPos: Position): number | null
            }
         }
 
-        // Determine new ability
-        // Look up tile type from ORIGINAL board
+        // New Ability
         const landingTile = board[tr][tc];
-        // Check if landing tile WAS already a King in the OLD mask?
-        // The rule: "If the King lands on a tile already containing a King, its movement resets"
-        // "Already containing a King" means IS IT CURRENTLY A KING?
-        // In our state, `current.mask` tells us if it is currently a King.
         const isLandingAlreadyKing = (current.mask & (BigInt(1) << BigInt(tr * size + tc))) !== BigInt(0);
-        
         let newAbility = landingTile.type;
-        if (isLandingAlreadyKing) {
-          newAbility = 'K';
-        }
+        if (isLandingAlreadyKing) newAbility = 'K';
         if (newAbility === 'P') newAbility = 'K';
 
+        // Heuristic: Remaining tiles / Max conversion per move (approx 6)
+        // We want to MINIMIZE moves.
+        // g = current.moves + 1
+        // h = (totalTiles - setBits(newMask)) / 6
+        const remainingTiles = totalTiles - countSetBits(newMask);
+        const h = remainingTiles / 6; 
+        const g = current.moves + 1;
+        
         queue.push({
           r: tr,
           c: tc,
           ability: newAbility,
           mask: newMask,
-          moves: current.moves + 1
+          moves: g,
+          path: [...current.path, { row: tr, col: tc }],
+          score: g + h
         });
       }
     }
   }
 
-  return null; // No solution found
+  return bestState ? { moves: bestState.moves, path: bestState.path } : null;
 }

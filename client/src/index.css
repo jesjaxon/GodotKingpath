@@ -57,9 +57,9 @@
   --card: 220 15% 14%;
   --card-foreground: 45 20% 90%;
 
-  /* Muted text */
+  /* Muted text - Increased lightness for better visibility */
   --muted: 220 10% 30%;
-  --muted-foreground: 220 10% 60%;
+  --muted-foreground: 220 10% 75%;
 
   /* Borders */
   --border: 220 15% 25%;
@@ -77,6 +77,11 @@
     background-color: var(--background);
     color: var(--foreground);
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  /* Improve Select/Dropdown visibility */
+  [role="listbox"] {
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
   }
 }
 

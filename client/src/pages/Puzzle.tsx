@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,10 +11,12 @@ import {
   solveBoard,
   BoardState, 
   Position, 
-  PieceType 
+  PieceType,
+  SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Settings, BrainCircuit } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Bot, BrainCircuit, Play } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { 
   Dialog,
   DialogContent,
@@ -31,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 export default function Puzzle() {
@@ -45,8 +48,13 @@ export default function Puzzle() {
   
   // New States
   const [gridSize, setGridSize] = useState(6);
-  const [optimalMoves, setOptimalMoves] = useState<number | null>(null);
+  const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
   const [isSolving, setIsSolving] = useState(false);
+  
+  // Race Mode
+  const [raceMode, setRaceMode] = useState(false);
+  const [botProgress, setBotProgress] = useState(0);
+  const [winner, setWinner] = useState<'Player' | 'Bot' | null>(null);
 
   // Initialize game
   const initGame = (size = gridSize) => {
@@ -57,16 +65,18 @@ export default function Puzzle() {
     setMoves(0);
     setTime(0);
     setIsWon(false);
+    setWinner(null);
+    setRaceMode(false);
+    setBotProgress(0);
     setGameStarted(true);
     
     // Trigger solver
-    setOptimalMoves(null);
+    setSolverResult(null);
     setIsSolving(true);
     
-    // Use setTimeout to allow UI to render before heavy calculation
     setTimeout(() => {
-      const solution = solveBoard(newBoard, startPos);
-      setOptimalMoves(solution);
+      const result = solveBoard(newBoard, startPos);
+      setSolverResult(result);
       setIsSolving(false);
     }, 100);
   };
@@ -77,14 +87,40 @@ export default function Puzzle() {
 
   // Timer
   useEffect(() => {
-    if (!gameStarted || isWon) return;
+    if (!gameStarted || isWon || winner) return;
     const timer = setInterval(() => setTime(t => t + 1), 1000);
     return () => clearInterval(timer);
-  }, [gameStarted, isWon]);
+  }, [gameStarted, isWon, winner]);
+
+  // Bot Logic
+  useEffect(() => {
+    if (!raceMode || !solverResult || winner) return;
+
+    // Calculate bot duration: ~1 move per second or slightly faster
+    const totalBotMoves = solverResult.moves;
+    const moveDuration = 1000; // 1 second per move
+    
+    const botInterval = setInterval(() => {
+      setBotProgress(prev => {
+        const next = prev + (100 / totalBotMoves);
+        if (next >= 100) {
+          clearInterval(botInterval);
+          if (!winner) {
+            setWinner('Bot');
+            setIsWon(true); // End game
+          }
+          return 100;
+        }
+        return next;
+      });
+    }, moveDuration);
+
+    return () => clearInterval(botInterval);
+  }, [raceMode, solverResult, winner]);
 
   // Handle Move
   const handleMove = (to: Position) => {
-    if (isWon) return;
+    if (isWon || winner) return;
 
     const { newBoard, newAbility } = executeMove(board, currentPos, to, currentAbility);
     
@@ -95,6 +131,9 @@ export default function Puzzle() {
 
     // Check Win
     if (checkWin(newBoard)) {
+      if (raceMode && !winner) {
+        setWinner('Player');
+      }
       setIsWon(true);
       confetti({
         particleCount: 150,
@@ -103,6 +142,85 @@ export default function Puzzle() {
         colors: ['#fbbf24', '#f59e0b', '#d97706', '#ffffff']
       });
     }
+  };
+
+  // Start Race
+  const startRace = () => {
+    if (!solverResult) return;
+    setRaceMode(true);
+    setMoves(0);
+    setTime(0);
+    // Reset board to start if already moved?
+    // The user might have already moved. 
+    // "Race the computer on how long it takes to solve" implies starting fresh.
+    // Let's reset the board but keep the same puzzle.
+    // But we don't have the original board stored separately easily unless we deep copy.
+    // Actually, let's just assume race starts from CURRENT state? No, unfair.
+    // Let's regenerate? No, want same puzzle.
+    // Let's just warn user "Race restarts the puzzle".
+    // For simplicity: We just enable race mode. If user moved, they have a head start or handicap.
+    // Ideally we reset.
+    // To reset: We need to store initial board state.
+    // Let's just add a "Reset & Race" behavior.
+    // I'll just call `generateBoard` again? No, random.
+    // I need `initialBoard`.
+    // I'll add `initialBoard` to state.
+  };
+  
+  // We need to store initial board for reset
+  const [initialBoard, setInitialBoard] = useState<BoardState>([]);
+  useEffect(() => {
+    if (board.length > 0 && moves === 0) {
+       // This is a fresh board (or reset).
+       // But `board` changes on move.
+       // We need to capture it only on init.
+       // `initGame` sets board. 
+    }
+  }, [board]);
+
+  // Let's modify initGame to save initial board
+  const initGameWithState = (size = gridSize) => {
+    const { board: newBoard, startPos } = generateBoard(size);
+    setBoard(newBoard);
+    setInitialBoard(JSON.parse(JSON.stringify(newBoard))); // Deep copy
+    setCurrentPos(startPos);
+    setCurrentAbility('K');
+    setMoves(0);
+    setTime(0);
+    setIsWon(false);
+    setWinner(null);
+    setRaceMode(false);
+    setBotProgress(0);
+    setGameStarted(true);
+    
+    setSolverResult(null);
+    setIsSolving(true);
+    
+    setTimeout(() => {
+      const result = solveBoard(newBoard, startPos);
+      setSolverResult(result);
+      setIsSolving(false);
+    }, 100);
+  };
+
+  // Override initGame
+  useEffect(() => {
+     initGameWithState(gridSize);
+  }, [gridSize]);
+
+
+  // Handle "Reset & Race"
+  const handleRaceStart = () => {
+    // Reset board to initial
+    setBoard(JSON.parse(JSON.stringify(initialBoard)));
+    setCurrentPos({ row: 0, col: 0 });
+    setCurrentAbility('K');
+    setMoves(0);
+    setTime(0);
+    setIsWon(false);
+    setWinner(null);
+    setBotProgress(0);
+    setRaceMode(true);
   };
 
   // Calculate converted count
@@ -140,7 +258,7 @@ export default function Puzzle() {
              <Select 
                value={gridSize.toString()} 
                onValueChange={(val) => setGridSize(parseInt(val))}
-               disabled={isSolving && moves === 0} // Prevent spamming while solving
+               disabled={isSolving || raceMode}
              >
               <SelectTrigger className="w-[100px] bg-card/50 border-primary/20">
                 <SelectValue placeholder="Size" />
@@ -155,29 +273,58 @@ export default function Puzzle() {
             <Button 
               variant="outline" 
               size="icon" 
-              onClick={() => initGame(gridSize)}
+              onClick={() => initGameWithState(gridSize)}
               className="rounded-full hover:bg-primary/20 border-primary/30"
               title="Restart Puzzle"
+              disabled={raceMode}
             >
               <RotateCcw className="w-4 h-4" />
             </Button>
           </div>
         </div>
 
-        {/* Optimal Moves Display */}
-        <div className="mb-4 flex items-center gap-2 bg-primary/10 px-4 py-2 rounded-full border border-primary/20 animate-in fade-in slide-in-from-top-2">
-          <BrainCircuit className="w-4 h-4 text-primary" />
-          <span className="text-sm font-medium text-primary-foreground/80">
-            Best Possible: 
-          </span>
-          {isSolving ? (
-            <Skeleton className="h-4 w-8 bg-primary/20" />
-          ) : (
-            <span className="text-sm font-bold text-primary">
-              {optimalMoves !== null ? `${optimalMoves} moves` : "Searching..."}
+        {/* Top Bar: Optimal Moves & Race Button */}
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-4 w-full max-w-2xl">
+          <div className="flex items-center gap-2 bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
+            <BrainCircuit className="w-4 h-4 text-primary" />
+            <span className="text-sm font-medium text-primary-foreground/80">
+              Best Possible: 
             </span>
+            {isSolving ? (
+              <Skeleton className="h-4 w-8 bg-primary/20" />
+            ) : (
+              <span className="text-sm font-bold text-primary">
+                {solverResult ? `${solverResult.moves} moves` : "Searching..."}
+              </span>
+            )}
+          </div>
+
+          {!raceMode && !isWon && (
+             <Button 
+               onClick={handleRaceStart} 
+               disabled={isSolving || !solverResult}
+               className="bg-accent text-accent-foreground hover:bg-accent/90 gap-2 rounded-full"
+             >
+               <Bot className="w-4 h-4" />
+               Race Bot
+             </Button>
           )}
         </div>
+
+        {/* Race Progress Bar */}
+        {raceMode && (
+          <div className="w-full max-w-2xl mb-4 p-4 bg-card/30 border border-border/50 rounded-lg backdrop-blur-sm animate-in fade-in slide-in-from-top-4">
+            <div className="flex justify-between text-sm mb-2 font-medium">
+              <span className="flex items-center gap-2 text-primary">
+                <Bot className="w-4 h-4" /> Bot ({solverResult?.moves} moves)
+              </span>
+              <span className={cn(winner === 'Player' ? "text-green-400" : "text-muted-foreground")}>
+                {winner === 'Player' ? 'You Won!' : winner === 'Bot' ? 'Bot Won!' : 'Racing...'}
+              </span>
+            </div>
+            <Progress value={botProgress} className="h-2 bg-secondary" />
+          </div>
+        )}
 
         <GameStats 
           moves={moves} 
@@ -198,15 +345,26 @@ export default function Puzzle() {
       </div>
 
       {/* Win Dialog */}
-      <Dialog open={isWon} onOpenChange={(open) => !open && initGame(gridSize)}>
+      <Dialog open={isWon} onOpenChange={(open) => !open && initGameWithState(gridSize)}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex flex-col items-center gap-2">
-              <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
-              Puzzle Solved!
+              {winner === 'Bot' ? (
+                <>
+                   <Bot className="w-12 h-12 text-red-500 animate-pulse" />
+                   Bot Won!
+                </>
+              ) : (
+                <>
+                  <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
+                  {winner === 'Player' ? 'You Beat the Bot!' : 'Puzzle Solved!'}
+                </>
+              )}
             </DialogTitle>
             <DialogDescription className="text-center pt-2">
-              The realm is united under one King.
+              {winner === 'Bot' 
+                ? "The machine intelligence prevailed this time." 
+                : "The realm is united under one King."}
             </DialogDescription>
           </DialogHeader>
           
@@ -218,7 +376,7 @@ export default function Puzzle() {
              <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
               <span className="text-xs text-muted-foreground uppercase tracking-wide">Best</span>
               <span className="text-xl font-mono font-bold text-primary">
-                {optimalMoves || "?"}
+                {solverResult?.moves || "?"}
               </span>
             </div>
             <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
@@ -228,7 +386,7 @@ export default function Puzzle() {
           </div>
 
           <DialogFooter className="sm:justify-center">
-            <Button onClick={() => initGame(gridSize)} className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button onClick={() => initGameWithState(gridSize)} className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
               Play Again
             </Button>
           </DialogFooter>

@@ -310,7 +310,7 @@ export default function Puzzle() {
             variant="ghost" 
             size="sm" 
             onClick={() => setLocation('/')}
-            className="text-muted-foreground hover:text-foreground text-[10px] sm:text-xs h-7 sm:h-8"
+            className="text-primary hover:text-primary/80 text-[10px] sm:text-xs h-7 sm:h-8 font-medium"
           >
             <ArrowLeft className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> Home
           </Button>
@@ -356,7 +356,7 @@ export default function Puzzle() {
         <div className="mb-1 sm:mb-1.5 w-full flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5 bg-primary/10 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-full border border-primary/20 text-[10px] sm:text-xs">
           <div className="flex items-center gap-1">
             <BrainCircuit className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-primary flex-shrink-0" />
-            <span className="text-[10px] sm:text-xs font-medium text-primary-foreground/80">
+            <span className="text-[10px] sm:text-xs font-medium text-white">
               Best: 
             </span>
             {isSolving ? (
@@ -425,7 +425,7 @@ export default function Puzzle() {
                 <Eye className="w-5 h-5" />
                 Solution Path
               </h2>
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-white/80 mt-1">
                 The optimal sequence of {solverResult?.moves} moves
               </p>
             </div>
@@ -467,7 +467,7 @@ export default function Puzzle() {
                         <span className="text-primary font-medium">
                           {fromName} → {toName}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-white/70">
                           {fromCoord} to {toCoord}
                         </span>
                       </div>
@@ -476,7 +476,7 @@ export default function Puzzle() {
                 })}
               </div>
             ) : (
-              <div className="text-center py-8 text-muted-foreground">
+              <div className="text-center py-8 text-white/70">
                 No solution path available
               </div>
             )}
@@ -499,18 +499,18 @@ export default function Puzzle() {
           
           <div className="grid grid-cols-3 gap-4 py-4">
             <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Moves</span>
-              <span className="text-xl font-mono font-bold">{moves}</span>
+              <span className="text-xs text-primary/80 uppercase tracking-wide font-semibold">Moves</span>
+              <span className="text-xl font-mono font-bold text-white">{moves}</span>
             </div>
              <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Best</span>
+              <span className="text-xs text-primary/80 uppercase tracking-wide font-semibold">Best</span>
               <span className="text-xl font-mono font-bold text-primary">
                 {solverResult?.moves || "?"}
               </span>
             </div>
             <div className="flex flex-col items-center p-3 bg-background/50 rounded-lg border border-border">
-              <span className="text-xs text-muted-foreground uppercase tracking-wide">Time</span>
-              <span className="text-xl font-mono font-bold">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
+              <span className="text-xs text-primary/80 uppercase tracking-wide font-semibold">Time</span>
+              <span className="text-xl font-mono font-bold text-white">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
             </div>
           </div>
 

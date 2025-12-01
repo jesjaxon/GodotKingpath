@@ -29,7 +29,7 @@ export default function Home() {
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight text-foreground drop-shadow-xl">
             King's Path
           </h1>
-          <p className="text-xl md:text-2xl text-muted-foreground font-light max-w-2xl mx-auto">
+          <p className="text-xl md:text-2xl text-white/80 font-light max-w-2xl mx-auto">
             A strategic chess conversion puzzle. Conquer the board, one tile at a time.
           </p>
         </div>
@@ -73,7 +73,7 @@ function FeatureCard({ icon, title, desc }: { icon: React.ReactNode, title: stri
     <Card className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors">
       <div className="mb-3">{icon}</div>
       <h3 className="text-lg font-bold mb-2 font-serif">{title}</h3>
-      <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
+      <p className="text-sm text-white/70 leading-relaxed">{desc}</p>
     </Card>
   );
 }

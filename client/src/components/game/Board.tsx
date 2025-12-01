@@ -119,7 +119,7 @@ export const Board: React.FC<BoardProps> = ({
                   >
                      {/* Valid Move Indicator Dot */}
                     {isValid && !isCurrent && (
-                      <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                      <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-accent animate-pulse z-50" />
                     )}
 
                     <ChessPiece 

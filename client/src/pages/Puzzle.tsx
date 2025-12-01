@@ -381,15 +381,6 @@ export default function Puzzle() {
                 <Trophy className="w-3 h-3" />
                 <span>Auto Solve</span>
               </Button>
-              <Button 
-                size="sm" 
-                variant="ghost" 
-                onClick={() => setShowSolution(true)}
-                className="text-primary hover:bg-primary/20 gap-0.5 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
-              >
-                <Eye className="w-2.5 h-2.5" />
-                <span className="hidden sm:inline">View</span>
-              </Button>
             </div>
           )}
         </div>

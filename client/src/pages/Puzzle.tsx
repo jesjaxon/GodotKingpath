@@ -305,37 +305,37 @@ export default function Puzzle() {
 
       <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
         {/* Header - Responsive Mobile First */}
-        <div className="w-full flex flex-col sm:flex-row sm:justify-between sm:items-center mb-2 sm:mb-3 gap-1 sm:gap-2">
+        <div className="w-full flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 sm:mb-2 gap-0.5 sm:gap-1">
           <Button 
             variant="ghost" 
             size="sm" 
             onClick={() => setLocation('/')}
-            className="text-muted-foreground hover:text-foreground text-xs sm:text-sm"
+            className="text-muted-foreground hover:text-foreground text-[10px] sm:text-xs h-7 sm:h-8"
           >
-            <ArrowLeft className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" /> Home
+            <ArrowLeft className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> Home
           </Button>
           
-          <h1 className="text-xl sm:text-3xl font-display font-bold text-primary text-shadow-glow text-center order-2">
+          <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center order-2">
             King's Path
           </h1>
 
-          <div className="flex items-center gap-1 sm:gap-2 justify-end">
+          <div className="flex items-center gap-0.5 sm:gap-1 justify-end">
              <Select 
                value={gridSize.toString()} 
                onValueChange={(val) => setGridSize(parseInt(val))}
                disabled={isSolving || raceMode}
              >
-              <SelectTrigger className="w-[80px] sm:w-[100px] bg-card/50 border-primary/20 text-xs sm:text-sm">
+              <SelectTrigger className="w-[60px] sm:w-[80px] bg-card/50 border-primary/20 text-[10px] sm:text-xs h-7 sm:h-8">
                 <SelectValue placeholder="Size" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="3">3x3 Grid</SelectItem>
-                <SelectItem value="4">4x4 Grid</SelectItem>
-                <SelectItem value="5">5x5 Grid</SelectItem>
-                <SelectItem value="6">6x6 Grid</SelectItem>
-                <SelectItem value="7">7x7 Grid</SelectItem>
-                <SelectItem value="8">8x8 Grid</SelectItem>
-                <SelectItem value="9">9x9 Grid</SelectItem>
+                <SelectItem value="3">3x3</SelectItem>
+                <SelectItem value="4">4x4</SelectItem>
+                <SelectItem value="5">5x5</SelectItem>
+                <SelectItem value="6">6x6</SelectItem>
+                <SelectItem value="7">7x7</SelectItem>
+                <SelectItem value="8">8x8</SelectItem>
+                <SelectItem value="9">9x9</SelectItem>
               </SelectContent>
             </Select>
 
@@ -343,54 +343,52 @@ export default function Puzzle() {
               variant="outline" 
               size="icon" 
               onClick={() => initGameWithState(gridSize)}
-              className="rounded-full hover:bg-primary/20 border-primary/30"
+              className="rounded-full hover:bg-primary/20 border-primary/30 h-7 sm:h-8 w-7 sm:w-8"
               title="Restart Puzzle"
               disabled={raceMode}
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </Button>
           </div>
         </div>
 
         {/* Optimal Moves Display & Show Solution Button - Mobile Responsive */}
-        <div className="mb-2 sm:mb-2 w-full flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 bg-primary/10 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg sm:rounded-full border border-primary/20 text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="w-3 h-3 sm:w-4 sm:h-4 text-primary flex-shrink-0" />
-            <span className="text-xs sm:text-sm font-medium text-primary-foreground/80">
+        <div className="mb-1 sm:mb-1.5 w-full flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5 bg-primary/10 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-full border border-primary/20 text-[10px] sm:text-xs">
+          <div className="flex items-center gap-1">
+            <BrainCircuit className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-primary flex-shrink-0" />
+            <span className="text-[10px] sm:text-xs font-medium text-primary-foreground/80">
               Best: 
             </span>
             {isSolving ? (
-              <Skeleton className="h-3 w-6 bg-primary/20" />
+              <Skeleton className="h-2 w-4 bg-primary/20" />
             ) : (
-              <span className="text-xs sm:text-sm font-bold text-primary">
+              <span className="text-[10px] sm:text-xs font-bold text-primary">
                 {solverResult ? `${solverResult.moves}` : "..."}
               </span>
             )}
           </div>
           
           {!isSolving && solverResult && !isWon && (
-            <div className="flex gap-1 sm:gap-2 sm:ml-auto">
+            <div className="flex gap-0.5 sm:gap-1 sm:ml-auto">
               <Button 
                 size="sm" 
                 variant="ghost" 
                 onClick={autoSolve}
                 disabled={isAutoSolving || raceMode}
-                className="text-primary hover:bg-primary/20 gap-0.5 text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
+                className="text-primary hover:bg-primary/20 gap-0.5 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
                 data-testid="button-auto-solve"
               >
-                <Trophy className="w-3 h-3" />
-                <span className="hidden sm:inline">Auto Solve</span>
-                <span className="sm:hidden">Auto</span>
+                <Trophy className="w-2.5 h-2.5" />
+                <span className="hidden sm:inline">Auto</span>
               </Button>
               <Button 
                 size="sm" 
                 variant="ghost" 
                 onClick={() => setShowSolution(true)}
-                className="text-primary hover:bg-primary/20 gap-0.5 text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3"
+                className="text-primary hover:bg-primary/20 gap-0.5 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
               >
-                <Eye className="w-3 h-3" />
-                <span className="hidden sm:inline">Show</span>
-                <span className="sm:hidden">View</span>
+                <Eye className="w-2.5 h-2.5" />
+                <span className="hidden sm:inline">View</span>
               </Button>
             </div>
           )}

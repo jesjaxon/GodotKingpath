@@ -198,128 +198,87 @@ function countSetBits(n: bigint): number {
 export function solveBoard(board: BoardState, startPos: Position): SolverResult | null {
   const size = board.length;
   const totalTiles = size * size;
-  const targetMask = (BigInt(1) << BigInt(totalTiles)) - BigInt(1);
 
-  // Initial mask
-  let initialMask = BigInt(0);
-  board.forEach((row, r) => {
-    row.forEach((tile, c) => {
-      if (tile.isKing) {
-        const idx = r * size + c;
-        initialMask |= (BigInt(1) << BigInt(idx));
-      }
-    });
-  });
+  interface GameState {
+    board: BoardState;
+    pos: Position;
+    ability: PieceType;
+    path: Position[];
+    moves: number;
+    score: number;
+  }
 
-  // Priority Queue (simple array sorted by score)
-  const queue: SolverState[] = [{
-    r: startPos.row,
-    c: startPos.col,
+  const queue: GameState[] = [{
+    board: board.map(row => row.map(tile => ({ ...tile }))),
+    pos: startPos,
     ability: 'K',
-    mask: initialMask,
-    moves: 0,
     path: [],
+    moves: 0,
     score: 0
   }];
 
   const visited = new Set<string>();
-  // Key: r,c,ability,mask
-  
   const startTime = performance.now();
-  let bestState: SolverState | null = null;
+  let bestState: GameState | null = null;
   let maxConverted = 0;
 
-  while (queue.length > 0) {
-    // Sort queue by score (lowest first) - simplistic Priority Queue
-    // Optimization: Only sort occasionally or use buckets. 
-    // For JS, splice insertion is O(N). Sort is O(N log N).
-    // Let's just pop best.
+  while (queue.length > 0 && performance.now() - startTime < 15000) {
+    // Sort by score
     queue.sort((a, b) => a.score - b.score);
     const current = queue.shift()!;
 
-    // Timeout check (10 seconds for better solutions)
-    if (performance.now() - startTime > 10000) {
-      // Return best found if timeout
-      if (bestState) {
-        return { moves: bestState.moves, path: bestState.path };
-      }
-      return null;
-    }
-    
-    if (current.mask === targetMask) {
+    // Check win
+    if (checkWin(current.board)) {
       return { moves: current.moves, path: current.path };
     }
 
-    // Track best state found so far (most converted)
-    const currentConverted = countSetBits(current.mask);
-    if (currentConverted > maxConverted) {
-      maxConverted = currentConverted;
+    // Track best state
+    const converted = current.board.flat().filter(t => t.isKing).length;
+    if (converted > maxConverted) {
+      maxConverted = converted;
       bestState = current;
     }
 
     // Visited check
-    const stateKey = `${current.r},${current.c},${current.ability},${current.mask.toString()}`;
+    const boardKey = current.board.map((row, r) => 
+      row.map((tile, c) => `${r},${c}:${tile.isKing ? 'K' : tile.type}`).join('|')
+    ).join(';');
+    const stateKey = `${current.pos.row},${current.pos.col},${current.ability}:${boardKey}`;
+    
     if (visited.has(stateKey)) continue;
     visited.add(stateKey);
 
-    // Expand
-    for (let tr = 0; tr < size; tr++) {
-      for (let tc = 0; tc < size; tc++) {
-        const dr = Math.abs(tr - current.r);
-        const dc = Math.abs(tc - current.c);
-        if (dr === 0 && dc === 0) continue;
+    // Get valid moves using actual game function
+    const validMoves = getValidMovesForPosition(current.board, current.pos, current.ability);
 
-        let isValid = false;
-        switch (current.ability) {
-          case 'K': isValid = dr <= 1 && dc <= 1; break;
-          case 'R': isValid = dr === 0 || dc === 0; break;
-          case 'B': isValid = dr === dc; break;
-          case 'Q': isValid = (dr === 0 || dc === 0) || (dr === dc); break;
-          case 'N': isValid = (dr === 2 && dc === 1) || (dr === 1 && dc === 2); break;
-          case 'P': isValid = tr === current.r - 1 && (dc === 0 || dc === 1); break;
-        }
+    // Try each valid move
+    for (const nextPos of validMoves) {
+      // Execute move using actual game logic
+      const { newBoard, newAbility } = executeMove(
+        current.board,
+        current.pos,
+        nextPos,
+        current.ability
+      );
 
-        if (!isValid) continue;
+      // Calculate heuristic
+      const remainingTiles = totalTiles - newBoard.flat().filter(t => t.isKing).length;
+      const h = remainingTiles / 3;
+      const g = current.moves + 1;
 
-        // Calculate new mask
-        let newMask = current.mask;
-        if (current.ability === 'N') {
-           newMask |= (BigInt(1) << BigInt(tr * size + tc));
-        } else {
-           const steps = Math.max(dr, dc);
-           const rStep = (tr - current.r) / steps;
-           const cStep = (tc - current.c) / steps;
-           for (let i = 1; i <= steps; i++) {
-             const pr = current.r + Math.round(rStep * i);
-             const pc = current.c + Math.round(cStep * i);
-             newMask |= (BigInt(1) << BigInt(pr * size + pc));
-           }
-        }
+      queue.push({
+        board: newBoard,
+        pos: nextPos,
+        ability: newAbility,
+        path: [...current.path, nextPos],
+        moves: g,
+        score: g + h
+      });
 
-        // New Ability
-        const landingTile = board[tr][tc];
-        const isLandingAlreadyKing = (current.mask & (BigInt(1) << BigInt(tr * size + tc))) !== BigInt(0);
-        let newAbility = landingTile.type;
-        if (isLandingAlreadyKing) newAbility = 'K';
-        if (newAbility === 'P') newAbility = 'K';
-
-        // Heuristic: Remaining tiles / Max conversion per move
-        // More conservative heuristic to explore more thoroughly
-        // g = current.moves + 1
-        // h = (totalTiles - setBits(newMask)) / 4 (reduced divisor for better exploration)
-        const remainingTiles = totalTiles - countSetBits(newMask);
-        const h = remainingTiles / 4; 
-        const g = current.moves + 1;
-        
-        queue.push({
-          r: tr,
-          c: tc,
-          ability: newAbility,
-          mask: newMask,
-          moves: g,
-          path: [...current.path, { row: tr, col: tc }],
-          score: g + h
-        });
+      // Prune queue if too large (keep best 1000 states)
+      if (queue.length > 1000) {
+        queue.sort((a, b) => a.score - b.score);
+        queue.splice(500);
       }
     }
   }

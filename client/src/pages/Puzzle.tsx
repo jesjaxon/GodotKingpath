@@ -15,7 +15,7 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Bot, BrainCircuit, Play } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, BrainCircuit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -283,48 +283,20 @@ export default function Puzzle() {
           </div>
         </div>
 
-        {/* Top Bar: Optimal Moves & Race Button */}
-        <div className="mb-4 flex flex-wrap items-center justify-center gap-4 w-full max-w-2xl">
-          <div className="flex items-center gap-2 bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
-            <BrainCircuit className="w-4 h-4 text-primary" />
-            <span className="text-sm font-medium text-primary-foreground/80">
-              Best Possible: 
+        {/* Optimal Moves Display */}
+        <div className="mb-4 flex items-center gap-2 bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
+          <BrainCircuit className="w-4 h-4 text-primary" />
+          <span className="text-sm font-medium text-primary-foreground/80">
+            Best Possible: 
+          </span>
+          {isSolving ? (
+            <Skeleton className="h-4 w-8 bg-primary/20" />
+          ) : (
+            <span className="text-sm font-bold text-primary">
+              {solverResult ? `${solverResult.moves} moves` : "Searching..."}
             </span>
-            {isSolving ? (
-              <Skeleton className="h-4 w-8 bg-primary/20" />
-            ) : (
-              <span className="text-sm font-bold text-primary">
-                {solverResult ? `${solverResult.moves} moves` : "Searching..."}
-              </span>
-            )}
-          </div>
-
-          {!raceMode && !isWon && (
-             <Button 
-               onClick={handleRaceStart} 
-               disabled={isSolving || !solverResult}
-               className="bg-accent text-accent-foreground hover:bg-accent/90 gap-2 rounded-full"
-             >
-               <Bot className="w-4 h-4" />
-               Race Bot
-             </Button>
           )}
         </div>
-
-        {/* Race Progress Bar */}
-        {raceMode && (
-          <div className="w-full max-w-2xl mb-4 p-4 bg-card/30 border border-border/50 rounded-lg backdrop-blur-sm animate-in fade-in slide-in-from-top-4">
-            <div className="flex justify-between text-sm mb-2 font-medium">
-              <span className="flex items-center gap-2 text-primary">
-                <Bot className="w-4 h-4" /> Bot ({solverResult?.moves} moves)
-              </span>
-              <span className={cn(winner === 'Player' ? "text-green-400" : "text-muted-foreground")}>
-                {winner === 'Player' ? 'You Won!' : winner === 'Bot' ? 'Bot Won!' : 'Racing...'}
-              </span>
-            </div>
-            <Progress value={botProgress} className="h-2 bg-secondary" />
-          </div>
-        )}
 
         <GameStats 
           moves={moves} 
@@ -349,22 +321,11 @@ export default function Puzzle() {
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex flex-col items-center gap-2">
-              {winner === 'Bot' ? (
-                <>
-                   <Bot className="w-12 h-12 text-red-500 animate-pulse" />
-                   Bot Won!
-                </>
-              ) : (
-                <>
-                  <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
-                  {winner === 'Player' ? 'You Beat the Bot!' : 'Puzzle Solved!'}
-                </>
-              )}
+              <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
+              Puzzle Solved!
             </DialogTitle>
             <DialogDescription className="text-center pt-2">
-              {winner === 'Bot' 
-                ? "The machine intelligence prevailed this time." 
-                : "The realm is united under one King."}
+              The realm is united under one King.
             </DialogDescription>
           </DialogHeader>
           

@@ -15,7 +15,7 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, BrainCircuit, Eye } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, BrainCircuit, Eye, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -25,6 +25,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+} from "@/components/ui/drawer";
 import {
   Select,
   SelectContent,
@@ -331,25 +338,28 @@ export default function Puzzle() {
         />
       </div>
 
-      {/* Solution Dialog */}
-      <Dialog open={showSolution} onOpenChange={(open) => {
-        if (!open) {
-          setShowSolution(false);
-          initGameWithState(gridSize);
-        }
-      }}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
-              <Eye className="w-6 h-6" />
-              Solution Path
-            </DialogTitle>
-            <DialogDescription className="text-center pt-2">
-              The optimal sequence of {solverResult?.moves} moves
-            </DialogDescription>
-          </DialogHeader>
+      {/* Solution Side Panel */}
+      <Drawer open={showSolution} onOpenChange={setShowSolution}>
+        <DrawerContent className="bg-card border-primary/20 max-w-sm ml-auto">
+          <DrawerHeader className="flex items-center justify-between pb-2">
+            <div>
+              <DrawerTitle className="text-2xl font-display text-primary flex items-center gap-2">
+                <Eye className="w-5 h-5" />
+                Solution Path
+              </DrawerTitle>
+              <DrawerDescription className="mt-1">
+                The optimal sequence of {solverResult?.moves} moves
+              </DrawerDescription>
+            </div>
+            <button
+              onClick={() => setShowSolution(false)}
+              className="p-1 hover:bg-primary/10 rounded transition-colors"
+            >
+              <X className="w-5 h-5 text-primary" />
+            </button>
+          </DrawerHeader>
           
-          <div className="py-4 space-y-2">
+          <div className="px-4 pb-4 overflow-y-auto max-h-[calc(100vh-120px)] space-y-2">
             <div className="text-sm font-medium text-primary-foreground/80 mb-4">
               Starting at position: Bottom-Left (0,0)
             </div>
@@ -359,7 +369,7 @@ export default function Puzzle() {
                   <div key={idx} className="flex items-center gap-3 p-2 bg-background/50 rounded border border-border/50 text-sm">
                     <span className="font-mono font-bold text-primary w-8">#{idx + 1}</span>
                     <span className="text-foreground">
-                      Move to ({pos.row}, {pos.col})
+                      ({pos.row}, {pos.col})
                     </span>
                   </div>
                 ))}
@@ -370,20 +380,8 @@ export default function Puzzle() {
               </div>
             )}
           </div>
-
-          <DialogFooter className="sm:justify-center">
-            <Button 
-              onClick={() => {
-                setShowSolution(false);
-                initGameWithState(gridSize);
-              }} 
-              className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              Play Next Puzzle
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
 
       {/* Win Dialog */}
       <Dialog open={isWon} onOpenChange={(open) => !open && initGameWithState(gridSize)}>

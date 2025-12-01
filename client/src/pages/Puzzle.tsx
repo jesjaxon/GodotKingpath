@@ -325,17 +325,17 @@ export default function Puzzle() {
                onValueChange={(val) => setGridSize(parseInt(val))}
                disabled={isSolving || raceMode}
              >
-              <SelectTrigger className="w-[60px] sm:w-[80px] bg-card/50 border-primary/20 text-[10px] sm:text-xs h-7 sm:h-8">
+              <SelectTrigger className="w-[60px] sm:w-[80px] bg-card/50 border-primary/20 text-[10px] sm:text-xs h-7 sm:h-8 text-primary">
                 <SelectValue placeholder="Size" />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="3">3x3</SelectItem>
-                <SelectItem value="4">4x4</SelectItem>
-                <SelectItem value="5">5x5</SelectItem>
-                <SelectItem value="6">6x6</SelectItem>
-                <SelectItem value="7">7x7</SelectItem>
-                <SelectItem value="8">8x8</SelectItem>
-                <SelectItem value="9">9x9</SelectItem>
+              <SelectContent className="bg-card border-primary/20">
+                <SelectItem value="3" className="text-primary focus:text-primary focus:bg-primary/10">3x3</SelectItem>
+                <SelectItem value="4" className="text-primary focus:text-primary focus:bg-primary/10">4x4</SelectItem>
+                <SelectItem value="5" className="text-primary focus:text-primary focus:bg-primary/10">5x5</SelectItem>
+                <SelectItem value="6" className="text-primary focus:text-primary focus:bg-primary/10">6x6</SelectItem>
+                <SelectItem value="7" className="text-primary focus:text-primary focus:bg-primary/10">7x7</SelectItem>
+                <SelectItem value="8" className="text-primary focus:text-primary focus:bg-primary/10">8x8</SelectItem>
+                <SelectItem value="9" className="text-primary focus:text-primary focus:bg-primary/10">9x9</SelectItem>
               </SelectContent>
             </Select>
 
@@ -442,7 +442,7 @@ export default function Puzzle() {
               <div className="space-y-1">
                 <div className="flex items-center gap-3 p-2 bg-primary/20 rounded border border-primary/30 text-sm">
                   <span className="font-mono font-bold text-primary w-8">#0</span>
-                  <span className="text-foreground font-medium">
+                  <span className="text-primary font-medium">
                     Start: A{gridSize} - {PIECE_NAMES[solutionPieces[0]]}
                   </span>
                 </div>
@@ -492,7 +492,7 @@ export default function Puzzle() {
               <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
               Puzzle Solved!
             </DialogTitle>
-            <DialogDescription className="text-center pt-2">
+            <DialogDescription className="text-center pt-2 text-primary/80">
               The realm is united under one King.
             </DialogDescription>
           </DialogHeader>

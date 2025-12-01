@@ -237,8 +237,8 @@ export function solveBoard(board: BoardState, startPos: Position): SolverResult 
     queue.sort((a, b) => a.score - b.score);
     const current = queue.shift()!;
 
-    // Timeout check (3 seconds)
-    if (performance.now() - startTime > 3000) {
+    // Timeout check (10 seconds for better solutions)
+    if (performance.now() - startTime > 10000) {
       // Return best found if timeout
       if (bestState) {
         return { moves: bestState.moves, path: bestState.path };
@@ -303,12 +303,12 @@ export function solveBoard(board: BoardState, startPos: Position): SolverResult 
         if (isLandingAlreadyKing) newAbility = 'K';
         if (newAbility === 'P') newAbility = 'K';
 
-        // Heuristic: Remaining tiles / Max conversion per move (approx 6)
-        // We want to MINIMIZE moves.
+        // Heuristic: Remaining tiles / Max conversion per move
+        // More conservative heuristic to explore more thoroughly
         // g = current.moves + 1
-        // h = (totalTiles - setBits(newMask)) / 6
+        // h = (totalTiles - setBits(newMask)) / 4 (reduced divisor for better exploration)
         const remainingTiles = totalTiles - countSetBits(newMask);
-        const h = remainingTiles / 6; 
+        const h = remainingTiles / 4; 
         const g = current.moves + 1;
         
         queue.push({

@@ -380,7 +380,7 @@ export default function Puzzle() {
                 <div className="flex items-center gap-3 p-2 bg-primary/20 rounded border border-primary/30 text-sm">
                   <span className="font-mono font-bold text-primary w-8">#0</span>
                   <span className="text-foreground font-medium">
-                    Start: ({gridSize - 1}, 0) - {PIECE_NAMES[solutionPieces[0]]}
+                    Start: A{gridSize} - {PIECE_NAMES[solutionPieces[0]]}
                   </span>
                 </div>
                 {solverResult.path.map((pos, idx) => {
@@ -390,6 +390,13 @@ export default function Puzzle() {
                   const fromName = fromPiece ? PIECE_NAMES[fromPiece] : 'Unknown';
                   const toName = toPiece ? PIECE_NAMES[toPiece] : 'Unknown';
                   
+                  // Display coordinates with column as letter (A-F)
+                  const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+                  const fromCol = colLetters[prevPos.col] || prevPos.col;
+                  const toCol = colLetters[pos.col] || pos.col;
+                  const fromCoord = `${fromCol}${prevPos.row + 1}`;
+                  const toCoord = `${toCol}${pos.row + 1}`;
+                  
                   return (
                     <div key={idx} className="flex items-center gap-2 p-2 bg-background/50 rounded border border-border/50 text-sm">
                       <span className="font-mono font-bold text-primary w-8">#{idx + 1}</span>
@@ -398,7 +405,7 @@ export default function Puzzle() {
                           {fromName} → {toName}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          ({prevPos.row}, {prevPos.col}) to ({pos.row}, {pos.col})
+                          {fromCoord} to {toCoord}
                         </span>
                       </div>
                     </div>

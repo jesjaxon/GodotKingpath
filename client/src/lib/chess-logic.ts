@@ -43,23 +43,65 @@ export const PIECE_NAMES: Record<PieceType, string> = {
 };
 
 export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {
-  const pieceTypes: PieceType[] = ['K', 'Q', 'R', 'B', 'N', 'P'];
   const board: BoardState = [];
+  const pieceSequence: PieceType[] = ['R', 'B', 'N', 'Q', 'P', 'K'];
 
+  // Initialize board with King at each position first
   for (let r = 0; r < size; r++) {
     const row: Tile[] = [];
     for (let c = 0; c < size; c++) {
-      // Pawns cannot be on top row (row 0) because they can only move forward
-      const availablePieces = r === 0 ? ['K', 'Q', 'R', 'B', 'N'] : pieceTypes;
-      const randomType = availablePieces[Math.floor(Math.random() * availablePieces.length)] as PieceType;
       row.push({
         row: r,
         col: c,
-        type: randomType,
+        type: 'K',
         isKing: false,
       });
     }
     board.push(row);
+  }
+
+  // Create structured spiral pattern for efficient solution
+  let pieceIndex = 0;
+  let visited = new Set<string>();
+  let r = size - 1; // Start at bottom
+  let c = 1; // Start from second column (first is King start)
+  let dr = 0;
+  let dc = 1;
+
+  // Spiral: right, up, left, down pattern
+  while (visited.size < size * size - 1) {
+    const key = `${r},${c}`;
+    if (!visited.has(key) && r >= 0 && r < size && c >= 0 && c < size && !(r === size - 1 && c === 0)) {
+      visited.add(key);
+      let piece = pieceSequence[pieceIndex % pieceSequence.length];
+      
+      // Pawns cannot be on top row
+      if (piece === 'P' && r === 0) {
+        piece = 'N';
+      }
+      
+      board[r][c].type = piece;
+      pieceIndex++;
+    }
+
+    // Try to continue in current direction
+    let nr = r + dr;
+    let nc = c + dc;
+    const nextKey = `${nr},${nc}`;
+
+    // Change direction if we hit boundary or visited cell
+    if (nr < 0 || nr >= size || nc < 0 || nc >= size || visited.has(nextKey) || (nr === size - 1 && nc === 0)) {
+      // Rotate clockwise: right->up->left->down->right
+      [dr, dc] = dc === 1 && dr === 0 ? [-1, 0] : dc === 0 && dr === -1 ? [0, -1] : dc === -1 && dr === 0 ? [1, 0] : [0, 1];
+      nr = r + dr;
+      nc = c + dc;
+    }
+
+    r = nr;
+    c = nc;
+
+    // Safety check
+    if (visited.size > size * size) break;
   }
 
   // Set start position to bottom-left (size-1, 0) and set to King

@@ -332,6 +332,9 @@ export default function Puzzle() {
                 <SelectItem value="4">4x4 Grid</SelectItem>
                 <SelectItem value="5">5x5 Grid</SelectItem>
                 <SelectItem value="6">6x6 Grid</SelectItem>
+                <SelectItem value="7">7x7 Grid</SelectItem>
+                <SelectItem value="8">8x8 Grid</SelectItem>
+                <SelectItem value="9">9x9 Grid</SelectItem>
               </SelectContent>
             </Select>
 

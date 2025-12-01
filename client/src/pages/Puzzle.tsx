@@ -27,13 +27,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerDescription,
-} from "@/components/ui/drawer";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -66,6 +59,7 @@ export default function Puzzle() {
   
   // Solution Display
   const [showSolution, setShowSolution] = useState(false);
+  const [solutionPieces, setSolutionPieces] = useState<PieceType[]>([]);
 
   // Initialize game
   const initGame = (size = gridSize) => {
@@ -88,6 +82,16 @@ export default function Puzzle() {
     setTimeout(() => {
       const result = solveBoard(newBoard, startPos);
       setSolverResult(result);
+      
+      // Store the piece types at each position from original board
+      if (result?.path) {
+        const pieces: PieceType[] = [newBoard[startPos.row][startPos.col].type];
+        result.path.forEach(pos => {
+          pieces.push(newBoard[pos.row][pos.col].type);
+        });
+        setSolutionPieces(pieces);
+      }
+      
       setIsSolving(false);
     }, 100);
   };
@@ -210,6 +214,16 @@ export default function Puzzle() {
     setTimeout(() => {
       const result = solveBoard(newBoard, startPos);
       setSolverResult(result);
+      
+      // Store the piece types at each position from original board
+      if (result?.path) {
+        const pieces: PieceType[] = [newBoard[startPos.row][startPos.col].type];
+        result.path.forEach(pos => {
+          pieces.push(newBoard[pos.row][pos.col].type);
+        });
+        setSolutionPieces(pieces);
+      }
+      
       setIsSolving(false);
     }, 100);
   };
@@ -339,40 +353,40 @@ export default function Puzzle() {
         />
       </div>
 
-      {/* Solution Side Panel */}
-      <Drawer open={showSolution} onOpenChange={setShowSolution}>
-        <DrawerContent className="bg-card border-primary/20 max-w-sm ml-auto pointer-events-auto fixed right-0 top-0 bottom-0 h-screen w-96" style={{pointerEvents: 'auto'}}>
-          <DrawerHeader className="flex items-center justify-between pb-2">
+      {/* Solution Side Panel - No Overlay */}
+      {showSolution && (
+        <div className="fixed right-0 top-0 bottom-0 w-96 bg-card border-l border-primary/20 shadow-2xl overflow-y-auto z-40 pointer-events-auto">
+          <div className="p-4 sticky top-0 bg-card border-b border-primary/20 flex items-center justify-between">
             <div>
-              <DrawerTitle className="text-2xl font-display text-primary flex items-center gap-2">
+              <h2 className="text-2xl font-display text-primary flex items-center gap-2">
                 <Eye className="w-5 h-5" />
                 Solution Path
-              </DrawerTitle>
-              <DrawerDescription className="mt-1">
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
                 The optimal sequence of {solverResult?.moves} moves
-              </DrawerDescription>
+              </p>
             </div>
             <button
               onClick={() => setShowSolution(false)}
-              className="p-1 hover:bg-primary/10 rounded transition-colors"
+              className="p-1 hover:bg-primary/10 rounded transition-colors flex-shrink-0"
             >
               <X className="w-5 h-5 text-primary" />
             </button>
-          </DrawerHeader>
+          </div>
           
-          <div className="px-4 pb-4 overflow-y-auto max-h-[calc(100vh-120px)] space-y-2">
-            {solverResult?.path && solverResult.path.length > 0 ? (
+          <div className="p-4 space-y-2">
+            {solverResult?.path && solverResult.path.length > 0 && solutionPieces.length > 0 ? (
               <div className="space-y-1">
                 <div className="flex items-center gap-3 p-2 bg-primary/20 rounded border border-primary/30 text-sm">
                   <span className="font-mono font-bold text-primary w-8">#0</span>
                   <span className="text-foreground font-medium">
-                    Start: ({gridSize - 1}, 0) - King
+                    Start: ({gridSize - 1}, 0) - {PIECE_NAMES[solutionPieces[0]]}
                   </span>
                 </div>
                 {solverResult.path.map((pos, idx) => {
+                  const fromPiece = solutionPieces[idx];
+                  const toPiece = solutionPieces[idx + 1];
                   const prevPos = idx === 0 ? { row: gridSize - 1, col: 0 } : solverResult.path[idx - 1];
-                  const fromPiece = board[prevPos.row]?.[prevPos.col]?.type;
-                  const toPiece = board[pos.row]?.[pos.col]?.type;
                   const fromName = fromPiece ? PIECE_NAMES[fromPiece] : 'Unknown';
                   const toName = toPiece ? PIECE_NAMES[toPiece] : 'Unknown';
                   
@@ -397,8 +411,8 @@ export default function Puzzle() {
               </div>
             )}
           </div>
-        </DrawerContent>
-      </Drawer>
+        </div>
+      )}
 
       {/* Win Dialog */}
       <Dialog open={isWon} onOpenChange={(open) => !open && initGameWithState(gridSize)}>

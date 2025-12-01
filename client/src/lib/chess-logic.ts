@@ -88,8 +88,8 @@ export function isValidMove(from: Position, to: Position, ability: PieceType): b
       return (dr === 0 || dc === 0) || (dr === dc);
     case 'N': // Knight: L-shape
       return (dr === 2 && dc === 1) || (dr === 1 && dc === 2);
-    case 'P': // Pawn: one space forward or diagonal forward
-      return to.row === from.row + 1 && (dc === 0 || dc === 1);
+    case 'P': // Pawn: one space up or diagonal up
+      return to.row === from.row - 1 && (dc === 0 || dc === 1);
     default:
       return false;
   }
@@ -276,7 +276,7 @@ export function solveBoard(board: BoardState, startPos: Position): SolverResult 
           case 'B': isValid = dr === dc; break;
           case 'Q': isValid = (dr === 0 || dc === 0) || (dr === dc); break;
           case 'N': isValid = (dr === 2 && dc === 1) || (dr === 1 && dc === 2); break;
-          case 'P': isValid = tr === current.r + 1 && (dc === 0 || dc === 1); break;
+          case 'P': isValid = tr === current.r - 1 && (dc === 0 || dc === 1); break;
         }
 
         if (!isValid) continue;

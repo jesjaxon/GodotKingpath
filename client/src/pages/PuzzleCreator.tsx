@@ -93,7 +93,7 @@ export default function PuzzleCreator() {
       });
 
       alert(`Puzzle saved! Optimal moves: ${result.moves}`);
-      setLocation('/puzzle');
+      setLocation('/');
     } catch (error) {
       console.error('Failed to save puzzle:', error);
       alert('Failed to save puzzle');
@@ -132,7 +132,7 @@ export default function PuzzleCreator() {
         <div className="flex items-center justify-between mb-4">
           <Button 
             variant="ghost" 
-            onClick={() => setLocation('/puzzle')}
+            onClick={() => setLocation('/')}
             className="text-primary hover:text-primary/80"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />

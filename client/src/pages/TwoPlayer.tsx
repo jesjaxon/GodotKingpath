@@ -223,15 +223,7 @@ export default function TwoPlayer() {
 
     const handleGameStateUpdate = (data: any) => {
       if (data.state) {
-        console.log('Received game state update');
-        setGameState(data.state);
-      }
-    };
-
-    const handleOpponentMove = (data: any) => {
-      // Apply opponent's complete state directly
-      if (data.state) {
-        console.log('Received opponent move, applying complete state');
+        console.log('Guest receiving state update from host');
         setGameState(data.state);
       }
     };
@@ -251,7 +243,6 @@ export default function TwoPlayer() {
     gameWebSocket.on('player_joined', handlePlayerJoined);
     gameWebSocket.on('guest_joined', handleGuestJoined);
     gameWebSocket.on('game_state_update', handleGameStateUpdate);
-    gameWebSocket.on('opponent_move', handleOpponentMove);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
     gameWebSocket.on('error', handleError);
 
@@ -263,7 +254,6 @@ export default function TwoPlayer() {
       gameWebSocket.off('player_joined', handlePlayerJoined);
       gameWebSocket.off('guest_joined', handleGuestJoined);
       gameWebSocket.off('game_state_update', handleGameStateUpdate);
-      gameWebSocket.off('opponent_move', handleOpponentMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('error', handleError);
       // Don't disconnect here - let it persist across renders
@@ -441,12 +431,13 @@ export default function TwoPlayer() {
       newState.player2Converted = converted;
     }
 
+    // Update local state immediately
     setGameState(newState);
 
-    // Send complete game state to opponent in online mode
-    if (isOnline && roomId) {
-      console.log('Sending move and state to opponent:', to);
-      gameWebSocket.send('move', { move: { to }, state: newState });
+    // In online mode, only host broadcasts state
+    if (isOnline && roomId && isHost) {
+      console.log('Host broadcasting state to guest');
+      gameWebSocket.send('game_state', { state: newState });
     }
 
     // Check win condition

@@ -56,7 +56,7 @@ wss.on('connection', (ws: WebSocket) => {
               type: 'room_joined', 
               roomId 
             }));
-            
+
             // Notify host that a player joined
             gameRoomManager.broadcastToRoom(roomId, {
               type: 'player_joined'
@@ -74,12 +74,24 @@ wss.on('connection', (ws: WebSocket) => {
           // Find which room this socket belongs to
           const room = Array.from(gameRoomManager.getRooms().values())
             .find((r: any) => r.hostSocket === ws || r.guestSocket === ws);
-          
+
           if (room) {
-            gameRoomManager.broadcastToRoom(room.id, {
-              type: 'opponent_move',
-              move: message.move
-            }, ws);
+            // If host makes a move, send to guest
+            if (room.hostSocket === ws) {
+              gameRoomManager.broadcastToRoom(room.id, {
+                type: 'opponent_move',
+                move: message.move,
+                player: 1 // Host is player 1
+              }, ws);
+            } 
+            // If guest makes a move, send to host
+            else if (room.guestSocket === ws) {
+              gameRoomManager.broadcastToRoom(room.id, {
+                type: 'opponent_move',
+                move: message.move,
+                player: 2 // Guest is player 2
+              }, ws);
+            }
           }
           break;
         }
@@ -88,13 +100,27 @@ wss.on('connection', (ws: WebSocket) => {
           // Find which room this socket belongs to
           const room = Array.from(gameRoomManager.getRooms().values())
             .find((r: any) => r.hostSocket === ws || r.guestSocket === ws);
-          
+
           if (room) {
-            gameRoomManager.updateGameState(room.id, message.state);
-            gameRoomManager.broadcastToRoom(room.id, {
-              type: 'game_state_update',
-              state: message.state
-            }, ws);
+            // Only host can broadcast state and update game state
+            if (room.hostSocket === ws) {
+              gameRoomManager.updateGameState(room.id, message.state);
+              // Broadcast to guest
+              if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
+                room.guestSocket.send(JSON.stringify({
+                  type: 'game_state_update',
+                  state: message.state
+                }));
+              }
+            } else if (room.guestSocket === ws) {
+              // Guest syncs to host's state
+              if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
+                room.hostSocket.send(JSON.stringify({
+                  type: 'sync_state',
+                  state: message.state
+                }));
+              }
+            }
           }
           break;
         }

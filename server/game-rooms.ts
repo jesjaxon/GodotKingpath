@@ -176,45 +176,7 @@ class GameRoomManager {
     }
   }
 
-  // Updated handleMove function as per the user's request
-  handleMove(playerId: string, moveData: any) {
-    const room = this.findRoomByPlayer(playerId);
-    if (!room) {
-      console.log('Room not found for player:', playerId);
-      return;
-    }
-
-    // Ensure the move is valid for the current player's turn (this logic is assumed)
-    // For demonstration, we'll assume moveData.state contains the updated game state
-
-    // Update the room's game state with the new state
-    this.updateGameState(room.id, moveData.state);
-
-    // Broadcast the move and the complete new state to the other player
-    const otherPlayerId = room.player1Id === playerId ? room.player2Id : room.player1Id;
-    if (otherPlayerId) {
-      const otherSocket = this.playerSockets.get(otherPlayerId);
-      if (otherSocket && otherSocket.readyState === WebSocket.OPEN) {
-        console.log('Broadcasting move and state to other player');
-        otherSocket.send(JSON.stringify({
-          type: 'opponent_move',
-          move: moveData.move,
-          state: moveData.state // Send the complete updated state
-        }));
-      }
-    }
-
-    // Optionally, broadcast the move and state to the player who made the move as well,
-    // to confirm the state update and ensure client-side consistency.
-    const currentPlayerSocket = this.playerSockets.get(playerId);
-    if (currentPlayerSocket && currentPlayerSocket.readyState === WebSocket.OPEN) {
-      currentPlayerSocket.send(JSON.stringify({
-        type: 'your_move_confirmed', // Or a similar type
-        move: moveData.move,
-        state: moveData.state
-      }));
-    }
-  }
+  
 
   updateGameState(roomId: string, gameState: any) {
     const room = this.rooms.get(roomId);

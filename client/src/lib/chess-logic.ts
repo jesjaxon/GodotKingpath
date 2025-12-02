@@ -163,11 +163,8 @@ function generateSolutionPath(size: number): Position[] {
   return path;
 }
 
-// Check if placing a piece would create 3 in a row
+// Check if placing a piece would create 3 in a row (horizontal, vertical, or diagonal)
 function wouldCreateThreeInARow(board: BoardState, row: number, col: number, piece: PieceType, size: number): boolean {
-  // Convert to flat index for reading order (left-to-right, top-to-bottom)
-  const currentIndex = row * size + col;
-  
   // Check horizontal in current row
   if (col >= 2 && board[row][col - 1].type === piece && board[row][col - 2].type === piece) return true;
   if (col >= 1 && col < size - 1 && board[row][col - 1].type === piece && board[row][col + 1].type === piece) return true;
@@ -177,6 +174,16 @@ function wouldCreateThreeInARow(board: BoardState, row: number, col: number, pie
   if (row >= 2 && board[row - 1][col].type === piece && board[row - 2][col].type === piece) return true;
   if (row >= 1 && row < size - 1 && board[row - 1][col].type === piece && board[row + 1][col].type === piece) return true;
   if (row <= size - 3 && board[row + 1][col].type === piece && board[row + 2][col].type === piece) return true;
+  
+  // Check diagonal (top-left to bottom-right)
+  if (row >= 2 && col >= 2 && board[row - 1][col - 1].type === piece && board[row - 2][col - 2].type === piece) return true;
+  if (row >= 1 && row < size - 1 && col >= 1 && col < size - 1 && board[row - 1][col - 1].type === piece && board[row + 1][col + 1].type === piece) return true;
+  if (row <= size - 3 && col <= size - 3 && board[row + 1][col + 1].type === piece && board[row + 2][col + 2].type === piece) return true;
+  
+  // Check diagonal (top-right to bottom-left)
+  if (row >= 2 && col <= size - 3 && board[row - 1][col + 1].type === piece && board[row - 2][col + 2].type === piece) return true;
+  if (row >= 1 && row < size - 1 && col >= 1 && col < size - 1 && board[row - 1][col + 1].type === piece && board[row + 1][col - 1].type === piece) return true;
+  if (row <= size - 3 && col >= 2 && board[row + 1][col - 1].type === piece && board[row + 2][col - 2].type === piece) return true;
   
   return false;
 }

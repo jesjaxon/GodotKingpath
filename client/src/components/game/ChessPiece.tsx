@@ -24,7 +24,6 @@ const getPieceSymbol = (pieceType: PieceType) => {
 
 export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent, className }) => {
   const displayType = isKing ? 'K' : type;
-  const symbol = getPieceSymbol(displayType);
   
   return (
     <motion.div
@@ -37,33 +36,43 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
         className
       )}
     >
-      {/* Piece Circle Background */}
-      <div
-        className={cn(
-          "absolute inset-0 rounded-full flex items-center justify-center",
-          isCurrent || isKing
-            ? "bg-white/30"
-            : "bg-gradient-to-br from-slate-700 to-slate-900"
-        )}
-      />
+      {/* King Icon - Custom Image */}
+      {isKing ? (
+        <img 
+          src="/king-icon.png" 
+          alt="King" 
+          className="w-3/4 h-3/4 object-contain drop-shadow-lg"
+        />
+      ) : (
+        <>
+          {/* Piece Circle Background */}
+          <div
+            className={cn(
+              "absolute inset-0 rounded-full flex items-center justify-center",
+              isCurrent
+                ? "bg-white/30"
+                : "bg-gradient-to-br from-slate-700 to-slate-900"
+            )}
+          />
 
-      {/* Piece Symbol - Uniform sizing */}
-      <span
-        className={cn(
-          "relative z-10 font-bold leading-none drop-shadow-xl",
-          "text-center",
-          // Consistent sizing for all pieces
-          isCurrent ? "text-white text-3xl sm:text-5xl" : isKing ? "text-white text-3xl sm:text-5xl" : "text-white text-3xl sm:text-5xl"
-        )}
-        style={{
-          fontFamily: 'serif',
-          fontWeight: 900,
-          lineHeight: 1,
-          textShadow: '0 3px 6px rgba(0,0,0,0.8)',
-        }}
-      >
-        {symbol}
-      </span>
+          {/* Piece Symbol - Uniform sizing */}
+          <span
+            className={cn(
+              "relative z-10 font-bold leading-none drop-shadow-xl",
+              "text-center",
+              "text-white text-3xl sm:text-5xl"
+            )}
+            style={{
+              fontFamily: 'serif',
+              fontWeight: 900,
+              lineHeight: 1,
+              textShadow: '0 3px 6px rgba(0,0,0,0.8)',
+            }}
+          >
+            {getPieceSymbol(displayType)}
+          </span>
+        </>
+      )}
     </motion.div>
   );
 };

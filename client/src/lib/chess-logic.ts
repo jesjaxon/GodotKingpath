@@ -254,15 +254,16 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   let bestBoard: BoardState | null = null;
   let bestMoveCount = Infinity;
   
-  // Try multiple board generations and pick the best one (lowest move count)
-  const maxAttempts = 5;
+  // Try multiple board generations and pick the best solvable one
+  const maxAttempts = 10;
   
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const board = generateBoardAttempt(size, attempt);
     
-    // Validate with solver - find optimal solution
+    // Validate with solver - must find a complete solution
     const solution = solveBoard(board, startPos);
     
+    // Only accept boards where the solver found a complete winning path
     if (solution && solution.moves < bestMoveCount) {
       bestBoard = board;
       bestMoveCount = solution.moves;
@@ -274,12 +275,48 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
     }
   }
   
-  // If no valid board found (shouldn't happen), create fallback
+  // If no solvable board found, create a guaranteed-solvable simple layout
   if (!bestBoard) {
-    bestBoard = generateBoardAttempt(size, 0);
+    bestBoard = generateSimpleSolvableBoard(size);
   }
 
   return { board: bestBoard, startPos };
+}
+
+// Generate a simple board layout that's guaranteed to be solvable
+// Uses primarily Queens which can reach any square and provide maximum flexibility
+function generateSimpleSolvableBoard(size: number): BoardState {
+  const board: BoardState = [];
+  const startRow = size - 1;
+  const startCol = 0;
+
+  for (let r = 0; r < size; r++) {
+    const row: Tile[] = [];
+    for (let c = 0; c < size; c++) {
+      let piece: PieceType;
+      if (r === startRow && c === startCol) {
+        piece = 'K'; // Start position
+      } else if (c === 1 && r === startRow) {
+        piece = 'Q'; // First move: get Queen ability for maximum reach
+      } else if (r === startRow) {
+        piece = 'R'; // Bottom row: Rooks for horizontal sweeps
+      } else if (c === 0) {
+        piece = 'R'; // Left column: Rooks for vertical sweeps  
+      } else {
+        piece = 'Q'; // Everything else: Queens for maximum flexibility
+      }
+      
+      row.push({
+        row: r,
+        col: c,
+        type: piece,
+        isKing: r === startRow && c === startCol,
+      });
+    }
+    board.push(row);
+  }
+
+  return board;
 }
 
 export function isValidMove(from: Position, to: Position, ability: PieceType): boolean {
@@ -494,5 +531,7 @@ export function solveBoard(board: BoardState, startPos: Position): SolverResult 
     }
   }
 
-  return bestState ? { moves: bestState.moves, path: bestState.path } : null;
+  // Only return a solution if the puzzle was actually solved (checkWin passed)
+  // bestState tracks progress but doesn't mean the puzzle is solvable
+  return null;
 }

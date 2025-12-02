@@ -225,7 +225,7 @@ export default function TwoPlayer() {
     };
 
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move');
+      console.log('Host received guest move from player 2');
       if (data.newState && isHost) {
         // Convert Sets from arrays
         const state = {
@@ -235,8 +235,14 @@ export default function TwoPlayer() {
         };
         setGameState(state);
         
-        // Sync to guest to confirm
-        syncGameState(state);
+        // Check for winner
+        if (data.newState.winner) {
+          setWinner(data.newState.winner);
+          setShowWinDialog(true);
+        }
+        
+        // Sync confirmed state back to guest
+        syncGameState(state, data.newState.winner);
       }
     };
 
@@ -396,6 +402,12 @@ export default function TwoPlayer() {
       return;
     }
 
+    // In online mode, validate that opponent is connected
+    if (isOnline && !opponentConnected) {
+      console.log('Waiting for opponent to connect');
+      return;
+    }
+
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
@@ -475,19 +487,19 @@ export default function TwoPlayer() {
     // In online mode, sync the move
     if (isOnline && roomId && opponentConnected) {
       if (isHost) {
-        // Host syncs full state to guest
+        // Host syncs full state to guest after their move
         console.log('Host syncing state after move');
         syncGameState(newState, gameWinner || undefined);
       } else {
-        // Guest sends move to host
+        // Guest sends their move to host
         console.log('Guest sending move to host');
         gameWebSocket.send('guest_move', { 
           to,
-          currentPlayer,
           newState: {
             ...newState,
             player1Converted: Array.from(newState.player1Converted),
-            player2Converted: Array.from(newState.player2Converted)
+            player2Converted: Array.from(newState.player2Converted),
+            winner: gameWinner || undefined
           }
         });
       }

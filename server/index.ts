@@ -100,8 +100,6 @@ wss.on('connection', (ws: WebSocket) => {
             if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
               room.hostSocket.send(JSON.stringify({
                 type: 'guest_move',
-                to: message.to,
-                currentPlayer: message.currentPlayer,
                 newState: message.newState
               }));
             }

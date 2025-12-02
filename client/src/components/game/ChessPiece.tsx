@@ -36,13 +36,35 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
         className
       )}
     >
-      {/* King Icon - Custom Image */}
+      {/* King Icon - With Gold Glow Styling */}
       {isKing ? (
-        <img 
-          src="/king-icon.png" 
-          alt="King" 
-          className="w-3/4 h-3/4 object-contain drop-shadow-lg"
-        />
+        <>
+          {/* Gold Glow Background */}
+          <div
+            className={cn(
+              "absolute inset-0 rounded-full flex items-center justify-center",
+              "bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/40",
+              isCurrent && "shadow-[0_0_25px_rgba(251,191,36,0.6)]"
+            )}
+            style={{
+              boxShadow: isCurrent 
+                ? '0 0 25px rgba(251,191,36,0.6), inset 0 0 15px rgba(251,191,36,0.2)'
+                : '0 0 12px rgba(251,191,36,0.3), inset 0 0 8px rgba(251,191,36,0.1)'
+            }}
+          />
+          
+          {/* King Icon Image */}
+          <img 
+            src="/king-icon.png" 
+            alt="King" 
+            className="w-2/3 h-2/3 object-contain relative z-10 drop-shadow-xl"
+            style={{
+              filter: isCurrent 
+                ? 'drop-shadow(0 0 8px rgba(251,191,36,0.8)) brightness(1.1)'
+                : 'drop-shadow(0 2px 4px rgba(0,0,0,0.6)) brightness(0.95)'
+            }}
+          />
+        </>
       ) : (
         <>
           {/* Piece Circle Background */}

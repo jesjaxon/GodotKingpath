@@ -21,6 +21,15 @@ export const gameAttempts = pgTable("game_attempts", {
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
+export const leaderboardScores = pgTable("leaderboard_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  levelId: varchar("level_id").notNull(),
+  playerName: text("player_name").notNull(),
+  moves: integer("moves").notNull(),
+  timeSeconds: integer("time_seconds").notNull(),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
 export const levels = pgTable("levels", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull().unique(),
@@ -31,6 +40,8 @@ export const levels = pgTable("levels", {
   difficulty: integer("difficulty").notNull(), // 1-5 rating
   playedCount: integer("played_count").notNull().default(0),
   completedCount: integer("completed_count").notNull().default(0),
+  isDaily: boolean("is_daily").notNull().default(false),
+  dailyDate: text("daily_date"), // Format: YYYY-MM-DD
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
@@ -51,9 +62,16 @@ export const insertLevelSchema = createInsertSchema(levels).omit({
   completedCount: true,
 });
 
+export const insertLeaderboardScoreSchema = createInsertSchema(leaderboardScores).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
 export type GameAttempt = typeof gameAttempts.$inferSelect;
 export type InsertLevel = z.infer<typeof insertLevelSchema>;
 export type Level = typeof levels.$inferSelect;
+export type InsertLeaderboardScore = z.infer<typeof insertLeaderboardScoreSchema>;
+export type LeaderboardScore = typeof leaderboardScores.$inferSelect;

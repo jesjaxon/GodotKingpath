@@ -1,7 +1,7 @@
 import { db } from "./db";
-import { users, gameAttempts, levels } from "@shared/schema";
-import type { User, InsertUser, GameAttempt, InsertGameAttempt, Level, InsertLevel } from "@shared/schema";
-import { eq, desc, sql } from "drizzle-orm";
+import { users, gameAttempts, levels, leaderboardScores } from "@shared/schema";
+import type { User, InsertUser, GameAttempt, InsertGameAttempt, Level, InsertLevel, InsertLeaderboardScore, LeaderboardScore } from "@shared/schema";
+import { eq, desc, sql, and } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -19,6 +19,11 @@ export interface IStorage {
   getLevelById(levelId: string): Promise<Level | null>;
   incrementLevelPlayed(levelId: string): Promise<void>;
   incrementLevelCompleted(levelId: string): Promise<void>;
+
+  createLeaderboardScore(score: InsertLeaderboardScore): Promise<LeaderboardScore>;
+  getLeaderboardForLevel(levelId: string, limit?: number): Promise<LeaderboardScore[]>;
+  getTodaysDailyPuzzle(): Promise<Level | null>;
+  createDailyPuzzle(levelData: InsertLevel, date: string): Promise<Level>;
 }
 
 export const storage: IStorage = {
@@ -99,8 +104,45 @@ export const storage: IStorage = {
   },
 
   async incrementLevelCompleted(levelId: string): Promise<void> {
-    await db.update(levels)
-      .set({ completedCount: sql`${levels.completedCount} + 1` })
-      .where(eq(levels.id, levelId));
+    const level = await db.query.levels.findFirst({
+      where: eq(levels.id, levelId)
+    });
+    if (level) {
+      await db.update(levels)
+        .set({ completedCount: level.completedCount + 1 })
+        .where(eq(levels.id, levelId));
+    }
   },
+
+  async createLeaderboardScore(score: InsertLeaderboardScore): Promise<LeaderboardScore> {
+    const [newScore] = await db.insert(leaderboardScores).values(score).returning();
+    return newScore;
+  },
+
+  async getLeaderboardForLevel(levelId: string, limit = 100): Promise<LeaderboardScore[]> {
+    return db.query.leaderboardScores.findMany({
+      where: eq(leaderboardScores.levelId, levelId),
+      orderBy: [desc(leaderboardScores.moves), desc(leaderboardScores.timeSeconds)],
+      limit
+    });
+  },
+
+  async getTodaysDailyPuzzle(): Promise<Level | null> {
+    const today = new Date().toISOString().split('T')[0];
+    return db.query.levels.findFirst({
+      where: and(
+        eq(levels.isDaily, true),
+        eq(levels.dailyDate, today)
+      )
+    });
+  },
+
+  async createDailyPuzzle(levelData: InsertLevel, date: string): Promise<Level> {
+    const [newLevel] = await db.insert(levels).values({
+      ...levelData,
+      isDaily: true,
+      dailyDate: date
+    }).returning();
+    return newLevel;
+  }
 };

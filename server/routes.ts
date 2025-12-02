@@ -142,5 +142,66 @@ export async function registerRoutes(
     }
   });
 
+  // Get today's daily puzzle
+  app.get("/api/daily-puzzle", async (req, res) => {
+    try {
+      const dailyPuzzle = await storage.getTodaysDailyPuzzle();
+      res.json(dailyPuzzle || null);
+    } catch (error) {
+      console.error("Error fetching daily puzzle:", error);
+      res.status(500).json({ error: "Failed to fetch daily puzzle" });
+    }
+  });
+
+  // Create today's daily puzzle (if it doesn't exist)
+  app.post("/api/daily-puzzle", async (req, res) => {
+    try {
+      const parsed = insertLevelSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body" });
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      const dailyPuzzle = await storage.createDailyPuzzle(parsed.data, today);
+      res.json(dailyPuzzle);
+    } catch (error) {
+      console.error("Error creating daily puzzle:", error);
+      res.status(500).json({ error: "Failed to create daily puzzle" });
+    }
+  });
+
+  // Submit score to leaderboard
+  app.post("/api/leaderboard", async (req, res) => {
+    try {
+      const { levelId, playerName, moves, timeSeconds } = req.body;
+      if (!levelId || !playerName || moves === undefined || timeSeconds === undefined) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const score = await storage.createLeaderboardScore({
+        levelId,
+        playerName: playerName.trim(),
+        moves,
+        timeSeconds
+      });
+      res.json(score);
+    } catch (error) {
+      console.error("Error saving score:", error);
+      res.status(500).json({ error: "Failed to save score" });
+    }
+  });
+
+  // Get leaderboard for a level
+  app.get("/api/leaderboard/:levelId", async (req, res) => {
+    try {
+      const { levelId } = req.params;
+      const scores = await storage.getLeaderboardForLevel(levelId);
+      res.json(scores);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    }
+  });
+
   return httpServer;
 }

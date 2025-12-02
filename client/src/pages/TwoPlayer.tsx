@@ -151,7 +151,8 @@ export default function TwoPlayer() {
   
   // Online game states
   const [isOnline, setIsOnline] = useState(false);
-  const [showModeSelect, setShowModeSelect] = useState(true);
+  const [showOnlineDialog, setShowOnlineDialog] = useState(false);
+  const [showJoinDialog, setShowJoinDialog] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
   const [isHost, setIsHost] = useState(false);
@@ -159,10 +160,8 @@ export default function TwoPlayer() {
   const [myPlayerNumber, setMyPlayerNumber] = useState<Player | null>(null);
 
   useEffect(() => {
-    if (!isOnline) {
-      startNewGame();
-    }
-  }, [isOnline]);
+    startNewGame();
+  }, []);
 
   useEffect(() => {
     if (!isOnline) return;
@@ -252,22 +251,26 @@ export default function TwoPlayer() {
     }
   };
 
+  const handleShowOnlineOptions = () => {
+    setShowOnlineDialog(true);
+  };
+
   const handleCreateRoom = () => {
     setIsOnline(true);
-    setShowModeSelect(false);
+    setShowOnlineDialog(false);
     gameWebSocket.send('create_room');
+  };
+
+  const handleShowJoinDialog = () => {
+    setShowOnlineDialog(false);
+    setShowJoinDialog(true);
   };
 
   const handleJoinRoom = () => {
     if (!joinCode.trim()) return;
     setIsOnline(true);
-    setShowModeSelect(false);
+    setShowJoinDialog(false);
     gameWebSocket.send('join_room', { roomId: joinCode.toUpperCase() });
-  };
-
-  const handleLocalGame = () => {
-    setIsOnline(false);
-    setShowModeSelect(false);
   };
 
   const handleCopyCode = () => {
@@ -399,53 +402,56 @@ export default function TwoPlayer() {
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
-      {/* Mode Selection Dialog */}
-      <Dialog open={showModeSelect} onOpenChange={setShowModeSelect}>
+      {/* Online Options Dialog */}
+      <Dialog open={showOnlineDialog} onOpenChange={setShowOnlineDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary">
-              Choose Game Mode
+              Online Multiplayer
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-4">
-            <Button
-              onClick={handleLocalGame}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12"
-            >
-              <Users className="w-5 h-5 mr-2" />
-              Local Game (Same Device)
-            </Button>
             <Button
               onClick={handleCreateRoom}
               className="w-full bg-blue-600 text-white hover:bg-blue-700 h-12"
             >
               <Wifi className="w-5 h-5 mr-2" />
-              Create Online Game
+              Create Game Room
             </Button>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border/50" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-accent">Or</span>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Input
-                placeholder="Enter room code"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                maxLength={6}
-              />
-              <Button
-                onClick={handleJoinRoom}
-                disabled={!joinCode.trim()}
-                variant="outline"
-                className="w-full"
-              >
-                Join Online Game
-              </Button>
-            </div>
+            <Button
+              onClick={handleShowJoinDialog}
+              variant="outline"
+              className="w-full h-12"
+            >
+              Join Game Room
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Join Room Dialog */}
+      <Dialog open={showJoinDialog} onOpenChange={setShowJoinDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              Join Game Room
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <Input
+              placeholder="Enter room code"
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              maxLength={6}
+              className="text-center text-lg font-mono tracking-wider"
+            />
+            <Button
+              onClick={handleJoinRoom}
+              disabled={!joinCode.trim()}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Join Room
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -461,34 +467,46 @@ export default function TwoPlayer() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
           </Button>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-              <Users className="w-6 h-6" />
-              {isOnline ? 'Online' : 'Local'} Two Player
-            </h1>
+          <div className="flex flex-col items-center gap-2">
             {isOnline && roomId && (
-              <div className="flex items-center gap-2 px-3 py-1 bg-blue-500/20 rounded-lg border border-blue-500/50">
-                <span className="text-sm font-mono font-bold text-blue-400">{roomId}</span>
+              <div className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
+                <span className="text-xs text-blue-300">Room Code:</span>
+                <span className="text-lg font-mono font-bold text-blue-400 tracking-wider">{roomId}</span>
                 <Button
                   onClick={handleCopyCode}
                   variant="ghost"
                   size="icon"
-                  className="h-6 w-6"
+                  className="h-7 w-7"
                 >
-                  <Copy className="w-3 h-3" />
+                  <Copy className="w-4 h-4" />
                 </Button>
               </div>
             )}
+            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
+              <Users className="w-6 h-6" />
+              Two Player Mode
+            </h1>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={startNewGame}
-            disabled={isOnline && !opponentConnected}
-            className="border-primary text-primary hover:bg-primary/10"
-          >
-            <RotateCcw className="w-4 h-4 mr-2" />
-            New Game
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              onClick={startNewGame}
+              disabled={isOnline && !opponentConnected}
+              className="border-primary text-primary hover:bg-primary/10"
+            >
+              <RotateCcw className="w-4 h-4 mr-2" />
+              New Game
+            </Button>
+            {!isOnline && (
+              <Button 
+                onClick={handleShowOnlineOptions}
+                className="bg-blue-600 text-white hover:bg-blue-700"
+              >
+                <Wifi className="w-4 h-4 mr-2" />
+                Online
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Waiting for opponent message */}

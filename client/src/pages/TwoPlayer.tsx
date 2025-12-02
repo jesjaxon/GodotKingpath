@@ -224,9 +224,12 @@ export default function TwoPlayer() {
     };
 
     const handleOpponentMove = (data: any) => {
-      // Apply opponent's move
-      if (data.move && gameState) {
-        console.log('Received opponent move:', data.move);
+      // Apply opponent's state update
+      if (data.state) {
+        console.log('Received opponent state update');
+        setGameState(data.state);
+      } else if (data.move && gameState) {
+        console.log('Received opponent move (fallback):', data.move);
         handleMove(data.move.to, true);
       }
     };
@@ -379,6 +382,7 @@ export default function TwoPlayer() {
 
     // In online mode, only allow moves if it's your turn
     if (isOnline && !fromOpponent && myPlayerNumber !== gameState.currentPlayer) {
+      console.log('Not your turn - ignoring move');
       return;
     }
 
@@ -435,10 +439,10 @@ export default function TwoPlayer() {
 
     setGameState(newState);
 
-    // Send move to opponent in online mode
+    // Send move and updated state to opponent in online mode
     if (isOnline && !fromOpponent && roomId) {
-      console.log('Sending move to opponent');
-      gameWebSocket.send('move', { move: { to } });
+      console.log('Sending move and state to opponent:', to);
+      gameWebSocket.send('move', { move: { to }, state: newState });
     }
 
     // Check win condition
@@ -585,12 +589,22 @@ export default function TwoPlayer() {
           </div>
         </div>
 
-        {/* Waiting for opponent message */}
-        {isOnline && !opponentConnected && (
+        {/* Connection status */}
+        {isOnline && (
           <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
-            <p className="text-center text-primary">
-              {isHost ? 'Waiting for opponent to join...' : 'Connecting...'}
-            </p>
+            <div className="flex items-center justify-center gap-2">
+              <div className={cn(
+                "w-2 h-2 rounded-full",
+                opponentConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500 animate-pulse"
+              )} />
+              <p className="text-center text-primary">
+                {opponentConnected 
+                  ? 'Connected - Game Ready!' 
+                  : isHost 
+                    ? 'Waiting for opponent to join...' 
+                    : 'Connecting...'}
+              </p>
+            </div>
           </Card>
         )}
 

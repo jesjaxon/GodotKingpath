@@ -51,14 +51,14 @@ class GameRoomManager {
       const num = Math.floor(Math.random() * 100).toString().padStart(2, '0');
       roomId = `${word}${num}`;
       attempts++;
-      
+
       // Safety check to prevent infinite loop
       if (attempts > 1000) {
         roomId = nanoid(8).toUpperCase();
         break;
       }
     } while (this.rooms.has(roomId));
-    
+
     const hostId = nanoid();
 
     this.rooms.set(roomId, {

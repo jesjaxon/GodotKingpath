@@ -44,8 +44,9 @@ export class GameWebSocket {
       console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
       this.emit('disconnected');
       
-      // Auto-reconnect if not a clean close and we're not manually disconnecting
-      if (!event.wasClean && !this.reconnectTimeout) {
+      // Only auto-reconnect on abnormal closure (not clean close)
+      // Code 1006 means abnormal closure, 1005 means no status received (often a clean close in disguise)
+      if (event.code === 1006 && !this.reconnectTimeout) {
         console.log('Reconnecting in 3 seconds...');
         this.reconnectTimeout = setTimeout(() => {
           this.reconnectTimeout = null;

@@ -392,7 +392,7 @@ export default function Puzzle() {
           </button>
           
           <button 
-            onClick={() => !isWon && setTime(t => Math.max(0, t - 5))}
+            onClick={() => !isWon && setTime(t => t + 5)}
             disabled={isWon}
             className="flex items-center gap-0.5 whitespace-nowrap px-2 py-1 rounded-md hover:bg-primary/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             title="Click to speed up time"
@@ -402,8 +402,7 @@ export default function Puzzle() {
           </button>
           
           <div className="flex items-center gap-0.5 whitespace-nowrap">
-            <BrainCircuit className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-primary flex-shrink-0" />
-            <span className="font-medium text-white">Best:</span>
+            <span className="font-bold text-white">⭐⭐⭐</span>
             {isSolving ? (
               <Skeleton className="h-1.5 w-3 bg-primary/20" />
             ) : (

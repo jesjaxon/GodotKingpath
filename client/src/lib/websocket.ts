@@ -11,22 +11,29 @@ export class GameWebSocket {
   connect() {
     // Don't create multiple connections
     if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
+      console.log('WebSocket already connected or connecting');
       return;
     }
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
     
+    console.log('Connecting to WebSocket:', wsUrl);
     this.ws = new WebSocket(wsUrl);
 
     this.ws.onopen = () => {
-      console.log('WebSocket connected');
+      console.log('WebSocket connected successfully');
+      if (this.reconnectTimeout) {
+        clearTimeout(this.reconnectTimeout);
+        this.reconnectTimeout = null;
+      }
       this.emit('connected');
     };
 
     this.ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
+        console.log('WebSocket received:', message.type);
         this.emit(message.type, message);
       } catch (error) {
         console.error('Failed to parse WebSocket message:', error);
@@ -34,12 +41,14 @@ export class GameWebSocket {
     };
 
     this.ws.onclose = (event) => {
-      console.log('WebSocket disconnected');
+      console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
       this.emit('disconnected');
       
-      // Only auto-reconnect if it wasn't a clean close
-      if (!event.wasClean) {
+      // Auto-reconnect if not a clean close and we're not manually disconnecting
+      if (!event.wasClean && !this.reconnectTimeout) {
+        console.log('Reconnecting in 3 seconds...');
         this.reconnectTimeout = setTimeout(() => {
+          this.reconnectTimeout = null;
           this.connect();
         }, 3000);
       }

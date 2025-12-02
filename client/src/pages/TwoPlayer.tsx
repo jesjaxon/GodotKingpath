@@ -290,7 +290,7 @@ export default function TwoPlayer() {
     console.log('Creating room...');
     setIsOnline(true);
     setShowOnlineDialog(false);
-    
+
     // Wait a moment for connection to establish, then create room
     const tryCreateRoom = () => {
       if (gameWebSocket.isConnected()) {
@@ -301,7 +301,7 @@ export default function TwoPlayer() {
         setTimeout(tryCreateRoom, 100);
       }
     };
-    
+
     setTimeout(tryCreateRoom, 100);
   };
 
@@ -311,11 +311,34 @@ export default function TwoPlayer() {
   };
 
   const handleJoinRoom = () => {
-    if (!joinCode.trim()) return;
+    if (!joinCode.trim()) {
+      return;
+    }
     console.log('Joining room:', joinCode);
     setIsOnline(true);
     setShowJoinDialog(false);
-    gameWebSocket.send('join_room', { roomId: joinCode });
+
+    // Ensure we're connected before joining
+    if (!gameWebSocket.isConnected()) {
+      gameWebSocket.connect();
+    }
+
+    // Wait for connection, then join
+    let attempts = 0;
+    const tryJoinRoom = () => {
+      if (gameWebSocket.isConnected()) {
+        gameWebSocket.send('join_room', { roomId: joinCode.trim().toUpperCase() });
+      } else if (attempts < 50) {
+        attempts++;
+        setTimeout(tryJoinRoom, 100);
+      } else {
+        console.error('Failed to connect to server');
+        setIsOnline(false);
+        setShowJoinDialog(true);
+      }
+    };
+
+    tryJoinRoom();
   };
 
   const handleCopyCode = () => {

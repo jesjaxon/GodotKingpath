@@ -42,10 +42,184 @@ export const PIECE_NAMES: Record<PieceType, string> = {
   P: 'Pawn',
 };
 
+function canReach(from: Position, to: Position, ability: PieceType, size: number): boolean {
+  const dr = to.row - from.row;
+  const dc = to.col - from.col;
+  const absDr = Math.abs(dr);
+  const absDc = Math.abs(dc);
+
+  if (absDr === 0 && absDc === 0) return false;
+
+  switch (ability) {
+    case 'K':
+      return absDr <= 1 && absDc <= 1;
+    case 'R':
+      return dr === 0 || dc === 0;
+    case 'B':
+      return absDr === absDc;
+    case 'Q':
+      return (dr === 0 || dc === 0) || (absDr === absDc);
+    case 'N':
+      return (absDr === 2 && absDc === 1) || (absDr === 1 && absDc === 2);
+    case 'P':
+      return dr === -1 && (absDc === 0 || absDc === 1);
+    default:
+      return false;
+  }
+}
+
+function getPieceThatCanReach(from: Position, to: Position, size: number): PieceType | null {
+  const dr = to.row - from.row;
+  const dc = to.col - from.col;
+  const absDr = Math.abs(dr);
+  const absDc = Math.abs(dc);
+
+  if (absDr === 0 && absDc === 0) return null;
+
+  // Knight L-shape
+  if ((absDr === 2 && absDc === 1) || (absDr === 1 && absDc === 2)) {
+    return 'N';
+  }
+
+  // Pawn: moving up (row decreases) by 1, optionally diagonal
+  if (dr === -1 && absDc <= 1 && to.row > 0) {
+    return 'P';
+  }
+
+  // King: 1 step any direction
+  if (absDr <= 1 && absDc <= 1) {
+    return 'K';
+  }
+
+  // Rook: straight lines
+  if (dr === 0 || dc === 0) {
+    return 'R';
+  }
+
+  // Bishop: diagonals
+  if (absDr === absDc) {
+    return 'B';
+  }
+
+  // Queen: rook or bishop moves
+  if ((dr === 0 || dc === 0) || (absDr === absDc)) {
+    return 'Q';
+  }
+
+  return null;
+}
+
+function generateSolutionPath(size: number): Position[] {
+  const path: Position[] = [];
+  const visited = new Set<string>();
+  
+  // Start at bottom-left
+  const start: Position = { row: size - 1, col: 0 };
+  path.push(start);
+  visited.add(`${start.row},${start.col}`);
+
+  // Generate a flowing path that covers all tiles
+  // Use a snake pattern with some variations for interesting flow
+  let currentRow = size - 1;
+  let direction = 1; // 1 = right, -1 = left
+
+  while (visited.size < size * size) {
+    // Move horizontally across the row
+    const startCol = direction === 1 ? 0 : size - 1;
+    const endCol = direction === 1 ? size - 1 : 0;
+    
+    for (let c = (direction === 1 ? 1 : size - 2); 
+         direction === 1 ? c <= endCol : c >= endCol; 
+         c += direction) {
+      const key = `${currentRow},${c}`;
+      if (!visited.has(key)) {
+        path.push({ row: currentRow, col: c });
+        visited.add(key);
+      }
+    }
+
+    // Move up one row if possible
+    if (currentRow > 0) {
+      currentRow--;
+      const key = `${currentRow},${path[path.length - 1].col}`;
+      if (!visited.has(key)) {
+        path.push({ row: currentRow, col: path[path.length - 1].col });
+        visited.add(key);
+      }
+      direction *= -1; // Reverse direction for snake pattern
+    } else {
+      break;
+    }
+  }
+
+  // Ensure we cover any missed tiles
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const key = `${r},${c}`;
+      if (!visited.has(key)) {
+        path.push({ row: r, col: c });
+        visited.add(key);
+      }
+    }
+  }
+
+  return path;
+}
+
+function optimizePath(path: Position[], size: number): Position[] {
+  // Try to create longer moves using Rooks, Bishops, Queens
+  // This reduces move count and creates more interesting gameplay
+  const optimized: Position[] = [path[0]];
+  let i = 1;
+
+  while (i < path.length) {
+    const current = optimized[optimized.length - 1];
+    
+    // Look ahead for opportunities to skip tiles with line pieces
+    let bestJump = i;
+    for (let j = i + 1; j < Math.min(i + 8, path.length); j++) {
+      const target = path[j];
+      const dr = target.row - current.row;
+      const dc = target.col - current.col;
+      
+      // Check if we can reach with Rook (straight) or Bishop (diagonal)
+      if ((dr === 0 || dc === 0) || (Math.abs(dr) === Math.abs(dc))) {
+        // Check if all tiles in between are also in our path
+        const steps = Math.max(Math.abs(dr), Math.abs(dc));
+        const rStep = dr / steps;
+        const cStep = dc / steps;
+        let valid = true;
+        
+        for (let s = 1; s < steps; s++) {
+          const midR = current.row + Math.round(rStep * s);
+          const midC = current.col + Math.round(cStep * s);
+          const midKey = `${midR},${midC}`;
+          
+          // Check if this intermediate tile is in our remaining path
+          const inPath = path.slice(i, j).some(p => p.row === midR && p.col === midC);
+          if (!inPath) {
+            valid = false;
+            break;
+          }
+        }
+        
+        if (valid) {
+          bestJump = j;
+        }
+      }
+    }
+    
+    optimized.push(path[bestJump]);
+    i = bestJump + 1;
+  }
+
+  return optimized;
+}
+
 export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {
   const board: BoardState = [];
 
-  // Initialize board with King at each position first
+  // Initialize empty board
   for (let r = 0; r < size; r++) {
     const row: Tile[] = [];
     for (let c = 0; c < size; c++) {
@@ -59,89 +233,48 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
     board.push(row);
   }
 
-  // Create strategic puzzle layout with good flow
-  // Idea: Layer pieces from start position creating natural progression
-  const pieceMap = new Map<string, PieceType>();
+  // Generate solution path first (this is the key insight!)
+  const rawPath = generateSolutionPath(size);
+  const solutionPath = optimizePath(rawPath, size);
   
-  // Zone 1: Rooks (straight line movement) - immediate neighbors, easy to reach
-  if (size >= 3) {
-    pieceMap.set(`${size - 1},1`, 'R'); // Right of start
-    pieceMap.set(`${size - 2},0`, 'R'); // Above start
-  }
-  
-  // Zone 2: Bishops (diagonal movement) - unlock diagonal paths
-  if (size >= 4) {
-    pieceMap.set(`${size - 1},${size - 1}`, 'B'); // Bottom-right corner
-    pieceMap.set(`0,0`, 'B'); // Top-left corner (hard to reach, rewards exploration)
-  }
-  
-  // Zone 3: Pawns (limited upward movement) - placed strategically in middle
-  if (size >= 5) {
-    for (let r = 1; r < size - 1; r++) {
-      if (r !== 0) pieceMap.set(`${r},${Math.floor(size / 2)}`, 'P');
-    }
-  }
-  
-  // Zone 4: Knights (L-shape) - placed to unlock hard-to-reach areas
-  if (size >= 6) {
-    pieceMap.set(`${Math.floor(size / 3)},${Math.floor(size / 2)}`, 'N');
-    pieceMap.set(`${Math.floor(size * 2 / 3)},${Math.floor(size / 3)}`, 'N');
-  }
-  
-  // Zone 5: Queens (powerful movement) - placed as special unlocks
-  if (size >= 7) {
-    pieceMap.set(`${Math.floor(size / 2)},${Math.floor(size / 2)}`, 'Q');
-  }
-  
-  // Fill remaining empty spaces with a strategic spiral pattern
-  const visited = new Set<string>();
-  visited.add(`${size - 1},0`); // Mark start
-  
-  let r = size - 1;
-  let c = 1;
-  let dr = 0;
-  let dc = 1;
-  const pieceSequence: PieceType[] = ['R', 'B', 'N', 'Q', 'P', 'K'];
-  let pieceIndex = 0;
-  
-  while (visited.size < size * size - 1) {
-    const key = `${r},${c}`;
-    if (!visited.has(key) && r >= 0 && r < size && c >= 0 && c < size && !(r === size - 1 && c === 0)) {
-      visited.add(key);
-      
-      // Use strategic placement if defined, otherwise use sequence
-      let piece = pieceMap.has(key) ? pieceMap.get(key)! : pieceSequence[pieceIndex % pieceSequence.length];
-      
-      // Pawns cannot be on top row
-      if (piece === 'P' && r === 0) {
-        piece = 'R';
+  // Now place pieces along the path to enable the solution
+  // Each piece at position i should give ability to reach position i+1
+  for (let i = 0; i < solutionPath.length - 1; i++) {
+    const current = solutionPath[i];
+    const next = solutionPath[i + 1];
+    
+    // What piece type do we need at 'current' to reach 'next'?
+    const neededPiece = getPieceThatCanReach(current, next, size);
+    
+    if (neededPiece && current.row >= 0 && current.row < size && current.col >= 0 && current.col < size) {
+      // Don't overwrite pawns on top row
+      if (neededPiece === 'P' && current.row === 0) {
+        board[current.row][current.col].type = 'R';
+      } else {
+        board[current.row][current.col].type = neededPiece;
       }
-      
-      board[r][c].type = piece;
-      if (!pieceMap.has(key)) pieceIndex++;
     }
-
-    // Try to continue in current direction
-    let nr = r + dr;
-    let nc = c + dc;
-    const nextKey = `${nr},${nc}`;
-
-    // Change direction if we hit boundary or visited cell
-    if (nr < 0 || nr >= size || nc < 0 || nc >= size || visited.has(nextKey) || (nr === size - 1 && nc === 0)) {
-      // Rotate clockwise: right->up->left->down->right
-      [dr, dc] = dc === 1 && dr === 0 ? [-1, 0] : dc === 0 && dr === -1 ? [0, -1] : dc === -1 && dr === 0 ? [1, 0] : [0, 1];
-      nr = r + dr;
-      nc = c + dc;
+  }
+  
+  // Add variety - sprinkle in some alternative pieces for multiple solution paths
+  const altPieces: PieceType[] = ['Q', 'N', 'B'];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      // Randomly enhance some pieces to Queens for more options
+      if (board[r][c].type === 'R' && Math.random() < 0.2) {
+        board[r][c].type = 'Q';
+      }
+      if (board[r][c].type === 'B' && Math.random() < 0.15) {
+        board[r][c].type = 'Q';
+      }
+      // Add occasional Knights for fun jumps
+      if (board[r][c].type === 'K' && Math.random() < 0.1 && !(r === size - 1 && c === 0)) {
+        board[r][c].type = 'N';
+      }
     }
-
-    r = nr;
-    c = nc;
-
-    // Safety check
-    if (visited.size > size * size) break;
   }
 
-  // Set start position to bottom-left (size-1, 0) and set to King
+  // Ensure start position is King
   const startRow = size - 1;
   const startCol = 0;
   board[startRow][startCol].type = 'K';

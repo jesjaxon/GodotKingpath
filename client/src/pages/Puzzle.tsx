@@ -47,7 +47,7 @@ export default function Puzzle() {
   const [gameStarted, setGameStarted] = useState(false);
   
   // New States
-  const [gridSize, setGridSize] = useState(6);
+  const [gridSize, setGridSize] = useState(8);
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const [currentLevel, setCurrentLevel] = useState<any | null>(null);
@@ -551,8 +551,11 @@ export default function Puzzle() {
                   <SelectValue placeholder="Select size" />
                 </SelectTrigger>
                 <SelectContent className="bg-card border-primary/20">
+                  <SelectItem value="3" className="text-primary focus:text-primary focus:bg-primary/10">3x3</SelectItem>
                   <SelectItem value="4" className="text-primary focus:text-primary focus:bg-primary/10">4x4</SelectItem>
+                  <SelectItem value="5" className="text-primary focus:text-primary focus:bg-primary/10">5x5</SelectItem>
                   <SelectItem value="6" className="text-primary focus:text-primary focus:bg-primary/10">6x6</SelectItem>
+                  <SelectItem value="7" className="text-primary focus:text-primary focus:bg-primary/10">7x7</SelectItem>
                   <SelectItem value="8" className="text-primary focus:text-primary focus:bg-primary/10">8x8</SelectItem>
                 </SelectContent>
               </Select>

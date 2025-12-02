@@ -42,35 +42,15 @@ export const PIECE_NAMES: Record<PieceType, string> = {
   P: 'Pawn',
 };
 
-// Ability chain templates - distinct patterns for each supported size
+// Ability chain templates - pieces that flow well together, including Pawns for variety
 const CHAIN_TEMPLATES: Record<number, PieceType[][]> = {
-  // 4x4: Compact, aggressive - heavy on Knights and Bishops for tight spaces
-  4: [
-    ['N', 'B', 'N', 'B'],
-    ['B', 'N', 'B', 'N'],
-    ['R', 'P', 'R', 'P'],
-    ['P', 'R', 'P', 'R'],
-    ['N', 'P', 'B', 'P'],
-    ['B', 'P', 'N', 'R']
-  ],
-  // 6x6: Balanced - mix of all pieces with strategic Queens
-  6: [
-    ['R', 'B', 'N', 'Q', 'R', 'B'],
-    ['R', 'P', 'B', 'Q', 'N', 'P'],
-    ['Q', 'R', 'P', 'N', 'R', 'B'],
-    ['P', 'B', 'R', 'P', 'Q', 'P'],
-    ['N', 'Q', 'B', 'R', 'P', 'N'],
-    ['B', 'N', 'R', 'Q', 'P', 'B']
-  ],
-  // 8x8: Epic - heavy on Rooks and Queens for long sweeping moves
-  8: [
-    ['Q', 'R', 'Q', 'R', 'Q', 'R', 'Q', 'R'],
-    ['R', 'Q', 'R', 'B', 'R', 'Q', 'R', 'B'],
-    ['Q', 'B', 'R', 'N', 'Q', 'B', 'R', 'N'],
-    ['R', 'R', 'Q', 'P', 'R', 'R', 'Q', 'P'],
-    ['B', 'Q', 'R', 'Q', 'B', 'R', 'Q', 'R'],
-    ['R', 'N', 'Q', 'R', 'N', 'Q', 'R', 'B']
-  ]
+  3: [['R', 'B', 'R'], ['R', 'Q', 'P'], ['B', 'P', 'B'], ['P', 'R', 'P'], ['Q', 'B', 'N'], ['N', 'R', 'Q'], ['B', 'R', 'N'], ['P', 'Q', 'R']],
+  4: [['R', 'B', 'Q', 'R'], ['R', 'P', 'B', 'P'], ['Q', 'R', 'P', 'N'], ['P', 'B', 'R', 'P'], ['N', 'Q', 'B', 'R'], ['B', 'R', 'N', 'Q'], ['P', 'N', 'B', 'Q'], ['R', 'Q', 'P', 'N']],
+  5: [['R', 'B', 'N', 'Q', 'R'], ['R', 'Q', 'P', 'R', 'N'], ['R', 'P', 'B', 'P', 'Q'], ['P', 'R', 'B', 'N', 'P'], ['Q', 'N', 'R', 'P', 'B'], ['B', 'P', 'Q', 'N', 'R'], ['N', 'R', 'P', 'B', 'Q'], ['P', 'B', 'R', 'Q', 'N']],
+  6: [['R', 'B', 'N', 'Q', 'R', 'B'], ['R', 'P', 'B', 'Q', 'N', 'P'], ['Q', 'R', 'P', 'N', 'R', 'B'], ['P', 'B', 'R', 'P', 'Q', 'P'], ['N', 'Q', 'B', 'R', 'P', 'N'], ['B', 'N', 'R', 'Q', 'P', 'B'], ['R', 'N', 'P', 'B', 'Q', 'R'], ['P', 'Q', 'N', 'B', 'R', 'P']],
+  7: [['R', 'B', 'N', 'Q', 'R', 'P', 'N'], ['R', 'Q', 'P', 'R', 'N', 'B', 'P'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R'], ['Q', 'B', 'P', 'N', 'R', 'B', 'P'], ['N', 'R', 'Q', 'P', 'B', 'N', 'R'], ['B', 'P', 'R', 'N', 'Q', 'P', 'B'], ['P', 'N', 'B', 'R', 'P', 'Q', 'N']],
+  8: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q'], ['R', 'P', 'B', 'Q', 'N', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R', 'P'], ['Q', 'N', 'R', 'P', 'B', 'N', 'R', 'Q'], ['B', 'Q', 'P', 'N', 'R', 'P', 'B', 'N'], ['N', 'P', 'R', 'B', 'Q', 'N', 'P', 'R']],
+  9: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q', 'R'], ['Q', 'R', 'P', 'N', 'R', 'Q', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'B', 'Q', 'R', 'P'], ['B', 'N', 'R', 'P', 'Q', 'N', 'B', 'R', 'P'], ['N', 'Q', 'P', 'R', 'B', 'P', 'N', 'Q', 'B'], ['R', 'P', 'Q', 'N', 'B', 'R', 'P', 'N', 'Q']]
 };
 
 // Get pieces that can reach a position from another position
@@ -228,11 +208,8 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
     board.push(row);
   }
 
-  // Get chain template for this size - each size has unique templates
-  const templates = CHAIN_TEMPLATES[size];
-  if (!templates) {
-    throw new Error(`No templates defined for size ${size}. Only 4x4, 6x6, and 8x8 are supported.`);
-  }
+  // Get chain template for this size
+  const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
   const template = templates[templateIndex % templates.length];
   
   // Strategic piece placement based on position and flow with randomization
@@ -310,9 +287,13 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
 
 // Target optimal move counts by board size (fewer = better flow)
 const TARGET_MOVES: Record<number, number> = {
-  4: 6,   // 16 tiles, compact puzzle
-  6: 11,  // 36 tiles, balanced puzzle
-  8: 16,  // 64 tiles, epic puzzle with long sweeps
+  3: 4,   // 9 tiles, target ~4 moves
+  4: 6,   // 16 tiles, target ~6 moves
+  5: 8,   // 25 tiles, target ~8 moves
+  6: 10,  // 36 tiles, target ~10 moves
+  7: 12,  // 49 tiles, target ~12 moves
+  8: 14,  // 64 tiles, target ~14 moves
+  9: 16,  // 81 tiles, target ~16 moves
 };
 
 export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {

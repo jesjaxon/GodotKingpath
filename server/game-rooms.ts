@@ -103,7 +103,12 @@ class GameRoomManager {
 
     // Broadcast to host that guest has joined
     if (room.hostSocket.readyState === WebSocket.OPEN) {
-      room.hostSocket.send(JSON.stringify({ type: 'guest_joined', guestId: guestId }));
+      room.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
+    }
+
+    // Send confirmation to guest
+    if (guestSocket.readyState === WebSocket.OPEN) {
+      guestSocket.send(JSON.stringify({ type: 'guest_joined' }));
     }
 
     return { success: true, playerId: guestId };

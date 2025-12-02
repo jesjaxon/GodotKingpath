@@ -216,6 +216,11 @@ export default function TwoPlayer() {
       }
     };
 
+    const handleGuestJoined = () => {
+      console.log('Guest joined room (I am the guest)');
+      setOpponentConnected(true);
+    };
+
     const handleGameStateUpdate = (data: any) => {
       if (data.state) {
         console.log('Received game state update');
@@ -224,9 +229,9 @@ export default function TwoPlayer() {
     };
 
     const handleOpponentMove = (data: any) => {
-      // Apply opponent's move by directly updating game state
-      if (data.move && data.state) {
-        console.log('Received opponent move, applying state');
+      // Apply opponent's complete state directly
+      if (data.state) {
+        console.log('Received opponent move, applying complete state');
         setGameState(data.state);
       }
     };
@@ -244,6 +249,7 @@ export default function TwoPlayer() {
     gameWebSocket.on('room_created', handleRoomCreated);
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
+    gameWebSocket.on('guest_joined', handleGuestJoined);
     gameWebSocket.on('game_state_update', handleGameStateUpdate);
     gameWebSocket.on('opponent_move', handleOpponentMove);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
@@ -255,6 +261,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('room_created', handleRoomCreated);
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
+      gameWebSocket.off('guest_joined', handleGuestJoined);
       gameWebSocket.off('game_state_update', handleGameStateUpdate);
       gameWebSocket.off('opponent_move', handleOpponentMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
@@ -609,7 +616,7 @@ export default function TwoPlayer() {
           {/* Player 2 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
             <h2 className="text-xl font-bold text-primary mb-2">
-              Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
+              Player 2 {isOnline ? (myPlayerNumber === 2 ? '(You)' : '(Opponent)') : ''}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -697,7 +704,7 @@ export default function TwoPlayer() {
           {/* Player 1 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
             <h2 className="text-xl font-bold text-primary mb-2">
-              Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
+              Player 1 {isOnline ? (myPlayerNumber === 1 ? '(You)' : '(Opponent)') : ''}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

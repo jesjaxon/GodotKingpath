@@ -8,6 +8,7 @@ interface ChessPieceProps {
   isKing: boolean;
   isCurrent: boolean;
   className?: string;
+  tileSize?: number;
 }
 
 const getPieceSymbol = (pieceType: PieceType) => {
@@ -22,7 +23,7 @@ const getPieceSymbol = (pieceType: PieceType) => {
   return symbols[pieceType];
 };
 
-export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent, className }) => {
+export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent, className, tileSize = 28 }) => {
   const displayType = isKing ? 'K' : type;
   
   return (
@@ -81,13 +82,14 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
             className={cn(
               "relative z-10 font-bold leading-none drop-shadow-xl",
               "text-center",
-              "text-white text-3xl sm:text-5xl"
+              "text-white"
             )}
             style={{
               fontFamily: 'serif',
               fontWeight: 900,
               lineHeight: 1,
               textShadow: '0 3px 6px rgba(0,0,0,0.8)',
+              fontSize: `${Math.max(24, tileSize * 0.65)}px`
             }}
           >
             {getPieceSymbol(displayType)}

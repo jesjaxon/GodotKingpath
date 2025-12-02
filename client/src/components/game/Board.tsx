@@ -36,47 +36,48 @@ export const Board: React.FC<BoardProps> = ({
   }, [board, currentPos, currentAbility, isWon]);
 
   const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
-  
+
   // Calculate tile size to fit board in viewport while scaling with grid size
   const [tileSize, setTileSize] = React.useState(28);
-  
+
   React.useEffect(() => {
     const calculateTileSize = () => {
       if (typeof window === 'undefined') return;
-      
+
       const isMobile = window.innerWidth < 640;
       const isTablet = window.innerWidth < 1024;
-      
+
       // Available space for board (viewport minus UI elements and padding)
       // Maximum aggressive sizing to prevent any overflow
       const availableWidth = window.innerWidth - (isMobile ? 4 : isTablet ? 16 : 48);
       const availableHeight = window.innerHeight - (isMobile ? 160 : 240);
-      
+
       // Minimal gap between tiles on mobile
       const gap = isMobile ? 1 : 6;
-      
+
       // Calculate available space for grid only (no row labels)
       const boardSpace = Math.min(availableWidth, availableHeight);
-      
+
       // Calculate tile size to fit grid within available space
       // Each row/col takes: tileSize + gap, minus one gap at the end
       const totalGaps = gap * Math.max(0, gridSize - 1);
       const maxTileSize = (boardSpace - totalGaps) / gridSize;
-      
-      // Maximum aggressive sizing for 8x8 on mobile
-      const minSize = isMobile ? (gridSize >= 8 ? 6 : 8) : isTablet ? 12 : 16;
-      const finalSize = Math.max(minSize, Math.min(48, Math.floor(maxTileSize)));
-      
+
+      // Increase minimum size for desktop, while capping for larger screens
+      const minSize = isMobile ? (gridSize >= 8 ? 6 : 8) : isTablet ? 16 : 24; // Increased minSize for desktop
+      const maxSize = isMobile ? 48 : isTablet ? 60 : 80; // Capped max size for desktop
+      const finalSize = Math.max(minSize, Math.min(maxSize, Math.floor(maxTileSize)));
+
       setTileSize(finalSize);
     };
-    
+
     calculateTileSize();
     window.addEventListener('resize', calculateTileSize);
     return () => window.removeEventListener('resize', calculateTileSize);
   }, [gridSize]);
 
   const gap = tileSize > 24 ? 8 : tileSize > 16 ? 4 : 2;
-  
+
   return (
     <div className={cn("relative px-0.5 py-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
       {/* Grid with Labels - Pinned Left */}
@@ -106,7 +107,7 @@ export const Board: React.FC<BoardProps> = ({
                     className={cn(
                       "rounded-md flex items-center justify-center relative overflow-hidden",
                       "transition-all duration-200 border-2",
-                      
+
                       // Base State
                       "bg-card border-border/30",
 
@@ -119,14 +120,15 @@ export const Board: React.FC<BoardProps> = ({
 
                       // Current Position State
                       isCurrent && "bg-primary border-primary shadow-[0_0_20px_rgba(234,179,8,0.4)] z-10 scale-110 ring-2 ring-background",
-                      
+
                       // Not valid and not current
                       !isValid && !isCurrent && "opacity-80 grayscale-[0.3]"
                     )}
                     style={{
                       width: tileSize,
                       height: tileSize,
-                      fontSize: tileSize > 24 ? '18px' : tileSize > 16 ? '14px' : '10px'
+                      // Increase font size for pieces on larger tiles
+                      fontSize: `${Math.max(10, tileSize * 0.4)}px` 
                     }}
                   >
                      {/* Valid Move Indicator Dot */}
@@ -163,7 +165,8 @@ export const Board: React.FC<BoardProps> = ({
                   style={{ 
                     width: Math.max(10, tileSize * 0.7),
                     height: tileSize,
-                    fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '7px'
+                    // Adjust font size for row labels based on tileSize
+                    fontSize: tileSize > 24 ? '14px' : tileSize > 16 ? '12px' : '10px'
                   }}
                 >
                   {gridSize - r}
@@ -183,7 +186,8 @@ export const Board: React.FC<BoardProps> = ({
                 className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
                 style={{ 
                   width: tileSize,
-                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
+                  // Adjust font size for column labels based on tileSize
+                  fontSize: tileSize > 24 ? '14px' : tileSize > 16 ? '12px' : '10px'
                 }}
               >
                 {colLetters[c]}

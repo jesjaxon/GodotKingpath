@@ -5,8 +5,121 @@ import { createServer } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { gameRoomManager } from "./game-rooms";
 
+interface WebSocketMessage {
+  type: string;
+  [key: string]: any;
+}
+
 const app = express();
 const httpServer = createServer(app);
+
+// Create WebSocket server
+const wss = new WebSocketServer({ 
+  server: httpServer,
+  path: '/game-ws'
+});
+
+// Handle WebSocket connections
+wss.on('connection', (ws: WebSocket) => {
+  console.log('Client connected to WebSocket');
+
+  ws.on('message', (data: Buffer) => {
+    try {
+      const message: WebSocketMessage = JSON.parse(data.toString());
+      console.log('Received message:', message.type);
+
+      switch (message.type) {
+        case 'create_room': {
+          const roomId = gameRoomManager.createRoom(ws);
+          console.log('Room created:', roomId);
+          ws.send(JSON.stringify({ 
+            type: 'room_created', 
+            roomId 
+          }));
+          break;
+        }
+
+        case 'join_room': {
+          const { roomId } = message;
+          if (!roomId) {
+            ws.send(JSON.stringify({ 
+              type: 'error', 
+              message: 'Room ID is required' 
+            }));
+            return;
+          }
+
+          const result = gameRoomManager.joinRoom(roomId, ws);
+          if (result.success) {
+            console.log('Player joined room:', roomId);
+            ws.send(JSON.stringify({ 
+              type: 'room_joined', 
+              roomId 
+            }));
+            
+            // Notify host that a player joined
+            gameRoomManager.broadcastToRoom(roomId, {
+              type: 'player_joined'
+            }, ws);
+          } else {
+            ws.send(JSON.stringify({ 
+              type: 'error', 
+              message: result.error || 'Failed to join room' 
+            }));
+          }
+          break;
+        }
+
+        case 'move': {
+          // Find which room this socket belongs to
+          const room = Array.from(gameRoomManager.getRooms().values())
+            .find((r: any) => r.hostSocket === ws || r.guestSocket === ws);
+          
+          if (room) {
+            gameRoomManager.broadcastToRoom(room.id, {
+              type: 'opponent_move',
+              move: message.move
+            }, ws);
+          }
+          break;
+        }
+
+        case 'game_state': {
+          // Find which room this socket belongs to
+          const room = Array.from(gameRoomManager.getRooms().values())
+            .find((r: any) => r.hostSocket === ws || r.guestSocket === ws);
+          
+          if (room) {
+            gameRoomManager.updateGameState(room.id, message.state);
+            gameRoomManager.broadcastToRoom(room.id, {
+              type: 'game_state_update',
+              state: message.state
+            }, ws);
+          }
+          break;
+        }
+
+        default:
+          console.log('Unknown message type:', message.type);
+      }
+    } catch (error) {
+      console.error('Error handling WebSocket message:', error);
+      ws.send(JSON.stringify({ 
+        type: 'error', 
+        message: 'Invalid message format' 
+      }));
+    }
+  });
+
+  ws.on('close', () => {
+    console.log('Client disconnected from WebSocket');
+    gameRoomManager.removePlayer(ws);
+  });
+
+  ws.on('error', (error) => {
+    console.error('WebSocket error:', error);
+  });
+});
 const wss = new WebSocketServer({ noServer: true });
 
 declare module "http" {

@@ -130,6 +130,10 @@ class GameRoomManager {
       room.gameState = gameState;
     }
   }
+
+  getRooms() {
+    return this.rooms;
+  }
 }
 
 export const gameRoomManager = new GameRoomManager();

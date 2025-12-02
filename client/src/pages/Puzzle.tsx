@@ -251,8 +251,8 @@ export default function Puzzle() {
         fetch(`/api/levels/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
       }
 
-      // Show name entry for daily puzzle
-      if (isDailyMode && !hasPlayedToday) {
+      // Show name entry for daily puzzle (if not played today) or practice mode (always)
+      if ((isDailyMode && !hasPlayedToday) || !isDailyMode) {
         setShowNameEntry(true);
       }
     }
@@ -273,9 +273,11 @@ export default function Puzzle() {
         })
       });
 
-      // Mark as played for this date
-      localStorage.setItem(`played_${currentDailyDate}`, 'true');
-      setHasPlayedToday(true);
+      // Only mark as played for daily puzzles
+      if (isDailyMode) {
+        localStorage.setItem(`played_${currentDailyDate}`, 'true');
+        setHasPlayedToday(true);
+      }
 
       setShowNameEntry(false);
       await loadLeaderboardForLevel(currentLevel.id);
@@ -423,7 +425,7 @@ export default function Puzzle() {
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-xl font-display text-primary">
-              🎉 Daily Challenge Complete!
+              🎉 {isDailyMode ? 'Daily Challenge' : 'Puzzle'} Complete!
             </DialogTitle>
             <DialogDescription className="text-center pt-2">
               Enter your name for the leaderboard
@@ -526,18 +528,31 @@ export default function Puzzle() {
 
             <div className="border-t border-primary/20 pt-4 mt-4">
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
-              <Button 
-                onClick={() => {
-                  setShowSettings(false);
-                  setShowDevCalendar(true);
-                }}
-                className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
-                variant="outline"
-                size="sm"
-              >
-                <Calendar className="w-4 h-4 mr-2" />
-                Test Daily Puzzle Date
-              </Button>
+              <div className="space-y-2">
+                <Button 
+                  onClick={() => {
+                    setShowSettings(false);
+                    setShowDevCalendar(true);
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  <Calendar className="w-4 h-4 mr-2" />
+                  Test Daily Puzzle Date
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setShowSettings(false);
+                    setLocation('/puzzle-creator');
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  Create Custom Puzzle
+                </Button>
+              </div>
             </div>
           </div>
         </DialogContent>

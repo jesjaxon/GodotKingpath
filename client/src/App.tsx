@@ -5,11 +5,13 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Puzzle from "@/pages/Puzzle";
+import PuzzleCreator from "@/pages/PuzzleCreator"; // Import PuzzleCreator
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Puzzle} />
+      <Route path="/puzzle-creator" component={PuzzleCreator} /> {/* Add route for PuzzleCreator */}
       <Route component={NotFound} />
     </Switch>
   );

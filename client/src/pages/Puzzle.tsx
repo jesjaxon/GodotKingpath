@@ -416,6 +416,13 @@ export default function Puzzle() {
               <span className="font-bold text-primary">{solverResult ? `${solverResult.moves}` : "..."}</span>
             )}
           </div>
+
+          {currentLevel && (
+            <div className="flex items-center gap-0.5 whitespace-nowrap">
+              <span className="font-bold text-white">Diff:</span>
+              <span className="font-bold text-primary">{"★".repeat(currentLevel.difficulty)}</span>
+            </div>
+          )}
           
           {!isSolving && solverResult && !isWon && (
             <Button 

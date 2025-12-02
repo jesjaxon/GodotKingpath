@@ -78,7 +78,7 @@ export default function Puzzle() {
   const [playerName, setPlayerName] = useState('');
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  
+
   // Dev calendar states
   const [showDevCalendar, setShowDevCalendar] = useState(false);
   const [devDate, setDevDate] = useState<Date | undefined>(new Date());
@@ -125,7 +125,7 @@ export default function Puzzle() {
       // Use date as seed for consistent generation
       const dateNum = new Date(date).getTime();
       const seed = Math.floor(dateNum / 86400000); // Days since epoch
-      
+
       const nameRes = await fetch('/api/levels/generate-name', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -329,6 +329,16 @@ export default function Puzzle() {
           </div>
         </div>
 
+        {currentLevel && (
+            <div className="text-xs sm:text-sm text-accent/80 mt-1 text-center">
+              {currentLevel.name}
+              {isDailyMode && currentLevel.dailyDate && (
+                <span className="ml-2 text-primary/60">• {currentLevel.dailyDate}</span>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Stats Bar */}
         <div className="mb-0.5 sm:mb-1 w-full flex flex-row items-center gap-1 sm:gap-2 bg-primary/10 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border border-primary/20 text-[9px] sm:text-xs flex-wrap">
           <div className="flex items-center gap-0.5 whitespace-nowrap px-2 py-1">
@@ -355,6 +365,45 @@ export default function Puzzle() {
               <span className="font-bold text-accent">Diff:</span>
               <span className="font-bold text-primary">{"★".repeat(currentLevel.difficulty)}</span>
             </div>
+          )}
+
+          {!isDailyMode && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="ml-auto border-secondary text-secondary hover:bg-secondary/10 hover:text-secondary"
+              onClick={() => {
+                setIsAutoSolving(true);
+                const result = solveBoard(initialBoard, currentLevel.startPos);
+                setSolverResult(result);
+                if (result?.path) {
+                  setBoard(initialBoard);
+                  setCurrentPos(currentLevel.startPos);
+                  setMoves(0); // Reset moves for auto-solve visualization
+                  setTime(0); // Reset time for auto-solve visualization
+                  
+                  result.path.forEach((step, index) => {
+                    setTimeout(() => {
+                      const { newBoard, newAbility } = executeMove(board, currentPos, step, currentAbility);
+                      setBoard(newBoard);
+                      setCurrentPos(step);
+                      setCurrentAbility(newAbility);
+                      setMoves(prevMoves => prevMoves + 1);
+                      if (index === result.path.length - 1) {
+                        setIsWon(true); // Mark as won after the last step
+                        setIsAutoSolving(false);
+                      }
+                    }, index * 200); // Adjust delay for visualization
+                  });
+                } else {
+                  setIsAutoSolving(false); // Ensure it's false if no path found
+                }
+              }}
+              disabled={isSolving || isWon || isAutoSolving}
+            >
+              <Eye className="w-4 h-4 mr-1" />
+              Auto-Solve
+            </Button>
           )}
         </div>
 

@@ -44,13 +44,13 @@ export const PIECE_NAMES: Record<PieceType, string> = {
 
 // Ability chain templates - pieces that flow well together, including Pawns for variety
 const CHAIN_TEMPLATES: Record<number, PieceType[][]> = {
-  3: [['R', 'B', 'R'], ['R', 'Q', 'P'], ['B', 'P', 'B'], ['P', 'R', 'P']],
-  4: [['R', 'B', 'Q', 'R'], ['R', 'P', 'B', 'P'], ['Q', 'R', 'P', 'N'], ['P', 'B', 'R', 'P']],
-  5: [['R', 'B', 'N', 'Q', 'R'], ['R', 'Q', 'P', 'R', 'N'], ['R', 'P', 'B', 'P', 'Q'], ['P', 'R', 'B', 'N', 'P']],
-  6: [['R', 'B', 'N', 'Q', 'R', 'B'], ['R', 'P', 'B', 'Q', 'N', 'P'], ['Q', 'R', 'P', 'N', 'R', 'B'], ['P', 'B', 'R', 'P', 'Q', 'P']],
-  7: [['R', 'B', 'N', 'Q', 'R', 'P', 'N'], ['R', 'Q', 'P', 'R', 'N', 'B', 'P'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R']],
-  8: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q'], ['R', 'P', 'B', 'Q', 'N', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R', 'P']],
-  9: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q', 'R'], ['Q', 'R', 'P', 'N', 'R', 'Q', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'B', 'Q', 'R', 'P']]
+  3: [['R', 'B', 'R'], ['R', 'Q', 'P'], ['B', 'P', 'B'], ['P', 'R', 'P'], ['Q', 'B', 'N'], ['N', 'R', 'Q'], ['B', 'R', 'N'], ['P', 'Q', 'R']],
+  4: [['R', 'B', 'Q', 'R'], ['R', 'P', 'B', 'P'], ['Q', 'R', 'P', 'N'], ['P', 'B', 'R', 'P'], ['N', 'Q', 'B', 'R'], ['B', 'R', 'N', 'Q'], ['P', 'N', 'B', 'Q'], ['R', 'Q', 'P', 'N']],
+  5: [['R', 'B', 'N', 'Q', 'R'], ['R', 'Q', 'P', 'R', 'N'], ['R', 'P', 'B', 'P', 'Q'], ['P', 'R', 'B', 'N', 'P'], ['Q', 'N', 'R', 'P', 'B'], ['B', 'P', 'Q', 'N', 'R'], ['N', 'R', 'P', 'B', 'Q'], ['P', 'B', 'R', 'Q', 'N']],
+  6: [['R', 'B', 'N', 'Q', 'R', 'B'], ['R', 'P', 'B', 'Q', 'N', 'P'], ['Q', 'R', 'P', 'N', 'R', 'B'], ['P', 'B', 'R', 'P', 'Q', 'P'], ['N', 'Q', 'B', 'R', 'P', 'N'], ['B', 'N', 'R', 'Q', 'P', 'B'], ['R', 'N', 'P', 'B', 'Q', 'R'], ['P', 'Q', 'N', 'B', 'R', 'P']],
+  7: [['R', 'B', 'N', 'Q', 'R', 'P', 'N'], ['R', 'Q', 'P', 'R', 'N', 'B', 'P'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R'], ['Q', 'B', 'P', 'N', 'R', 'B', 'P'], ['N', 'R', 'Q', 'P', 'B', 'N', 'R'], ['B', 'P', 'R', 'N', 'Q', 'P', 'B'], ['P', 'N', 'B', 'R', 'P', 'Q', 'N']],
+  8: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q'], ['R', 'P', 'B', 'Q', 'N', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R', 'P'], ['Q', 'N', 'R', 'P', 'B', 'N', 'R', 'Q'], ['B', 'Q', 'P', 'N', 'R', 'P', 'B', 'N'], ['N', 'P', 'R', 'B', 'Q', 'N', 'P', 'R']],
+  9: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q', 'R'], ['Q', 'R', 'P', 'N', 'R', 'Q', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'B', 'Q', 'R', 'P'], ['B', 'N', 'R', 'P', 'Q', 'N', 'B', 'R', 'P'], ['N', 'Q', 'P', 'R', 'B', 'P', 'N', 'Q', 'B'], ['R', 'P', 'Q', 'N', 'B', 'R', 'P', 'N', 'Q']]
 };
 
 // Get pieces that can reach a position from another position
@@ -212,7 +212,7 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
   const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
   const template = templates[templateIndex % templates.length];
   
-  // Strategic piece placement based on position and flow
+  // Strategic piece placement based on position and flow with randomization
   let pieceIndex = 0;
   
   for (let r = 0; r < size; r++) {
@@ -223,29 +223,32 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       // Use template pieces with strategic placement rules
       let piece = template[pieceIndex % template.length];
       
-      // Strategic placement rules for better flow:
-      // 1. Rooks on edges and near start for long sweeps
-      if ((r === startRow || c === 0 || c === size - 1) && pieceIndex < 3) {
-        piece = 'R';
+      // Randomize which rules apply to add variety (50% chance to skip edge override)
+      if (Math.random() < 0.5) {
+        // Strategic placement rules for better flow:
+        // 1. Rooks on edges and near start for long sweeps
+        if ((r === startRow || c === 0 || c === size - 1) && pieceIndex < 3) {
+          piece = 'R';
+        }
+        // 2. Bishops on diagonals from start
+        else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
+          piece = 'B';
+        }
       }
-      // 2. Bishops on diagonals from start
-      else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
-        piece = 'B';
-      }
-      // 3. Pawns in accessible positions (not top row, near playable area)
-      else if (r > 0 && r < size - 1 && Math.random() < 0.25) {
-        // Strategic pawn placement - every 4th position roughly
-        if ((r + c) % 4 === 0) {
+      
+      // 3. Pawns in accessible positions (not top row) - higher randomness
+      if (r > 0 && r < size - 1 && Math.random() < 0.3) {
+        if ((r + c) % 4 === 0 || (r + c) % 5 === 0) {
           piece = 'P';
         }
       }
-      // 4. Queens in center for maximum reach
+      // 4. Queens in center - varied randomness
       else if (r >= size/3 && r <= 2*size/3 && c >= size/3 && c <= 2*size/3) {
-        if (Math.random() < 0.2) piece = 'Q';
+        if (Math.random() < 0.3) piece = 'Q';
       }
       // 5. Knights in positions that unlock hard-to-reach areas
       else if ((r + c) % 3 === 0 && r > 0 && r < size - 1) {
-        if (Math.random() < 0.2) piece = 'N';
+        if (Math.random() < 0.3) piece = 'N';
       }
       
       // Pawns can't be on top row
@@ -257,8 +260,10 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       // Avoid 3 in a row - if this would create 3 in a row, pick a different piece
       if (wouldCreateThreeInARow(board, r, c, piece, size)) {
         // Find an alternative piece that won't create 3 in a row
-        const pieces: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
-        for (const altPiece of pieces) {
+        const altPieces: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
+        // Randomize check order to add more variety
+        for (let i = 0; i < 5; i++) {
+          const altPiece = altPieces[Math.floor(Math.random() * altPieces.length)];
           if (altPiece === piece) continue; // Skip the original
           if (r === 0 && altPiece === 'P') continue; // Pawns can't be on top row
           if (!wouldCreateThreeInARow(board, r, c, altPiece, size)) {
@@ -300,11 +305,14 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   let bestBoard: BoardState | null = null;
   let bestMoveCount = Infinity;
   
-  // Try multiple board generations and pick the best solvable one
-  const maxAttempts = 15;
+  // Try multiple board generations and pick a good solvable one
+  // Increased attempts and added randomization for variety
+  const maxAttempts = 20;
   
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const board = generateBoardAttempt(size, attempt);
+    // Add randomization to template selection to create different boards
+    const randomOffset = Math.floor(Math.random() * 1000);
+    const board = generateBoardAttempt(size, attempt + randomOffset);
     
     // Validate with solver - must find a complete solution
     const solution = solveBoard(board, startPos);
@@ -314,7 +322,7 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
       bestBoard = board;
       bestMoveCount = solution.moves;
       
-      // If we hit target or better, use this board
+      // If we hit target, use this board (accept good enough, don't wait for perfect)
       if (bestMoveCount <= targetMoves) {
         break;
       }

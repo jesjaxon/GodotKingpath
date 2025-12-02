@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -47,7 +46,7 @@ interface TwoPlayerState {
 function generateSymmetricalBoard(size: number = 8): BoardState {
   const board: BoardState = [];
   const pieceTypes: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
-  
+
   // Initialize empty board
   for (let r = 0; r < size; r++) {
     const row: any[] = [];
@@ -56,7 +55,7 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
     }
     board.push(row);
   }
-  
+
   // Fill upper triangle (and automatically mirror to lower triangle)
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -64,26 +63,26 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
       if ((r === 0 && c === 0) || (r === size - 1 && c === size - 1)) {
         continue;
       }
-      
+
       // Only process upper triangle (r <= c)
       if (r <= c) {
         // Generate piece for this position
         const hash = (r * 13 + c * 17) % 5;
         let piece = pieceTypes[hash];
-        
+
         // Pawns can't be on top or bottom row
         if ((r === 0 || r === size - 1) && piece === 'P') {
           piece = 'R';
         }
-        
+
         // Pawns can't be on leftmost or rightmost column
         if ((c === 0 || c === size - 1) && piece === 'P') {
           piece = 'B';
         }
-        
+
         // Set piece in upper triangle
         board[r][c].type = piece;
-        
+
         // Mirror to lower triangle (swap row and col)
         if (r !== c) {
           board[c][r].type = piece;
@@ -91,11 +90,11 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
       }
     }
   }
-  
+
   // Set starting kings
   board[0][0] = { row: 0, col: 0, type: 'K', isKing: false };
   board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false };
-  
+
   return board;
 }
 
@@ -104,11 +103,11 @@ function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, 
   if (ability !== 'P') {
     return isValidMove(from, to, ability);
   }
-  
+
   // Pawn movement adjusted for each player - always move toward opponent
   const dr = to.row - from.row;
   const dc = Math.abs(to.col - from.col);
-  
+
   if (player === 1) {
     // Player 1 starts at top-left (0,0), moves toward bottom-right
     // So pawns move down (increasing row) and can move diagonally
@@ -130,7 +129,7 @@ function getValidMovesForPlayer(
 ): Position[] {
   const moves: Position[] = [];
   const size = board.length;
-  
+
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize)) {
@@ -148,7 +147,7 @@ export default function TwoPlayer() {
   const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
   const [winner, setWinner] = useState<Player | null>(null);
   const [showWinDialog, setShowWinDialog] = useState(false);
-  
+
   // Online game states
   const [isOnline, setIsOnline] = useState(false);
   const [showOnlineDialog, setShowOnlineDialog] = useState(false);
@@ -168,20 +167,38 @@ export default function TwoPlayer() {
 
     gameWebSocket.connect();
 
+    const handleConnected = () => {
+      console.log('WebSocket connected');
+    };
+
+    const handleDisconnected = () => {
+      console.log('WebSocket disconnected');
+      setOpponentConnected(false);
+      setIsOnline(false);
+      setRoomId(null);
+      setMyPlayerNumber(null);
+    };
+
+    const handleError = (error: any) => {
+      console.error('WebSocket error:', error);
+    };
+
     const handleRoomCreated = (data: any) => {
+      console.log('Room created:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(true);
       setMyPlayerNumber(1);
     };
 
     const handleRoomJoined = (data: any) => {
+      console.log('Room joined:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(false);
       setMyPlayerNumber(2);
-      setOpponentConnected(true);
     };
 
     const handlePlayerJoined = () => {
+      console.log('Player joined room');
       setOpponentConnected(true);
       // Host starts the game when opponent joins
       if (isHost) {
@@ -191,6 +208,7 @@ export default function TwoPlayer() {
 
     const handleGameStateUpdate = (data: any) => {
       if (data.state) {
+        console.log('Received game state update');
         setGameState(data.state);
       }
     };
@@ -198,31 +216,40 @@ export default function TwoPlayer() {
     const handleOpponentMove = (data: any) => {
       // Apply opponent's move
       if (data.move && gameState) {
+        console.log('Received opponent move:', data.move);
         handleMove(data.move.to, true);
       }
     };
 
     const handleOpponentDisconnected = () => {
+      console.log('Opponent disconnected');
       setOpponentConnected(false);
+      setIsOnline(false); // End online session if opponent disconnects
+      setRoomId(null);
+      setMyPlayerNumber(null);
     };
 
+    gameWebSocket.on('connected', handleConnected);
+    gameWebSocket.on('disconnected', handleDisconnected);
     gameWebSocket.on('room_created', handleRoomCreated);
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
     gameWebSocket.on('game_state_update', handleGameStateUpdate);
     gameWebSocket.on('opponent_move', handleOpponentMove);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
+    gameWebSocket.on('error', handleError);
 
     return () => {
+      gameWebSocket.off('connected', handleConnected);
+      gameWebSocket.off('disconnected', handleDisconnected);
       gameWebSocket.off('room_created', handleRoomCreated);
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
       gameWebSocket.off('game_state_update', handleGameStateUpdate);
       gameWebSocket.off('opponent_move', handleOpponentMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
-      if (isOnline) {
-        gameWebSocket.disconnect();
-      }
+      gameWebSocket.off('error', handleError);
+      gameWebSocket.disconnect();
     };
   }, [isOnline, isHost, gameState]);
 
@@ -240,13 +267,14 @@ export default function TwoPlayer() {
       player1Converted: new Set(['0,0']),
       player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`])
     };
-    
+
     setGameState(newState);
     setWinner(null);
     setShowWinDialog(false);
 
     // Broadcast initial state to opponent if online
     if (isOnline && isHost && roomId) {
+      console.log('Broadcasting initial game state');
       gameWebSocket.send('game_state', { state: newState });
     }
   };
@@ -256,9 +284,10 @@ export default function TwoPlayer() {
   };
 
   const handleCreateRoom = () => {
+    console.log('Creating room...');
     setIsOnline(true);
     setShowOnlineDialog(false);
-    gameWebSocket.send('create_room');
+    gameWebSocket.send('create_room', {});
   };
 
   const handleShowJoinDialog = () => {
@@ -268,9 +297,10 @@ export default function TwoPlayer() {
 
   const handleJoinRoom = () => {
     if (!joinCode.trim()) return;
+    console.log('Joining room:', joinCode);
     setIsOnline(true);
     setShowJoinDialog(false);
-    gameWebSocket.send('join_room', { roomId: joinCode.toUpperCase() });
+    gameWebSocket.send('join_room', { roomId: joinCode });
   };
 
   const handleCopyCode = () => {
@@ -287,7 +317,7 @@ export default function TwoPlayer() {
 
     const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
-    
+
     const moves = getValidMovesForPlayer(
       gameState.board,
       currentPos,
@@ -314,7 +344,7 @@ export default function TwoPlayer() {
     // Execute move
     const path = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
-    
+
     // Convert tiles along path
     const converted = currentPlayer === 1 ? new Set(gameState.player1Converted) : new Set(gameState.player2Converted);
     path.forEach(pos => {
@@ -325,16 +355,16 @@ export default function TwoPlayer() {
     // Get new ability from landing tile
     const landingTile = gameState.board[to.row][to.col];
     let newAbility: PieceType = landingTile.type;
-    
+
     // Only reset to King if landing on a tile that was already converted before this move
     // (not including tiles converted during this move's path)
     const opponentConverted = currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
     const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
     const toKey = `${to.row},${to.col}`;
-    
+
     // Check if this tile was already converted before this move
     const wasAlreadyConverted = ownConverted.has(toKey) || opponentConverted.has(toKey);
-    
+
     if (wasAlreadyConverted) {
       newAbility = 'K';
     }
@@ -362,6 +392,7 @@ export default function TwoPlayer() {
 
     // Send move to opponent in online mode
     if (isOnline && !fromOpponent && roomId) {
+      console.log('Sending move to opponent');
       gameWebSocket.send('move', { move: { to } });
     }
 
@@ -369,12 +400,12 @@ export default function TwoPlayer() {
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
     const p2Score = newState.player2Converted.size;
-    
+
     if (p1Score + p2Score >= totalTiles) {
       const gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
-      
+
       confetti({
         particleCount: 150,
         spread: 70,
@@ -393,7 +424,7 @@ export default function TwoPlayer() {
 
   return (
     <div 
-      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background text-foreground relative overflow-hidden"
+      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
         backgroundSize: 'cover',
@@ -575,13 +606,13 @@ export default function TwoPlayer() {
                           "rounded-md flex items-center justify-center relative overflow-hidden",
                           "transition-all duration-200 border-2",
                           "bg-card border-border/30",
-                          
+
                           isP1Converted && !isP1 && "bg-blue-500/10 border-blue-500/30",
                           isP2Converted && !isP2 && "bg-red-500/10 border-red-500/30",
-                          
+
                           isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
                           isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
-                          
+
                           isValid && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
                           !isValid && !isP1 && !isP2 && "opacity-80"
                         )}

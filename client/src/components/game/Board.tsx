@@ -77,44 +77,10 @@ export const Board: React.FC<BoardProps> = ({
   
   return (
     <div className={cn("relative px-0.5 py-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
-      {/* Grid with Labels */}
-      <div className="w-fit mx-auto">
-        {/* Column Labels */}
-        <div className="flex mb-0.5" style={{ gap: `${gap}px` }}>
-          <div style={{ width: Math.max(10, tileSize * 0.7) }} /> {/* Spacer for row labels */}
-          {Array.from({ length: gridSize }).map((_, c) => (
-            <div 
-              key={`col-${c}`} 
-              className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
-              style={{ 
-                width: tileSize,
-                fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
-              }}
-            >
-              {colLetters[c]}
-            </div>
-          ))}
-        </div>
-
-        {/* Main Grid with Row Labels */}
+      {/* Grid with Labels - Pinned Left */}
+      <div className="w-fit flex flex-col">
+        {/* Main Grid with Row Labels on Right */}
         <div className="flex" style={{ gap: `${gap}px` }}>
-          {/* Row Labels */}
-          <div className="flex flex-col" style={{ gap: `${gap}px` }}>
-            {Array.from({ length: gridSize }).map((_, r) => (
-              <div 
-                key={`row-${r}`} 
-                className="flex items-center justify-center font-display text-primary font-bold flex-shrink-0"
-                style={{ 
-                  width: Math.max(10, tileSize * 0.7),
-                  height: tileSize,
-                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '7px'
-                }}
-              >
-                {gridSize - r}
-              </div>
-            ))}
-          </div>
-
           {/* Game Grid */}
           <div 
             className="grid w-fit"
@@ -184,6 +150,40 @@ export const Board: React.FC<BoardProps> = ({
               })
             ))}
           </div>
+
+          {/* Row Labels on Right */}
+          <div className="flex flex-col" style={{ gap: `${gap}px` }}>
+            {Array.from({ length: gridSize }).map((_, r) => (
+              <div 
+                key={`row-${r}`} 
+                className="flex items-center justify-center font-display text-primary font-bold flex-shrink-0"
+                style={{ 
+                  width: Math.max(10, tileSize * 0.7),
+                  height: tileSize,
+                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '7px'
+                }}
+              >
+                {gridSize - r}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Column Labels at Bottom */}
+        <div className="flex mt-0.5" style={{ gap: `${gap}px` }}>
+          <div style={{ width: Math.max(10, tileSize * 0.7) }} /> {/* Spacer for alignment */}
+          {Array.from({ length: gridSize }).map((_, c) => (
+            <div 
+              key={`col-${c}`} 
+              className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
+              style={{ 
+                width: tileSize,
+                fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
+              }}
+            >
+              {colLetters[c]}
+            </div>
+          ))}
         </div>
       </div>
     </div>

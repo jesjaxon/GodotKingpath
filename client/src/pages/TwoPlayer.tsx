@@ -487,8 +487,8 @@ export default function TwoPlayer() {
             <Input
               placeholder="Enter room code"
               value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.replace(/[^A-Z]/gi, '').toUpperCase())}
-              maxLength={6}
+              onChange={(e) => setJoinCode(e.target.value.replace(/[^A-Z0-9]/gi, '').toUpperCase())}
+              maxLength={12}
               className="text-center text-lg font-mono tracking-wider text-[#ffbf00]"
             />
             <Button

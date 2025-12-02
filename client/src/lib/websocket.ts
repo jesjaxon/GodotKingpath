@@ -9,6 +9,11 @@ export class GameWebSocket {
   }
 
   connect() {
+    // Don't create multiple connections
+    if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
+      return;
+    }
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
     
@@ -28,14 +33,16 @@ export class GameWebSocket {
       }
     };
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (event) => {
       console.log('WebSocket disconnected');
       this.emit('disconnected');
       
-      // Attempt to reconnect after 3 seconds
-      this.reconnectTimeout = setTimeout(() => {
-        this.connect();
-      }, 3000);
+      // Only auto-reconnect if it wasn't a clean close
+      if (!event.wasClean) {
+        this.reconnectTimeout = setTimeout(() => {
+          this.connect();
+        }, 3000);
+      }
     };
 
     this.ws.onerror = (error) => {

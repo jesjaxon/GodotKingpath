@@ -22,13 +22,42 @@ const WORDS = [
 
 class GameRoomManager {
   private rooms: Map<string, GameRoom> = new Map();
+  private cleanupInterval: NodeJS.Timeout;
+
+  constructor() {
+    // Clean up empty rooms older than 10 minutes every minute
+    this.cleanupInterval = setInterval(() => {
+      this.cleanupOldRooms();
+    }, 60 * 1000);
+  }
+
+  private cleanupOldRooms() {
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+    for (const [roomId, room] of this.rooms.entries()) {
+      // Only clean up rooms that don't have a guest and are old
+      if (!room.guestSocket && room.createdAt < tenMinutesAgo) {
+        this.rooms.delete(roomId);
+        console.log(`Cleaned up empty room: ${roomId}`);
+      }
+    }
+  }
 
   createRoom(hostSocket: WebSocket): string {
-    // Generate room ID using a random word from the list
+    // Generate room ID using word + 2 digits for better uniqueness
     let roomId: string;
+    let attempts = 0;
     do {
-      roomId = WORDS[Math.floor(Math.random() * WORDS.length)];
-    } while (this.rooms.has(roomId)); // Ensure uniqueness
+      const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+      const num = Math.floor(Math.random() * 100).toString().padStart(2, '0');
+      roomId = `${word}${num}`;
+      attempts++;
+      
+      // Safety check to prevent infinite loop
+      if (attempts > 1000) {
+        roomId = nanoid(8).toUpperCase();
+        break;
+      }
+    } while (this.rooms.has(roomId));
     
     const hostId = nanoid();
 

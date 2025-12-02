@@ -16,7 +16,7 @@ import {
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award } from 'lucide-react';
+import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -83,6 +83,7 @@ export default function Puzzle() {
   const [showDevCalendar, setShowDevCalendar] = useState(false);
   const [devDate, setDevDate] = useState<Date | undefined>(new Date());
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   // Load daily puzzle on mount
   useEffect(() => {
@@ -310,6 +311,15 @@ export default function Puzzle() {
           </h1>
 
           <div className="flex gap-1">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setShowTutorial(true)}
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="How to Play"
+            >
+              <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+            </Button>
             <Button 
               variant="ghost" 
               size="icon"
@@ -585,6 +595,94 @@ export default function Puzzle() {
 
           <DialogFooter className="sm:justify-center">
             <Button onClick={() => setShowDevCalendar(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Tutorial Dialog */}
+      <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <HelpCircle className="w-6 h-6" />
+              How to Play King's Path
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="overflow-y-auto flex-1 pr-2 space-y-4">
+            {/* Game Objective */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-lg mb-2">🎯 Objective</h3>
+              <p className="text-accent">
+                Convert every tile on the board to a King piece by moving across them. Win when all tiles show the golden crown!
+              </p>
+            </div>
+
+            {/* How to Move */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-lg mb-2">🎮 How to Move</h3>
+              <ul className="space-y-2 text-accent">
+                <li>• <span className="text-primary font-semibold">Click any valid tile</span> to move your piece</li>
+                <li>• Your movement pattern changes based on the piece you land on</li>
+                <li>• <span className="text-primary font-semibold">King (♔):</span> Moves one square in any direction</li>
+                <li>• <span className="text-primary font-semibold">Queen (♕):</span> Moves any distance in straight or diagonal lines</li>
+                <li>• <span className="text-primary font-semibold">Rook (♖):</span> Moves any distance horizontally or vertically</li>
+                <li>• <span className="text-primary font-semibold">Bishop (♗):</span> Moves any distance diagonally</li>
+                <li>• <span className="text-primary font-semibold">Knight (♘):</span> Moves in an L-shape (2+1 squares)</li>
+                <li>• <span className="text-primary font-semibold">Pawn (♙):</span> Moves one square forward only</li>
+              </ul>
+            </div>
+
+            {/* Conversion Rules */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-lg mb-2">👑 Conversion Rules</h3>
+              <ul className="space-y-2 text-accent">
+                <li>• Every tile you move through converts to a King piece</li>
+                <li>• <span className="text-primary font-semibold">Exception:</span> Knights jump over tiles without converting them</li>
+                <li>• Landing on a King resets your movement back to standard King movement</li>
+              </ul>
+            </div>
+
+            {/* Daily Challenge */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-lg mb-2">📅 Daily Challenge Mode</h3>
+              <ul className="space-y-2 text-accent">
+                <li>• A new puzzle is generated each day for everyone</li>
+                <li>• Complete it to submit your score to the leaderboard</li>
+                <li>• You can only submit your score once per day</li>
+                <li>• Try to complete it in the fewest moves possible!</li>
+                <li>• The <span className="text-primary font-semibold">⭐⭐⭐</span> number shows the optimal solution</li>
+              </ul>
+            </div>
+
+            {/* Practice Mode */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-lg mb-2">🎯 Practice Mode</h3>
+              <ul className="space-y-2 text-accent">
+                <li>• Access all previous daily puzzles and custom levels</li>
+                <li>• Use <span className="text-primary font-semibold">Auto-Solve</span> to watch the optimal solution</li>
+                <li>• Submit scores as many times as you want</li>
+                <li>• Open Settings → "Practice Previous Puzzles" to start</li>
+              </ul>
+            </div>
+
+            {/* Tips */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-lg mb-2">💡 Tips</h3>
+              <ul className="space-y-2 text-accent">
+                <li>• Plan your route carefully to avoid getting stuck</li>
+                <li>• Knights can jump to hard-to-reach areas</li>
+                <li>• Queens and Rooks are powerful for covering long distances</li>
+                <li>• Landing on a King can help you reset and change strategy</li>
+                <li>• Watch for the difficulty rating (★) to gauge puzzle complexity</li>
+              </ul>
+            </div>
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={() => setShowTutorial(false)} className="bg-primary text-primary-foreground">
+              Got it!
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

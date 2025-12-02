@@ -396,16 +396,32 @@ export default function TwoPlayer() {
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
-    // In online mode, only allow moves if it's your turn
-    if (isOnline && myPlayerNumber !== gameState.currentPlayer) {
-      console.log('Not your turn - current player:', gameState.currentPlayer, 'your player:', myPlayerNumber);
-      return;
-    }
-
-    // In online mode, validate that opponent is connected
-    if (isOnline && !opponentConnected) {
-      console.log('Waiting for opponent to connect');
-      return;
+    // In online mode, strictly enforce that players can only move their own piece
+    if (isOnline) {
+      // Must have opponent connected
+      if (!opponentConnected) {
+        console.log('Waiting for opponent to connect');
+        return;
+      }
+      
+      // Host is ALWAYS Player 1, Guest is ALWAYS Player 2
+      // Only allow move if current turn matches your player number
+      if (myPlayerNumber !== gameState.currentPlayer) {
+        console.log('Not your turn - current player:', gameState.currentPlayer, 'your player:', myPlayerNumber);
+        return;
+      }
+      
+      // Extra validation: Host (Player 1) cannot move when it's Player 2's turn
+      if (isHost && gameState.currentPlayer === 2) {
+        console.log('Host cannot move for Player 2');
+        return;
+      }
+      
+      // Guest (Player 2) cannot move when it's Player 1's turn
+      if (!isHost && gameState.currentPlayer === 1) {
+        console.log('Guest cannot move for Player 1');
+        return;
+      }
     }
 
     const currentPlayer = gameState.currentPlayer;

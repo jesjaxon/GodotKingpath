@@ -576,11 +576,11 @@ export default function TwoPlayer() {
                           "transition-all duration-200 border-2",
                           "bg-card border-border/30",
                           
-                          isP1Converted && !isP1 && "bg-primary/10 border-primary/30",
-                          isP2Converted && !isP2 && "bg-accent/10 border-accent/30",
+                          isP1Converted && !isP1 && "bg-blue-500/10 border-blue-500/30",
+                          isP2Converted && !isP2 && "bg-red-500/10 border-red-500/30",
                           
-                          isP1 && "bg-primary border-primary shadow-[0_0_20px_rgba(234,179,8,0.6)] z-10 scale-110",
-                          isP2 && "bg-accent border-accent shadow-[0_0_20px_rgba(234,179,8,0.6)] z-10 scale-110",
+                          isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
+                          isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
                           
                           isValid && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
                           !isValid && !isP1 && !isP2 && "opacity-80"
@@ -649,7 +649,7 @@ export default function TwoPlayer() {
             <DialogDescription className="text-center pt-4">
               <div className="space-y-2">
                 <div className="text-lg">
-                  <span className={winner === 1 ? "text-blue-400" : "text-red-400"}>
+                  <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
                     Player {winner}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
@@ -657,7 +657,9 @@ export default function TwoPlayer() {
                   </span> tiles
                 </div>
                 <div className="text-sm text-accent">
-                  Final Score: {gameState.player1Converted.size} - {gameState.player2Converted.size}
+                  <span className="text-blue-500">Player 1: {gameState.player1Converted.size}</span>
+                  {' - '}
+                  <span className="text-red-500">Player 2: {gameState.player2Converted.size}</span>
                 </div>
               </div>
             </DialogDescription>

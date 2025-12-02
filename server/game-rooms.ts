@@ -1,5 +1,5 @@
 import { WebSocket } from 'ws';
-import { nanoid, customAlphabet } from 'nanoid';
+import { nanoid } from 'nanoid';
 
 export interface GameRoom {
   id: string;
@@ -11,13 +11,25 @@ export interface GameRoom {
   createdAt: Date;
 }
 
+// Word list for generating memorable room codes
+const WORDS = [
+  'KNIGHT', 'BISHOP', 'ROOK', 'QUEEN', 'KING', 'PAWN', 'CASTLE', 'CHECK',
+  'MATE', 'DRAGON', 'CROWN', 'SWORD', 'SHIELD', 'THRONE', 'GLORY', 'VICTORY',
+  'HONOR', 'BRAVE', 'NOBLE', 'ROYAL', 'POWER', 'MAGIC', 'STORM', 'FIRE',
+  'STEEL', 'GOLD', 'SILVER', 'DIAMOND', 'RUBY', 'EMERALD', 'TIGER', 'LION',
+  'EAGLE', 'HAWK', 'WOLF', 'BEAR', 'THUNDER', 'LIGHTNING', 'ARROW', 'BLADE'
+];
+
 class GameRoomManager {
   private rooms: Map<string, GameRoom> = new Map();
 
   createRoom(hostSocket: WebSocket): string {
-    // Generate room IDs with only uppercase letters (no numbers)
-    const generateRoomId = customAlphabet('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6);
-    const roomId = generateRoomId();
+    // Generate room ID using a random word from the list
+    let roomId: string;
+    do {
+      roomId = WORDS[Math.floor(Math.random() * WORDS.length)];
+    } while (this.rooms.has(roomId)); // Ensure uniqueness
+    
     const hostId = nanoid();
 
     this.rooms.set(roomId, {

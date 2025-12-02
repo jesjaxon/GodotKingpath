@@ -330,14 +330,13 @@ export default function Puzzle() {
         </div>
 
         {currentLevel && (
-            <div className="text-xs sm:text-sm text-accent/80 mt-1 text-center">
-              {currentLevel.name}
-              {isDailyMode && currentLevel.dailyDate && (
-                <span className="ml-2 text-primary/60">• {currentLevel.dailyDate}</span>
-              )}
-            </div>
-          )}
-        </div>
+          <div className="text-xs sm:text-sm text-accent/80 mt-1 text-center">
+            {currentLevel.name}
+            {isDailyMode && currentLevel.dailyDate && (
+              <span className="ml-2 text-primary/60">• {currentLevel.dailyDate}</span>
+            )}
+          </div>
+        )}
 
         {/* Stats Bar */}
         <div className="mb-0.5 sm:mb-1 w-full flex flex-row items-center gap-1 sm:gap-2 bg-primary/10 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border border-primary/20 text-[9px] sm:text-xs flex-wrap">

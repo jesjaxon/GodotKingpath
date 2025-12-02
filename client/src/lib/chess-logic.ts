@@ -42,15 +42,15 @@ export const PIECE_NAMES: Record<PieceType, string> = {
   P: 'Pawn',
 };
 
-// Ability chain templates - pieces that flow well together
+// Ability chain templates - pieces that flow well together, including Pawns for variety
 const CHAIN_TEMPLATES: Record<number, PieceType[][]> = {
-  3: [['R', 'B', 'R'], ['R', 'Q', 'B'], ['B', 'R', 'B']],
-  4: [['R', 'B', 'Q', 'R'], ['R', 'R', 'B', 'B'], ['Q', 'R', 'B', 'N']],
-  5: [['R', 'B', 'N', 'Q', 'R'], ['R', 'Q', 'B', 'R', 'N'], ['R', 'R', 'B', 'B', 'Q']],
-  6: [['R', 'B', 'N', 'Q', 'R', 'B'], ['R', 'R', 'B', 'Q', 'N', 'B'], ['Q', 'R', 'B', 'N', 'R', 'B']],
-  7: [['R', 'B', 'N', 'Q', 'R', 'B', 'N'], ['R', 'Q', 'B', 'R', 'N', 'B', 'Q']],
-  8: [['R', 'B', 'N', 'Q', 'R', 'B', 'N', 'Q'], ['R', 'R', 'B', 'Q', 'N', 'B', 'R', 'Q']],
-  9: [['R', 'B', 'N', 'Q', 'R', 'B', 'N', 'Q', 'R'], ['Q', 'R', 'B', 'N', 'R', 'Q', 'B', 'N', 'R']]
+  3: [['R', 'B', 'R'], ['R', 'Q', 'P'], ['B', 'P', 'B'], ['P', 'R', 'P']],
+  4: [['R', 'B', 'Q', 'R'], ['R', 'P', 'B', 'P'], ['Q', 'R', 'P', 'N'], ['P', 'B', 'R', 'P']],
+  5: [['R', 'B', 'N', 'Q', 'R'], ['R', 'Q', 'P', 'R', 'N'], ['R', 'P', 'B', 'P', 'Q'], ['P', 'R', 'B', 'N', 'P']],
+  6: [['R', 'B', 'N', 'Q', 'R', 'B'], ['R', 'P', 'B', 'Q', 'N', 'P'], ['Q', 'R', 'P', 'N', 'R', 'B'], ['P', 'B', 'R', 'P', 'Q', 'P']],
+  7: [['R', 'B', 'N', 'Q', 'R', 'P', 'N'], ['R', 'Q', 'P', 'R', 'N', 'B', 'P'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R']],
+  8: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q'], ['R', 'P', 'B', 'Q', 'N', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'Q', 'R', 'P']],
+  9: [['R', 'B', 'N', 'Q', 'R', 'P', 'N', 'Q', 'R'], ['Q', 'R', 'P', 'N', 'R', 'Q', 'B', 'P', 'R'], ['P', 'R', 'B', 'N', 'P', 'B', 'Q', 'R', 'P']]
 };
 
 // Get pieces that can reach a position from another position
@@ -207,13 +207,20 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
         piece = 'B';
       }
-      // 3. Queens in center for maximum reach
-      else if (r >= size/3 && r <= 2*size/3 && c >= size/3 && c <= 2*size/3) {
-        if (Math.random() < 0.3) piece = 'Q';
+      // 3. Pawns in accessible positions (not top row, near playable area)
+      else if (r > 0 && r < size - 1 && Math.random() < 0.25) {
+        // Strategic pawn placement - every 4th position roughly
+        if ((r + c) % 4 === 0) {
+          piece = 'P';
+        }
       }
-      // 4. Knights in positions that unlock hard-to-reach areas
+      // 4. Queens in center for maximum reach
+      else if (r >= size/3 && r <= 2*size/3 && c >= size/3 && c <= 2*size/3) {
+        if (Math.random() < 0.2) piece = 'Q';
+      }
+      // 5. Knights in positions that unlock hard-to-reach areas
       else if ((r + c) % 3 === 0 && r > 0 && r < size - 1) {
-        if (Math.random() < 0.25) piece = 'N';
+        if (Math.random() < 0.2) piece = 'N';
       }
       
       // Pawns can't be on top row
@@ -293,12 +300,12 @@ function generateCreativeSolvableBoard(size: number): BoardState {
   // Create varied piece pattern with strategic placement
   const pieces: PieceType[] = [];
   
-  // Build a diverse piece distribution:
+  // Build a diverse piece distribution with strategic pawn placement:
   // - Rooks for straight-line sweeping
   // - Bishops for diagonal control
   // - Queens for flexibility (but limited)
   // - Knights for tactical positions
-  // - Pawns for single-step control (not on top row)
+  // - Pawns for single-step control challenges (not on top row)
   
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -312,20 +319,20 @@ function generateCreativeSolvableBoard(size: number): BoardState {
         // Top row: mix of Rooks and Bishops for boundary control
         piece = c % 2 === 0 ? 'R' : 'B';
       } else if (r === startRow) {
-        // Bottom row: Rooks for horizontal access, Queen occasionally for reach
-        piece = c % 3 === 1 ? 'Q' : 'R';
+        // Bottom row: Rooks for horizontal access, Pawns for interesting early moves
+        piece = c % 4 === 1 ? 'P' : c % 3 === 1 ? 'Q' : 'R';
       } else if (c === 0) {
         // Left column: Rooks for vertical access
         piece = 'R';
       } else if (c === size - 1) {
-        // Right column: alternate Bishops and Rooks
-        piece = r % 2 === 0 ? 'B' : 'R';
+        // Right column: alternate Bishops, Rooks, and strategic Pawns
+        piece = r % 3 === 0 ? 'B' : r % 3 === 1 ? 'R' : 'P';
       } else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
-        // Diagonal from start: Bishops
-        piece = 'B';
+        // Diagonal from start: Bishops with occasional Pawns
+        piece = (r + c) % 3 === 0 ? 'P' : 'B';
       } else if ((r + c) % 4 === 0 && r > 0) {
-        // Scattered Queen positions for flexibility
-        piece = 'Q';
+        // Scattered positions: mix of pieces
+        piece = (r + c) % 5 === 0 && r > 1 ? 'P' : 'Q';
       } else if ((r + c) % 5 === 0 && r > 0 && r < size - 1) {
         // Scattered Knight positions for variety
         piece = 'N';
@@ -333,9 +340,9 @@ function generateCreativeSolvableBoard(size: number): BoardState {
         // Pawns in middle rows only (not on top row)
         piece = 'P';
       } else {
-        // Default: varied pieces based on position hash
-        const hash = (r * 7 + c * 11) % 5;
-        piece = ['R', 'B', 'Q', 'N', 'P'][hash] as PieceType;
+        // Default: good mix with more Pawns for interesting puzzles
+        const hash = (r * 7 + c * 11) % 6;
+        piece = ['R', 'B', 'Q', 'N', 'P', 'P'][hash] as PieceType;
       }
       
       pieces.push(piece);

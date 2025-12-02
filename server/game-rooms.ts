@@ -7,10 +7,7 @@ export interface GameRoom {
   guestId?: string;
   hostSocket: WebSocket;
   guestSocket?: WebSocket;
-  gameState: any;
   createdAt: Date;
-  player1Id?: string; // Added for player identification
-  player2Id?: string; // Added for player identification
 }
 
 // Word list for generating memorable room codes
@@ -25,8 +22,6 @@ const WORDS = [
 class GameRoomManager {
   private rooms: Map<string, GameRoom> = new Map();
   private cleanupInterval: NodeJS.Timeout;
-  // Assuming playerSockets and findRoomByPlayer exist for the handleMove function
-  private playerSockets: Map<string, WebSocket> = new Map();
 
   constructor() {
     // Clean up empty rooms older than 10 minutes every minute
@@ -38,7 +33,6 @@ class GameRoomManager {
   private cleanupOldRooms() {
     const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
     for (const [roomId, room] of this.rooms.entries()) {
-      // Only clean up rooms that don't have a guest and are old
       if (!room.guestSocket && room.createdAt < tenMinutesAgo) {
         this.rooms.delete(roomId);
         console.log(`Cleaned up empty room: ${roomId}`);
@@ -47,7 +41,6 @@ class GameRoomManager {
   }
 
   createRoom(hostSocket: WebSocket): string {
-    // Generate room ID using word + 2 digits for better uniqueness
     let roomId: string;
     let attempts = 0;
     do {
@@ -56,7 +49,6 @@ class GameRoomManager {
       roomId = `${word}${num}`;
       attempts++;
 
-      // Safety check to prevent infinite loop
       if (attempts > 1000) {
         roomId = nanoid(8).toUpperCase();
         break;
@@ -69,20 +61,13 @@ class GameRoomManager {
       id: roomId,
       hostId,
       hostSocket,
-      guestId: undefined, // Initialize guestId as undefined
-      guestSocket: undefined, // Initialize guestSocket as undefined
-      gameState: null,
-      createdAt: new Date(),
-      player1Id: hostId // Assign hostId as player1Id
+      createdAt: new Date()
     });
-
-    // Assume playerSockets map is managed elsewhere or here
-    this.playerSockets.set(hostId, hostSocket);
 
     return roomId;
   }
 
-  joinRoom(roomId: string, guestSocket: WebSocket): { success: boolean; error?: string; playerId?: string } {
+  joinRoom(roomId: string, guestSocket: WebSocket): { success: boolean; error?: string } {
     const room = this.rooms.get(roomId);
 
     if (!room) {
@@ -96,71 +81,38 @@ class GameRoomManager {
     const guestId = nanoid();
     room.guestId = guestId;
     room.guestSocket = guestSocket;
-    room.player2Id = guestId; // Assign guestId as player2Id
 
-    // Assume playerSockets map is managed elsewhere or here
-    this.playerSockets.set(guestId, guestSocket);
-
-    // Broadcast to host that guest has joined
+    // Notify host that guest joined
     if (room.hostSocket.readyState === WebSocket.OPEN) {
       room.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
     }
 
-    // Send confirmation to guest
-    if (guestSocket.readyState === WebSocket.OPEN) {
-      guestSocket.send(JSON.stringify({ type: 'guest_joined' }));
-    }
-
-    return { success: true, playerId: guestId };
+    return { success: true };
   }
 
-  getRoom(roomId: string): GameRoom | undefined {
-    return this.rooms.get(roomId);
-  }
-
-  findRoomByPlayer(playerId: string): GameRoom | undefined {
-    for (const room of this.rooms.values()) {
-      if (room.hostId === playerId || room.guestId === playerId) {
-        return room;
-      }
-    }
-    return undefined;
-  }
-
-  removePlayer(socket: WebSocket, playerId?: string) {
+  removePlayer(socket: WebSocket) {
     for (const [roomId, room] of this.rooms.entries()) {
-      let playerLeft = false;
       if (room.hostSocket === socket) {
-        playerLeft = true;
-        // Notify other player that opponent disconnected
-        const otherSocket = room.guestSocket;
-        if (otherSocket && otherSocket.readyState === WebSocket.OPEN) {
-          otherSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+        // Notify guest that host disconnected
+        if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
+          room.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
         }
-        // Clean up room if host leaves
         this.rooms.delete(roomId);
-        if (playerId) this.playerSockets.delete(playerId);
         console.log(`Host left room: ${roomId}. Room deleted.`);
         break;
       } else if (room.guestSocket === socket) {
-        playerLeft = true;
-        // Notify other player that opponent disconnected
-        const otherSocket = room.hostSocket;
-        if (otherSocket && otherSocket.readyState === WebSocket.OPEN) {
-          otherSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+        // Notify host that guest disconnected
+        if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
+          room.hostSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
         }
-        // Remove guest from room, but keep room for host
         room.guestId = undefined;
         room.guestSocket = undefined;
-        room.player2Id = undefined;
         console.log(`Guest left room: ${roomId}. Guest removed.`);
-        if (playerId) this.playerSockets.delete(playerId);
         break;
       }
     }
   }
 
-  // Updated to broadcast the complete state
   broadcastToRoom(roomId: string, message: any, excludeSocket?: WebSocket) {
     const room = this.rooms.get(roomId);
     if (!room) return;
@@ -173,18 +125,6 @@ class GameRoomManager {
 
     if (room.guestSocket && room.guestSocket !== excludeSocket && room.guestSocket.readyState === WebSocket.OPEN) {
       room.guestSocket.send(msg);
-    }
-  }
-
-  
-
-  updateGameState(roomId: string, gameState: any) {
-    const room = this.rooms.get(roomId);
-    if (room) {
-      room.gameState = gameState;
-      // Optionally broadcast the updated state to both players if needed
-      // This might be redundant if handleMove already broadcasts the state
-      // this.broadcastToRoom(roomId, { type: 'game_state_updated', state: gameState });
     }
   }
 

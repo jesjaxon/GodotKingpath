@@ -1,3 +1,4 @@
+
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -57,7 +58,7 @@ wss.on('connection', (ws: WebSocket) => {
               roomId 
             }));
 
-            // Notify host that a player joined
+            // Notify host that guest joined
             gameRoomManager.broadcastToRoom(roomId, {
               type: 'player_joined'
             }, ws);
@@ -70,18 +71,17 @@ wss.on('connection', (ws: WebSocket) => {
           break;
         }
 
-        case 'game_state': {
-          // Find which room this socket belongs to
+        case 'sync_state': {
+          // Only host can sync state
           const room = Array.from(gameRoomManager.getRooms().values())
-            .find((r: any) => r.hostSocket === ws || r.guestSocket === ws);
+            .find((r: any) => r.hostSocket === ws);
 
-          if (room && room.hostSocket === ws) {
-            // Only host can broadcast state
-            gameRoomManager.updateGameState(room.id, message.state);
-            // Broadcast to guest
+          if (room) {
+            console.log('Host syncing state to guest');
+            // Send to guest only
             if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
               room.guestSocket.send(JSON.stringify({
-                type: 'game_state_update',
+                type: 'game_state_sync',
                 state: message.state
               }));
             }

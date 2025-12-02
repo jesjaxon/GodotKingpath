@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -161,7 +162,6 @@ export default function TwoPlayer() {
   useEffect(() => {
     startNewGame();
 
-    // Cleanup when component unmounts
     return () => {
       if (isOnline) {
         gameWebSocket.disconnect();
@@ -172,7 +172,6 @@ export default function TwoPlayer() {
   useEffect(() => {
     if (!isOnline) return;
 
-    // Ensure connection is established
     if (!gameWebSocket.isConnected()) {
       gameWebSocket.connect();
     }
@@ -184,13 +183,6 @@ export default function TwoPlayer() {
     const handleDisconnected = () => {
       console.log('WebSocket disconnected');
       setOpponentConnected(false);
-      setIsOnline(false);
-      setRoomId(null);
-      setMyPlayerNumber(null);
-    };
-
-    const handleError = (error: any) => {
-      console.error('WebSocket error:', error);
     };
 
     const handleRoomCreated = (data: any) => {
@@ -209,27 +201,32 @@ export default function TwoPlayer() {
     };
 
     const handlePlayerJoined = () => {
-      console.log('Guest joined - opponent connected');
+      console.log('Opponent joined');
       setOpponentConnected(true);
-      // Host starts the game when opponent joins
-      if (isHost) {
-        startNewGame();
-      }
     };
 
-    const handleGameStateUpdate = (data: any) => {
-      if (data.state && !isHost) {
-        console.log('Guest receiving state update from host');
-        setGameState(data.state);
+    const handleGameStateSync = (data: any) => {
+      console.log('Received game state from host');
+      if (data.state) {
+        // Convert Sets from arrays
+        const state = {
+          ...data.state,
+          player1Converted: new Set(data.state.player1Converted),
+          player2Converted: new Set(data.state.player2Converted)
+        };
+        setGameState(state);
+        
+        // Check for winner
+        if (data.state.winner) {
+          setWinner(data.state.winner);
+          setShowWinDialog(true);
+        }
       }
     };
 
     const handleOpponentDisconnected = () => {
       console.log('Opponent disconnected');
       setOpponentConnected(false);
-      setIsOnline(false);
-      setRoomId(null);
-      setMyPlayerNumber(null);
     };
 
     gameWebSocket.on('connected', handleConnected);
@@ -237,9 +234,8 @@ export default function TwoPlayer() {
     gameWebSocket.on('room_created', handleRoomCreated);
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
-    gameWebSocket.on('game_state_update', handleGameStateUpdate);
+    gameWebSocket.on('game_state_sync', handleGameStateSync);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
-    gameWebSocket.on('error', handleError);
 
     return () => {
       gameWebSocket.off('connected', handleConnected);
@@ -247,9 +243,8 @@ export default function TwoPlayer() {
       gameWebSocket.off('room_created', handleRoomCreated);
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
-      gameWebSocket.off('game_state_update', handleGameStateUpdate);
+      gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
-      gameWebSocket.off('error', handleError);
     };
   }, [isOnline, isHost]);
 
@@ -272,11 +267,25 @@ export default function TwoPlayer() {
     setWinner(null);
     setShowWinDialog(false);
 
-    // Broadcast initial state to opponent if online
-    if (isOnline && isHost && roomId) {
-      console.log('Broadcasting initial game state');
-      gameWebSocket.send('game_state', { state: newState });
+    // If online and host, sync to guest
+    if (isOnline && isHost && roomId && opponentConnected) {
+      syncGameState(newState);
     }
+  };
+
+  const syncGameState = (state: TwoPlayerState, winnerPlayer?: Player) => {
+    if (!isHost || !roomId) return;
+    
+    // Convert Sets to arrays for JSON
+    const syncState = {
+      ...state,
+      player1Converted: Array.from(state.player1Converted),
+      player2Converted: Array.from(state.player2Converted),
+      winner: winnerPlayer
+    };
+    
+    console.log('Host syncing state to guest');
+    gameWebSocket.send('sync_state', { state: syncState });
   };
 
   const handleShowOnlineOptions = () => {
@@ -288,7 +297,6 @@ export default function TwoPlayer() {
     setIsOnline(true);
     setShowOnlineDialog(false);
 
-    // Wait a moment for connection to establish, then create room
     const tryCreateRoom = () => {
       if (gameWebSocket.isConnected()) {
         console.log('Sending create_room message');
@@ -308,19 +316,16 @@ export default function TwoPlayer() {
   };
 
   const handleJoinRoom = () => {
-    if (!joinCode.trim()) {
-      return;
-    }
+    if (!joinCode.trim()) return;
+    
     console.log('Joining room:', joinCode);
     setIsOnline(true);
     setShowJoinDialog(false);
 
-    // Ensure we're connected before joining
     if (!gameWebSocket.isConnected()) {
       gameWebSocket.connect();
     }
 
-    // Wait for connection, then join
     let attempts = 0;
     const tryJoinRoom = () => {
       if (gameWebSocket.isConnected()) {
@@ -367,15 +372,26 @@ export default function TwoPlayer() {
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
-    // In online mode, guest cannot make moves - only receives state updates
-    if (isOnline && !isHost) {
-      console.log('Guest cannot make moves - waiting for host state update');
-      return;
+    // In online mode, only allow moves if it's your turn
+    if (isOnline) {
+      if (!isHost && myPlayerNumber !== gameState.currentPlayer) {
+        console.log('Not your turn');
+        return;
+      }
+      if (isHost && myPlayerNumber !== gameState.currentPlayer) {
+        console.log('Not your turn');
+        return;
+      }
     }
 
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+
+    // Validate move
+    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+      return;
+    }
 
     // Execute move
     const path = getPath(currentPos, to, currentAbility);
@@ -397,7 +413,6 @@ export default function TwoPlayer() {
     const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
     const toKey = `${to.row},${to.col}`;
 
-    // Check if this tile was already converted before this move
     const wasAlreadyConverted = ownConverted.has(toKey) || opponentConverted.has(toKey);
 
     if (wasAlreadyConverted) {
@@ -423,22 +438,16 @@ export default function TwoPlayer() {
       newState.player2Converted = converted;
     }
 
-    // Update local state immediately
     setGameState(newState);
-
-    // In online mode, host broadcasts state after every move
-    if (isOnline && roomId && isHost) {
-      console.log('Host broadcasting state to guest');
-      gameWebSocket.send('game_state', { state: newState });
-    }
 
     // Check win condition
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
     const p2Score = newState.player2Converted.size;
 
+    let gameWinner: Player | null = null;
     if (p1Score + p2Score >= totalTiles) {
-      const gameWinner = p1Score > p2Score ? 1 : 2;
+      gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
 
@@ -448,6 +457,11 @@ export default function TwoPlayer() {
         origin: { y: 0.6 },
         colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
       });
+    }
+
+    // If host, sync state to guest
+    if (isOnline && isHost && roomId && opponentConnected) {
+      syncGameState(newState, gameWinner || undefined);
     }
   };
 
@@ -599,7 +613,7 @@ export default function TwoPlayer() {
           {/* Player 2 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
             <h2 className="text-xl font-bold text-primary mb-2">
-              Player 2 {isOnline ? (myPlayerNumber === 2 ? '(You)' : '(Opponent)') : ''}
+              Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -616,10 +630,7 @@ export default function TwoPlayer() {
               </div>
               {gameState.currentPlayer === 2 && (
                 <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
-                  <span className="font-bold text-primary">
-                    {isOnline && myPlayerNumber === 2 ? 'YOUR TURN' : 
-                     isOnline && myPlayerNumber === 1 ? "OPPONENT'S TURN" : 'YOUR TURN'}
-                  </span>
+                  <span className="font-bold text-primary">YOUR TURN</span>
                 </div>
               )}
             </div>
@@ -687,7 +698,7 @@ export default function TwoPlayer() {
           {/* Player 1 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
             <h2 className="text-xl font-bold text-primary mb-2">
-              Player 1 {isOnline ? (myPlayerNumber === 1 ? '(You)' : '(Opponent)') : ''}
+              Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -704,10 +715,7 @@ export default function TwoPlayer() {
               </div>
               {gameState.currentPlayer === 1 && (
                 <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
-                  <span className="font-bold text-primary">
-                    {isOnline && myPlayerNumber === 1 ? 'YOUR TURN' : 
-                     isOnline && myPlayerNumber === 2 ? "OPPONENT'S TURN" : 'YOUR TURN'}
-                  </span>
+                  <span className="font-bold text-primary">YOUR TURN</span>
                 </div>
               )}
             </div>

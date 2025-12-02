@@ -139,10 +139,19 @@ export default function Puzzle() {
     }, 100);
   };
 
+  // Initialize game on mount only
   useEffect(() => {
     initGame(gridSize);
     loadLevels();
-  }, [gridSize]);
+  }, []);
+
+  // Handle grid size changes - don't auto-generate, show option instead
+  useEffect(() => {
+    if (gameStarted && gridSize !== 8) {
+      // Grid size changed during game - you could show a dialog
+      // For now, just track the preference
+    }
+  }, [gridSize, gameStarted]);
 
   const loadLevels = async () => {
     try {
@@ -324,12 +333,6 @@ export default function Puzzle() {
       setIsSolving(false);
     }, 100);
   };
-
-  // Override initGame
-  useEffect(() => {
-     initGameWithState(gridSize);
-  }, [gridSize]);
-
 
   // Handle "Reset & Race"
   const handleRaceStart = () => {

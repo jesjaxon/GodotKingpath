@@ -37,41 +37,78 @@ export const Board: React.FC<BoardProps> = ({
 
   const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
   
-  // Responsive tile size based on grid size
-  const getTileSize = () => {
-    if (typeof window === 'undefined') return 'w-10 h-10';
-    const isMobile = window.innerWidth < 640;
-    if (isMobile) {
-      if (gridSize >= 8) return 'w-6 h-6';
-      if (gridSize >= 7) return 'w-7 h-7';
-      if (gridSize >= 6) return 'w-8 h-8';
-      return 'w-10 h-10';
-    }
-    if (gridSize >= 8) return 'w-10 h-10';
-    if (gridSize >= 7) return 'w-12 h-12';
-    return 'w-16 h-16';
-  };
+  // Calculate tile size to fit board in viewport while scaling with grid size
+  const [tileSize, setTileSize] = React.useState(28);
+  
+  React.useEffect(() => {
+    const calculateTileSize = () => {
+      if (typeof window === 'undefined') return;
+      
+      const isMobile = window.innerWidth < 640;
+      const isTablet = window.innerWidth < 1024;
+      
+      // Available space for board (viewport minus UI elements)
+      const availableWidth = window.innerWidth - (isMobile ? 16 : isTablet ? 32 : 64);
+      const availableHeight = window.innerHeight - (isMobile ? 200 : 250);
+      
+      // Account for labels and gaps
+      const labelWidth = isMobile ? 20 : 40;
+      const gap = isMobile ? 4 : 8;
+      const boardSpace = Math.min(availableWidth - labelWidth, availableHeight);
+      
+      // Calculate tile size to fit grid within available space
+      // Each row/col takes: tileSize + gap, minus one gap at the end
+      const maxTileSize = (boardSpace - gap * (gridSize - 1)) / gridSize;
+      
+      // Responsive minimums
+      const minSize = isMobile ? 12 : isTablet ? 16 : 20;
+      const finalSize = Math.max(minSize, Math.min(48, Math.floor(maxTileSize)));
+      
+      setTileSize(finalSize);
+    };
+    
+    calculateTileSize();
+    window.addEventListener('resize', calculateTileSize);
+    return () => window.removeEventListener('resize', calculateTileSize);
+  }, [gridSize]);
 
+  const gap = tileSize > 24 ? 8 : tileSize > 16 ? 4 : 2;
+  
   return (
-    <div className={cn("relative p-2 sm:p-4 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl overflow-x-auto", className)}>
+    <div className={cn("relative p-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
       {/* Grid with Labels */}
       <div className="w-fit mx-auto">
         {/* Column Labels */}
-        <div className="flex gap-1 sm:gap-2 mb-1 sm:mb-2">
-          <div className="w-6 sm:w-10" /> {/* Spacer for row labels */}
+        <div className="flex mb-1" style={{ gap: `${gap}px` }}>
+          <div style={{ width: tileSize * 0.8 }} /> {/* Spacer for row labels */}
           {Array.from({ length: gridSize }).map((_, c) => (
-            <div key={`col-${c}`} className="w-12 sm:w-20 md:w-28 text-center text-xs sm:text-sm font-display text-primary font-bold flex items-center justify-center">
+            <div 
+              key={`col-${c}`} 
+              className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
+              style={{ 
+                width: tileSize,
+                fontSize: tileSize > 24 ? '14px' : tileSize > 16 ? '12px' : '10px'
+              }}
+            >
               {colLetters[c]}
             </div>
           ))}
         </div>
 
         {/* Main Grid with Row Labels */}
-        <div className="flex gap-1 sm:gap-2">
+        <div className="flex" style={{ gap: `${gap}px` }}>
           {/* Row Labels */}
-          <div className="flex flex-col gap-1 sm:gap-2">
+          <div className="flex flex-col" style={{ gap: `${gap}px` }}>
             {Array.from({ length: gridSize }).map((_, r) => (
-              <div key={`row-${r}`} className="w-6 sm:w-10 h-12 sm:h-20 md:h-28 flex items-center justify-center text-xs sm:text-sm font-display text-primary font-bold">
+              <div 
+                key={`row-${r}`} 
+                className="flex items-center justify-center font-display text-primary font-bold flex-shrink-0"
+                style={{ 
+                  width: tileSize * 0.8,
+                  height: tileSize,
+                  fontSize: tileSize > 24 ? '14px' : tileSize > 16 ? '12px' : '10px'
+                }}
+              >
                 {gridSize - r}
               </div>
             ))}
@@ -79,9 +116,10 @@ export const Board: React.FC<BoardProps> = ({
 
           {/* Game Grid */}
           <div 
-            className="grid gap-1 sm:gap-2 w-fit"
+            className="grid w-fit"
             style={{ 
-              gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` 
+              gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
+              gap: `${gap}px`
             }}
           >
             {board.map((row, r) => (
@@ -97,8 +135,8 @@ export const Board: React.FC<BoardProps> = ({
                     onClick={() => isValid && onMove({ row: r, col: c })}
                     disabled={!isValid}
                     className={cn(
-                      "w-12 h-12 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-md flex items-center justify-center relative overflow-hidden",
-                      "transition-all duration-200 border-2 text-xs sm:text-lg",
+                      "rounded-md flex items-center justify-center relative overflow-hidden",
+                      "transition-all duration-200 border-2",
                       
                       // Base State
                       "bg-card border-border/30",
@@ -116,10 +154,23 @@ export const Board: React.FC<BoardProps> = ({
                       // Not valid and not current
                       !isValid && !isCurrent && "opacity-80 grayscale-[0.3]"
                     )}
+                    style={{
+                      width: tileSize,
+                      height: tileSize,
+                      fontSize: tileSize > 24 ? '18px' : tileSize > 16 ? '14px' : '10px'
+                    }}
                   >
                      {/* Valid Move Indicator Dot */}
                     {isValid && !isCurrent && (
-                      <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-accent animate-pulse z-50" />
+                      <div 
+                        className="absolute rounded-full bg-accent animate-pulse z-50" 
+                        style={{
+                          width: tileSize * 0.15,
+                          height: tileSize * 0.15,
+                          top: tileSize * 0.1,
+                          left: tileSize * 0.1
+                        }}
+                      />
                     )}
 
                     <ChessPiece 

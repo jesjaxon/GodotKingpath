@@ -3,7 +3,6 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Board } from '@/components/game/Board';
-import { GameStats } from '@/components/game/GameStats';
 import { 
   generateBoard, 
   executeMove, 
@@ -16,7 +15,7 @@ import {
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, BrainCircuit, Eye, X } from 'lucide-react';
+import { RotateCcw, Trophy, BrainCircuit, Eye, X, Settings, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -61,6 +60,9 @@ export default function Puzzle() {
   const [showSolution, setShowSolution] = useState(false);
   const [solutionPieces, setSolutionPieces] = useState<PieceType[]>([]);
   const [isAutoSolving, setIsAutoSolving] = useState(false);
+  
+  // Settings Modal
+  const [showSettings, setShowSettings] = useState(false);
 
   // Initialize game
   const initGame = (size = gridSize) => {
@@ -304,52 +306,21 @@ export default function Puzzle() {
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
       <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
-        {/* Header - Responsive Mobile First */}
-        <div className="w-full flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 sm:mb-2 gap-0.5 sm:gap-1">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={() => setLocation('/')}
-            className="text-primary hover:text-primary/80 text-[10px] sm:text-xs h-7 sm:h-8 font-medium"
-          >
-            <ArrowLeft className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> Home
-          </Button>
-          
-          <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center order-2">
+        {/* Header - Title with Settings Icon */}
+        <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
+          <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1">
             King's Path
           </h1>
-
-          <div className="flex items-center gap-0.5 sm:gap-1 justify-end">
-             <Select 
-               value={gridSize.toString()} 
-               onValueChange={(val) => setGridSize(parseInt(val))}
-               disabled={isSolving || raceMode}
-             >
-              <SelectTrigger className="w-[60px] sm:w-[80px] bg-card/50 border-primary/20 text-[10px] sm:text-xs h-7 sm:h-8 text-primary">
-                <SelectValue placeholder="Size" />
-              </SelectTrigger>
-              <SelectContent className="bg-card border-primary/20">
-                <SelectItem value="3" className="text-primary focus:text-primary focus:bg-primary/10">3x3</SelectItem>
-                <SelectItem value="4" className="text-primary focus:text-primary focus:bg-primary/10">4x4</SelectItem>
-                <SelectItem value="5" className="text-primary focus:text-primary focus:bg-primary/10">5x5</SelectItem>
-                <SelectItem value="6" className="text-primary focus:text-primary focus:bg-primary/10">6x6</SelectItem>
-                <SelectItem value="7" className="text-primary focus:text-primary focus:bg-primary/10">7x7</SelectItem>
-                <SelectItem value="8" className="text-primary focus:text-primary focus:bg-primary/10">8x8</SelectItem>
-                <SelectItem value="9" className="text-primary focus:text-primary focus:bg-primary/10">9x9</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button 
-              variant="outline" 
-              size="icon" 
-              onClick={() => initGameWithState(gridSize)}
-              className="rounded-full hover:bg-primary/20 border-primary/30 h-7 sm:h-8 w-7 sm:w-8"
-              title="Restart Puzzle"
-              disabled={raceMode}
-            >
-              <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            </Button>
-          </div>
+          
+          <Button 
+            variant="ghost" 
+            size="icon"
+            onClick={() => setShowSettings(true)}
+            className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+            title="Settings"
+          >
+            <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
+          </Button>
         </div>
 
         {/* Optimal Moves Display & Show Solution Button - Mobile Responsive */}
@@ -385,25 +356,15 @@ export default function Puzzle() {
           )}
         </div>
 
-        <div className="w-full flex-1 flex flex-col items-center justify-center gap-2">
-          <GameStats 
-            moves={moves} 
-            time={time} 
-            currentAbility={currentAbility}
-            convertedCount={convertedCount}
-            totalTiles={totalTiles}
+        <div className="flex-1 flex items-center justify-center w-full">
+          <Board 
+            board={board} 
+            currentPos={currentPos} 
+            currentAbility={currentAbility} 
+            onMove={handleMove}
+            isWon={isWon}
+            gridSize={gridSize}
           />
-
-          <div className="flex-1 flex items-center justify-center w-full">
-            <Board 
-              board={board} 
-              currentPos={currentPos} 
-              currentAbility={currentAbility} 
-              onMove={handleMove}
-              isWon={isWon}
-              gridSize={gridSize}
-            />
-          </div>
         </div>
       </div>
 
@@ -474,6 +435,70 @@ export default function Puzzle() {
           </div>
         </div>
       )}
+
+      {/* Settings Modal */}
+      <Dialog open={showSettings} onOpenChange={setShowSettings}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              Settings
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Grid Size Selection */}
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-primary uppercase tracking-wide">
+                Grid Size
+              </label>
+              <Select 
+                value={gridSize.toString()} 
+                onValueChange={(val) => {
+                  setGridSize(parseInt(val));
+                  setShowSettings(false);
+                }}
+                disabled={isSolving || raceMode}
+              >
+                <SelectTrigger className="bg-card/50 border-primary/20 text-primary">
+                  <SelectValue placeholder="Select size" />
+                </SelectTrigger>
+                <SelectContent className="bg-card border-primary/20">
+                  <SelectItem value="3" className="text-primary focus:text-primary focus:bg-primary/10">3x3</SelectItem>
+                  <SelectItem value="4" className="text-primary focus:text-primary focus:bg-primary/10">4x4</SelectItem>
+                  <SelectItem value="5" className="text-primary focus:text-primary focus:bg-primary/10">5x5</SelectItem>
+                  <SelectItem value="6" className="text-primary focus:text-primary focus:bg-primary/10">6x6</SelectItem>
+                  <SelectItem value="7" className="text-primary focus:text-primary focus:bg-primary/10">7x7</SelectItem>
+                  <SelectItem value="8" className="text-primary focus:text-primary focus:bg-primary/10">8x8</SelectItem>
+                  <SelectItem value="9" className="text-primary focus:text-primary focus:bg-primary/10">9x9</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Refresh Puzzle Button */}
+            <Button 
+              onClick={() => {
+                initGameWithState(gridSize);
+                setShowSettings(false);
+              }}
+              disabled={raceMode}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              <RotateCcw className="w-4 h-4 mr-2" />
+              New Puzzle
+            </Button>
+
+            {/* Home Button */}
+            <Button 
+              onClick={() => setLocation('/')}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              Back to Home
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Win Dialog */}
       <Dialog open={isWon} onOpenChange={(open) => !open && initGameWithState(gridSize)}>

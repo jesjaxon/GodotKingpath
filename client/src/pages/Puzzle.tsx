@@ -379,54 +379,40 @@ export default function Puzzle() {
           </Button>
         </div>
 
-        {/* Stats and Controls Bar - Mobile Responsive */}
-        <div className="mb-1 sm:mb-1.5 w-full flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5 bg-primary/10 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-full border border-primary/20 text-[10px] sm:text-xs">
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] sm:text-xs font-medium text-white">
-              Moves: 
-            </span>
-            <span className="text-[10px] sm:text-xs font-bold text-primary">
-              {moves}
-            </span>
+        {/* Stats and Controls Bar - Compact Horizontal */}
+        <div className="mb-0.5 sm:mb-1 w-full flex flex-row items-center gap-1 sm:gap-2 bg-primary/10 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border border-primary/20 text-[9px] sm:text-xs flex-wrap">
+          <div className="flex items-center gap-0.5 whitespace-nowrap">
+            <span className="font-medium text-white">Moves:</span>
+            <span className="font-bold text-primary">{moves}</span>
           </div>
           
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] sm:text-xs font-medium text-white">
-              Time: 
-            </span>
-            <span className="text-[10px] sm:text-xs font-bold text-primary">
-              {Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}
-            </span>
+          <div className="flex items-center gap-0.5 whitespace-nowrap">
+            <span className="font-medium text-white">Time:</span>
+            <span className="font-bold text-primary">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
           </div>
           
-          <div className="flex items-center gap-1">
-            <BrainCircuit className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-primary flex-shrink-0" />
-            <span className="text-[10px] sm:text-xs font-medium text-white">
-              Best: 
-            </span>
+          <div className="flex items-center gap-0.5 whitespace-nowrap">
+            <BrainCircuit className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-primary flex-shrink-0" />
+            <span className="font-medium text-white">Best:</span>
             {isSolving ? (
-              <Skeleton className="h-2 w-4 bg-primary/20" />
+              <Skeleton className="h-1.5 w-3 bg-primary/20" />
             ) : (
-              <span className="text-[10px] sm:text-xs font-bold text-primary">
-                {solverResult ? `${solverResult.moves}` : "..."}
-              </span>
+              <span className="font-bold text-primary">{solverResult ? `${solverResult.moves}` : "..."}</span>
             )}
           </div>
           
           {!isSolving && solverResult && !isWon && (
-            <div className="flex gap-0.5 sm:gap-1 sm:ml-auto">
-              <Button 
-                size="sm" 
-                variant="ghost" 
-                onClick={autoSolve}
-                disabled={isAutoSolving || raceMode}
-                className="text-primary hover:bg-primary/20 gap-1 text-xs h-7 px-2 font-semibold"
-                data-testid="button-auto-solve"
-              >
-                <Trophy className="w-3 h-3" />
-                <span>Auto Solve</span>
-              </Button>
-            </div>
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              onClick={autoSolve}
+              disabled={isAutoSolving || raceMode}
+              className="text-primary hover:bg-primary/20 gap-0.5 text-xs h-6 px-1.5 py-0 font-semibold ml-auto flex-shrink-0"
+              data-testid="button-auto-solve"
+            >
+              <Trophy className="w-2.5 h-2.5" />
+              <span className="hidden sm:inline">Auto Solve</span>
+            </Button>
           )}
         </div>
 

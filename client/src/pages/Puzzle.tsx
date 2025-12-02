@@ -590,9 +590,21 @@ export default function Puzzle() {
           <div className="overflow-y-auto flex-1 pr-2">
             <div className="space-y-2">
               {levels.map((level) => (
-                <div 
+                <button
                   key={level.id}
-                  className="p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/30 transition-colors"
+                  onClick={() => {
+                    // Load the level
+                    setBoard(level.boardState);
+                    setCurrentPos(level.startPos);
+                    setCurrentAbility('K');
+                    setMoves(0);
+                    setTime(0);
+                    setIsWon(false);
+                    setCurrentLevel(level);
+                    setShowLevelDatabase(false);
+                    setGameStarted(true);
+                  }}
+                  className="w-full p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/50 hover:bg-background/80 active:scale-95 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1">
@@ -603,12 +615,12 @@ export default function Puzzle() {
                         <span>Difficulty: {"★".repeat(level.difficulty)}</span>
                       </div>
                       <div className="flex gap-3 mt-1 text-xs text-white/60">
-                        <span>Played: {level.timesPlayed}</span>
-                        <span>Completed: {level.timesCompleted}</span>
+                        <span>Played: {level.playedCount}</span>
+                        <span>Completed: {level.completedCount}</span>
                       </div>
                     </div>
                   </div>
-                </div>
+                </button>
               ))}
               {levels.length === 0 && (
                 <div className="text-center py-8 text-white/70">

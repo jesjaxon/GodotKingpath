@@ -163,7 +163,8 @@ function generateSolutionPath(size: number): Position[] {
   return path;
 }
 
-export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {
+// Generate a single board attempt with strategic piece placement
+function generateBoardAttempt(size: number, templateIndex: number): BoardState {
   const board: BoardState = [];
   const startRow = size - 1;
   const startCol = 0;
@@ -182,66 +183,47 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
     board.push(row);
   }
 
-  // Generate a solution path
-  const solutionPath = generateSolutionPath(size);
-  
   // Get chain template for this size
   const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
-  const template = templates[Math.floor(Math.random() * templates.length)];
+  const template = templates[templateIndex % templates.length];
   
-  // Place pieces along the solution path to enable good flow
-  // Each position in path gets a piece that enables reaching the next position
-  for (let i = 0; i < solutionPath.length - 1; i++) {
-    const current = solutionPath[i];
-    const next = solutionPath[i + 1];
-    
-    // Skip start position (it's the King)
-    if (i === 0) continue;
-    
-    // Find pieces that can move from current to next
-    const validPieces = getPiecesForMove(current, next);
-    
-    // Prefer pieces from template, otherwise pick from valid pieces
-    let chosenPiece: PieceType = 'K';
-    const templatePiece = template[i % template.length];
-    
-    if (validPieces.includes(templatePiece)) {
-      chosenPiece = templatePiece;
-    } else if (validPieces.length > 0) {
-      // Prefer power pieces: Q > R > B > N > P > K
-      const preference: PieceType[] = ['Q', 'R', 'B', 'N', 'P', 'K'];
-      for (const p of preference) {
-        if (validPieces.includes(p)) {
-          chosenPiece = p;
-          break;
-        }
-      }
-    }
-    
-    // Pawns can't be on top row
-    if (chosenPiece === 'P' && current.row === 0) {
-      chosenPiece = validPieces.includes('R') ? 'R' : (validPieces.includes('B') ? 'B' : 'K');
-    }
-    
-    board[current.row][current.col].type = chosenPiece;
-  }
-  
-  // Fill remaining tiles with strategic pieces
-  const filledPositions = new Set(solutionPath.map(p => `${p.row},${p.col}`));
-  const remainingPieces: PieceType[] = ['R', 'B', 'N', 'Q', 'R', 'B'];
-  let pieceIdx = 0;
+  // Strategic piece placement based on position and flow
+  let pieceIndex = 0;
   
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (!filledPositions.has(`${r},${c}`)) {
-        let piece = remainingPieces[pieceIdx % remainingPieces.length];
-        
-        // Pawns can't be on top row
-        if (piece === 'P' && r === 0) piece = 'R';
-        
-        board[r][c].type = piece;
-        pieceIdx++;
+      // Skip start position
+      if (r === startRow && c === startCol) continue;
+      
+      // Use template pieces with strategic placement rules
+      let piece = template[pieceIndex % template.length];
+      
+      // Strategic placement rules for better flow:
+      // 1. Rooks on edges and near start for long sweeps
+      if ((r === startRow || c === 0 || c === size - 1) && pieceIndex < 3) {
+        piece = 'R';
       }
+      // 2. Bishops on diagonals from start
+      else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
+        piece = 'B';
+      }
+      // 3. Queens in center for maximum reach
+      else if (r >= size/3 && r <= 2*size/3 && c >= size/3 && c <= 2*size/3) {
+        if (Math.random() < 0.3) piece = 'Q';
+      }
+      // 4. Knights in positions that unlock hard-to-reach areas
+      else if ((r + c) % 3 === 0 && r > 0 && r < size - 1) {
+        if (Math.random() < 0.25) piece = 'N';
+      }
+      
+      // Pawns can't be on top row
+      if (piece === 'P' && r === 0) {
+        piece = template[(pieceIndex + 1) % template.length];
+        if (piece === 'P') piece = 'R';
+      }
+      
+      board[r][c].type = piece;
+      pieceIndex++;
     }
   }
 
@@ -249,7 +231,55 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   board[startRow][startCol].type = 'K';
   board[startRow][startCol].isKing = true;
 
-  return { board, startPos: { row: startRow, col: startCol } };
+  return board;
+}
+
+// Target optimal move counts by board size (fewer = better flow)
+const TARGET_MOVES: Record<number, number> = {
+  3: 4,   // 9 tiles, target ~4 moves
+  4: 6,   // 16 tiles, target ~6 moves
+  5: 8,   // 25 tiles, target ~8 moves
+  6: 10,  // 36 tiles, target ~10 moves
+  7: 12,  // 49 tiles, target ~12 moves
+  8: 14,  // 64 tiles, target ~14 moves
+  9: 16,  // 81 tiles, target ~16 moves
+};
+
+export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {
+  const startRow = size - 1;
+  const startCol = 0;
+  const startPos = { row: startRow, col: startCol };
+  const targetMoves = TARGET_MOVES[size] || size + 4;
+  
+  let bestBoard: BoardState | null = null;
+  let bestMoveCount = Infinity;
+  
+  // Try multiple board generations and pick the best one (lowest move count)
+  const maxAttempts = 5;
+  
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const board = generateBoardAttempt(size, attempt);
+    
+    // Validate with solver - find optimal solution
+    const solution = solveBoard(board, startPos);
+    
+    if (solution && solution.moves < bestMoveCount) {
+      bestBoard = board;
+      bestMoveCount = solution.moves;
+      
+      // If we hit target or better, use this board
+      if (bestMoveCount <= targetMoves) {
+        break;
+      }
+    }
+  }
+  
+  // If no valid board found (shouldn't happen), create fallback
+  if (!bestBoard) {
+    bestBoard = generateBoardAttempt(size, 0);
+  }
+
+  return { board: bestBoard, startPos };
 }
 
 export function isValidMove(from: Position, to: Position, ability: PieceType): boolean {

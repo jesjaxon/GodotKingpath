@@ -87,7 +87,7 @@ export const Board: React.FC<BoardProps> = ({
               className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
               style={{ 
                 width: tileSize,
-                fontSize: tileSize > 24 ? '14px' : tileSize > 16 ? '12px' : '10px'
+                fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
               }}
             >
               {colLetters[c]}
@@ -106,7 +106,7 @@ export const Board: React.FC<BoardProps> = ({
                 style={{ 
                   width: tileSize * 0.8,
                   height: tileSize,
-                  fontSize: tileSize > 24 ? '14px' : tileSize > 16 ? '12px' : '10px'
+                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
                 }}
               >
                 {gridSize - r}

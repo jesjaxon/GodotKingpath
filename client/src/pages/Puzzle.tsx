@@ -536,6 +536,7 @@ export default function Puzzle() {
                   <SelectItem value="5" className="text-primary focus:text-primary focus:bg-primary/10">5x5</SelectItem>
                   <SelectItem value="6" className="text-primary focus:text-primary focus:bg-primary/10">6x6</SelectItem>
                   <SelectItem value="7" className="text-primary focus:text-primary focus:bg-primary/10">7x7</SelectItem>
+                  <SelectItem value="8" className="text-primary focus:text-primary focus:bg-primary/10">8x8</SelectItem>
                 </SelectContent>
               </Select>
             </div>

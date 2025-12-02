@@ -44,7 +44,6 @@ export const PIECE_NAMES: Record<PieceType, string> = {
 
 export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {
   const board: BoardState = [];
-  const pieceSequence: PieceType[] = ['R', 'B', 'N', 'Q', 'P', 'K'];
 
   // Initialize board with King at each position first
   for (let r = 0; r < size; r++) {
@@ -60,28 +59,66 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
     board.push(row);
   }
 
-  // Create structured spiral pattern for efficient solution
-  let pieceIndex = 0;
-  let visited = new Set<string>();
-  let r = size - 1; // Start at bottom
-  let c = 1; // Start from second column (first is King start)
+  // Create strategic puzzle layout with good flow
+  // Idea: Layer pieces from start position creating natural progression
+  const pieceMap = new Map<string, PieceType>();
+  
+  // Zone 1: Rooks (straight line movement) - immediate neighbors, easy to reach
+  if (size >= 3) {
+    pieceMap.set(`${size - 1},1`, 'R'); // Right of start
+    pieceMap.set(`${size - 2},0`, 'R'); // Above start
+  }
+  
+  // Zone 2: Bishops (diagonal movement) - unlock diagonal paths
+  if (size >= 4) {
+    pieceMap.set(`${size - 1},${size - 1}`, 'B'); // Bottom-right corner
+    pieceMap.set(`0,0`, 'B'); // Top-left corner (hard to reach, rewards exploration)
+  }
+  
+  // Zone 3: Pawns (limited upward movement) - placed strategically in middle
+  if (size >= 5) {
+    for (let r = 1; r < size - 1; r++) {
+      if (r !== 0) pieceMap.set(`${r},${Math.floor(size / 2)}`, 'P');
+    }
+  }
+  
+  // Zone 4: Knights (L-shape) - placed to unlock hard-to-reach areas
+  if (size >= 6) {
+    pieceMap.set(`${Math.floor(size / 3)},${Math.floor(size / 2)}`, 'N');
+    pieceMap.set(`${Math.floor(size * 2 / 3)},${Math.floor(size / 3)}`, 'N');
+  }
+  
+  // Zone 5: Queens (powerful movement) - placed as special unlocks
+  if (size >= 7) {
+    pieceMap.set(`${Math.floor(size / 2)},${Math.floor(size / 2)}`, 'Q');
+  }
+  
+  // Fill remaining empty spaces with a strategic spiral pattern
+  const visited = new Set<string>();
+  visited.add(`${size - 1},0`); // Mark start
+  
+  let r = size - 1;
+  let c = 1;
   let dr = 0;
   let dc = 1;
-
-  // Spiral: right, up, left, down pattern
+  const pieceSequence: PieceType[] = ['R', 'B', 'N', 'Q', 'P', 'K'];
+  let pieceIndex = 0;
+  
   while (visited.size < size * size - 1) {
     const key = `${r},${c}`;
     if (!visited.has(key) && r >= 0 && r < size && c >= 0 && c < size && !(r === size - 1 && c === 0)) {
       visited.add(key);
-      let piece = pieceSequence[pieceIndex % pieceSequence.length];
+      
+      // Use strategic placement if defined, otherwise use sequence
+      let piece = pieceMap.has(key) ? pieceMap.get(key)! : pieceSequence[pieceIndex % pieceSequence.length];
       
       // Pawns cannot be on top row
       if (piece === 'P' && r === 0) {
-        piece = 'N';
+        piece = 'R';
       }
       
       board[r][c].type = piece;
-      pieceIndex++;
+      if (!pieceMap.has(key)) pieceIndex++;
     }
 
     // Try to continue in current direction

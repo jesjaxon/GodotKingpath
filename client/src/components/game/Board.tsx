@@ -47,21 +47,22 @@ export const Board: React.FC<BoardProps> = ({
       const isMobile = window.innerWidth < 640;
       const isTablet = window.innerWidth < 1024;
       
-      // Available space for board (viewport minus UI elements)
-      const availableWidth = window.innerWidth - (isMobile ? 16 : isTablet ? 32 : 64);
-      const availableHeight = window.innerHeight - (isMobile ? 200 : 250);
+      // Available space for board (viewport minus UI elements and padding)
+      // More aggressive on mobile to fit larger grids
+      const availableWidth = window.innerWidth - (isMobile ? 12 : isTablet ? 24 : 48);
+      const availableHeight = window.innerHeight - (isMobile ? 180 : 240);
       
-      // Account for labels and gaps
-      const labelWidth = isMobile ? 20 : 40;
-      const gap = isMobile ? 4 : 8;
+      // Smaller labels for mobile, scales with grid size
+      const labelWidth = isMobile ? (gridSize >= 8 ? 12 : 16) : 36;
+      const gap = isMobile ? (gridSize >= 8 ? 2 : 3) : 6;
       const boardSpace = Math.min(availableWidth - labelWidth, availableHeight);
       
       // Calculate tile size to fit grid within available space
       // Each row/col takes: tileSize + gap, minus one gap at the end
-      const maxTileSize = (boardSpace - gap * (gridSize - 1)) / gridSize;
+      const maxTileSize = (boardSpace - gap * Math.max(0, gridSize - 1)) / gridSize;
       
-      // Responsive minimums
-      const minSize = isMobile ? 12 : isTablet ? 16 : 20;
+      // Responsive minimums - smaller for large grids on mobile
+      const minSize = isMobile ? (gridSize >= 8 ? 10 : 12) : isTablet ? 16 : 20;
       const finalSize = Math.max(minSize, Math.min(48, Math.floor(maxTileSize)));
       
       setTileSize(finalSize);
@@ -75,12 +76,12 @@ export const Board: React.FC<BoardProps> = ({
   const gap = tileSize > 24 ? 8 : tileSize > 16 ? 4 : 2;
   
   return (
-    <div className={cn("relative p-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
+    <div className={cn("relative px-0.5 py-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
       {/* Grid with Labels */}
       <div className="w-fit mx-auto">
         {/* Column Labels */}
-        <div className="flex mb-1" style={{ gap: `${gap}px` }}>
-          <div style={{ width: tileSize * 0.8 }} /> {/* Spacer for row labels */}
+        <div className="flex mb-0.5" style={{ gap: `${gap}px` }}>
+          <div style={{ width: Math.max(10, tileSize * 0.7) }} /> {/* Spacer for row labels */}
           {Array.from({ length: gridSize }).map((_, c) => (
             <div 
               key={`col-${c}`} 
@@ -104,9 +105,9 @@ export const Board: React.FC<BoardProps> = ({
                 key={`row-${r}`} 
                 className="flex items-center justify-center font-display text-primary font-bold flex-shrink-0"
                 style={{ 
-                  width: tileSize * 0.8,
+                  width: Math.max(10, tileSize * 0.7),
                   height: tileSize,
-                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
+                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '7px'
                 }}
               >
                 {gridSize - r}

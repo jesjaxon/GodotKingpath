@@ -361,7 +361,7 @@ export default function Puzzle() {
       {/* Overlay for readability */}
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
-      <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
+      <div className="relative z-10 w-full h-full flex flex-col items-center px-0.5 sm:px-2">
         {/* Header - Title with Settings Icon */}
         <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
           <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1">

@@ -47,7 +47,7 @@ export default function Puzzle() {
   const [gameStarted, setGameStarted] = useState(false);
   
   // New States
-  const [gridSize, setGridSize] = useState(6);
+  const [gridSize, setGridSize] = useState(8);
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const [currentLevel, setCurrentLevel] = useState<any | null>(null);

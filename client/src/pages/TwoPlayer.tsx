@@ -93,15 +93,17 @@ function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, 
     return isValidMove(from, to, ability);
   }
   
-  // Pawn movement adjusted for each player
+  // Pawn movement adjusted for each player - always move toward opponent
   const dr = to.row - from.row;
   const dc = Math.abs(to.col - from.col);
   
   if (player === 1) {
-    // Player 1 moves down (increasing row)
+    // Player 1 starts at top-left (0,0), moves toward bottom-right
+    // So pawns move down (increasing row) and can move diagonally
     return dr === 1 && dc <= 1;
   } else {
-    // Player 2 moves up (decreasing row)
+    // Player 2 starts at bottom-right, moves toward top-left
+    // So pawns move up (decreasing row) and can move diagonally
     return dr === -1 && dc <= 1;
   }
 }
@@ -201,10 +203,16 @@ export default function TwoPlayer() {
     const landingTile = gameState.board[to.row][to.col];
     let newAbility: PieceType = landingTile.type;
     
-    // Check if landing on opponent's converted tile or own converted tile
+    // Only reset to King if landing on a tile that was already converted before this move
+    // (not including tiles converted during this move's path)
     const opponentConverted = currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
+    const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
     const toKey = `${to.row},${to.col}`;
-    if (converted.has(toKey) || opponentConverted.has(toKey)) {
+    
+    // Check if this tile was already converted before this move
+    const wasAlreadyConverted = ownConverted.has(toKey) || opponentConverted.has(toKey);
+    
+    if (wasAlreadyConverted) {
       newAbility = 'K';
     }
 

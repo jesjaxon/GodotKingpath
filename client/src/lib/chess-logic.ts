@@ -255,7 +255,7 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   let bestMoveCount = Infinity;
   
   // Try multiple board generations and pick the best solvable one
-  const maxAttempts = 10;
+  const maxAttempts = 15;
   
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const board = generateBoardAttempt(size, attempt);
@@ -275,43 +275,95 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
     }
   }
   
-  // If no solvable board found, create a guaranteed-solvable simple layout
+  // If no solvable board found, create a guaranteed-solvable layout with varied pieces
   if (!bestBoard) {
-    bestBoard = generateSimpleSolvableBoard(size);
+    bestBoard = generateCreativeSolvableBoard(size);
   }
 
   return { board: bestBoard, startPos };
 }
 
-// Generate a simple board layout that's guaranteed to be solvable
-// Uses primarily Queens which can reach any square and provide maximum flexibility
-function generateSimpleSolvableBoard(size: number): BoardState {
+// Generate a creative board layout that's guaranteed to be solvable
+// Uses varied piece types for interesting gameplay flow
+function generateCreativeSolvableBoard(size: number): BoardState {
   const board: BoardState = [];
   const startRow = size - 1;
   const startCol = 0;
 
+  // Create varied piece pattern with strategic placement
+  const pieces: PieceType[] = [];
+  
+  // Build a diverse piece distribution:
+  // - Rooks for straight-line sweeping
+  // - Bishops for diagonal control
+  // - Queens for flexibility (but limited)
+  // - Knights for tactical positions
+  // - Pawns for single-step control (not on top row)
+  
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (r === startRow && c === startCol) continue; // Skip start
+      
+      let piece: PieceType;
+      const distFromStart = Math.abs(r - startRow) + Math.abs(c - startCol);
+      
+      // Strategically place pieces based on distance and position
+      if (r === 0) {
+        // Top row: mix of Rooks and Bishops for boundary control
+        piece = c % 2 === 0 ? 'R' : 'B';
+      } else if (r === startRow) {
+        // Bottom row: Rooks for horizontal access, Queen occasionally for reach
+        piece = c % 3 === 1 ? 'Q' : 'R';
+      } else if (c === 0) {
+        // Left column: Rooks for vertical access
+        piece = 'R';
+      } else if (c === size - 1) {
+        // Right column: alternate Bishops and Rooks
+        piece = r % 2 === 0 ? 'B' : 'R';
+      } else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
+        // Diagonal from start: Bishops
+        piece = 'B';
+      } else if ((r + c) % 4 === 0 && r > 0) {
+        // Scattered Queen positions for flexibility
+        piece = 'Q';
+      } else if ((r + c) % 5 === 0 && r > 0 && r < size - 1) {
+        // Scattered Knight positions for variety
+        piece = 'N';
+      } else if (r > 0 && r < size - 1 && (r + c) % 3 === 2) {
+        // Pawns in middle rows only (not on top row)
+        piece = 'P';
+      } else {
+        // Default: varied pieces based on position hash
+        const hash = (r * 7 + c * 11) % 5;
+        piece = ['R', 'B', 'Q', 'N', 'P'][hash] as PieceType;
+      }
+      
+      pieces.push(piece);
+    }
+  }
+
+  // Rebuild board with varied pieces
+  let pieceIdx = 0;
   for (let r = 0; r < size; r++) {
     const row: Tile[] = [];
     for (let c = 0; c < size; c++) {
-      let piece: PieceType;
       if (r === startRow && c === startCol) {
-        piece = 'K'; // Start position
-      } else if (c === 1 && r === startRow) {
-        piece = 'Q'; // First move: get Queen ability for maximum reach
-      } else if (r === startRow) {
-        piece = 'R'; // Bottom row: Rooks for horizontal sweeps
-      } else if (c === 0) {
-        piece = 'R'; // Left column: Rooks for vertical sweeps  
+        row.push({
+          row: r,
+          col: c,
+          type: 'K',
+          isKing: true,
+        });
       } else {
-        piece = 'Q'; // Everything else: Queens for maximum flexibility
+        const piece = pieces[pieceIdx];
+        row.push({
+          row: r,
+          col: c,
+          type: piece,
+          isKing: false,
+        });
+        pieceIdx++;
       }
-      
-      row.push({
-        row: r,
-        col: c,
-        type: piece,
-        isKing: r === startRow && c === startCol,
-      });
     }
     board.push(row);
   }

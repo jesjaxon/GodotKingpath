@@ -214,7 +214,8 @@ export default function Puzzle() {
     try {
       const res = await fetch('/api/levels');
       const data = await res.json();
-      setLevels(data.filter((l: any) => !l.isDaily));
+      // Show all levels in practice mode, including past daily puzzles
+      setLevels(data);
     } catch (error) {
       console.error('Failed to load levels:', error);
     }
@@ -331,17 +332,17 @@ export default function Puzzle() {
         {/* Stats Bar */}
         <div className="mb-0.5 sm:mb-1 w-full flex flex-row items-center gap-1 sm:gap-2 bg-primary/10 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border border-primary/20 text-[9px] sm:text-xs flex-wrap">
           <div className="flex items-center gap-0.5 whitespace-nowrap px-2 py-1">
-            <span className="font-bold text-white uppercase tracking-wide">Moves:</span>
+            <span className="font-bold text-accent uppercase tracking-wide">Moves:</span>
             <span className="font-black text-primary text-sm">{moves}</span>
           </div>
 
           <div className="flex items-center gap-0.5 whitespace-nowrap px-2 py-1">
-            <span className="font-bold text-white uppercase tracking-wide">Time:</span>
+            <span className="font-bold text-accent uppercase tracking-wide">Time:</span>
             <span className="font-black text-primary text-sm">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
           </div>
 
           <div className="flex items-center gap-0.5 whitespace-nowrap">
-            <span className="font-bold text-white">⭐⭐⭐</span>
+            <span className="font-bold text-accent">⭐⭐⭐</span>
             {isSolving ? (
               <Skeleton className="h-1.5 w-3 bg-primary/20" />
             ) : (
@@ -351,7 +352,7 @@ export default function Puzzle() {
 
           {currentLevel && (
             <div className="flex items-center gap-0.5 whitespace-nowrap">
-              <span className="font-bold text-white">Diff:</span>
+              <span className="font-bold text-accent">Diff:</span>
               <span className="font-bold text-primary">{"★".repeat(currentLevel.difficulty)}</span>
             </div>
           )}
@@ -387,7 +388,7 @@ export default function Puzzle() {
               onChange={(e) => setPlayerName(e.target.value)}
               placeholder="Your name..."
               maxLength={20}
-              className="text-center"
+              className="text-center text-primary placeholder:text-muted-foreground"
               onKeyPress={(e) => e.key === 'Enter' && submitScore()}
             />
           </div>
@@ -414,11 +415,11 @@ export default function Puzzle() {
             {leaderboard.length > 0 ? (
               <div className="space-y-2">
                 {leaderboard.map((entry, idx) => (
-                  <div key={entry.id} className="flex items-center gap-3 p-3 bg-background/50 rounded-lg border border-border/50">
+                  <div key={entry.id} className="flex items-center gap-3 p-3 bg-background/50 rounded-lg border border-primary/30">
                     <span className="text-2xl font-bold text-primary w-8">#{idx + 1}</span>
                     <div className="flex-1">
-                      <div className="font-bold text-white">{entry.playerName}</div>
-                      <div className="text-xs text-white/70">
+                      <div className="font-bold text-primary text-lg">{entry.playerName}</div>
+                      <div className="text-xs text-accent">
                         {entry.moves} moves · {Math.floor(entry.timeSeconds / 60)}:{(entry.timeSeconds % 60).toString().padStart(2, '0')}
                       </div>
                     </div>
@@ -426,7 +427,7 @@ export default function Puzzle() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-white/70">
+              <div className="text-center py-8 text-accent">
                 No scores yet. Be the first!
               </div>
             )}
@@ -514,7 +515,7 @@ export default function Puzzle() {
             />
           </div>
 
-          <div className="text-center text-sm text-white/70">
+          <div className="text-center text-sm text-accent">
             Current: {currentDailyDate}
           </div>
 
@@ -548,9 +549,10 @@ export default function Puzzle() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1">
                       <h3 className="font-bold text-primary text-sm">{level.name}</h3>
-                      <div className="flex gap-3 mt-1 text-xs text-white/70">
+                      <div className="flex gap-3 mt-1 text-xs text-accent">
                         <span>Optimal: {level.optimalMoves}</span>
                         <span>Difficulty: {"★".repeat(level.difficulty)}</span>
+                        {level.dailyDate && <span>Daily: {level.dailyDate}</span>}
                       </div>
                     </div>
                   </div>

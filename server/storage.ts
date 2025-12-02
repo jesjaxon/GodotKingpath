@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { users, gameAttempts, levels, leaderboardScores } from "@shared/schema";
 import type { User, InsertUser, GameAttempt, InsertGameAttempt, Level, InsertLevel, InsertLeaderboardScore, LeaderboardScore } from "@shared/schema";
-import { eq, desc, sql, and } from "drizzle-orm";
+import { eq, desc, sql, and, asc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -123,7 +123,7 @@ export const storage: IStorage = {
     return db.select()
       .from(leaderboardScores)
       .where(eq(leaderboardScores.levelId, levelId))
-      .orderBy(desc(leaderboardScores.moves), desc(leaderboardScores.timeSeconds))
+      .orderBy(asc(leaderboardScores.moves), asc(leaderboardScores.timeSeconds))
       .limit(limit);
   },
 
@@ -143,7 +143,8 @@ export const storage: IStorage = {
     const [newLevel] = await db.insert(levels).values({
       ...levelData,
       isDaily: true,
-      dailyDate: date
+      dailyDate: date,
+      isPractice: true // Mark as available for practice play
     }).returning();
     return newLevel;
   }

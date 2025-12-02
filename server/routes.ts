@@ -162,8 +162,14 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body" });
       }
-
       const targetDate = date || new Date().toISOString().split('T')[0];
+
+      // Check if already exists to prevent duplicates
+      const existing = await storage.getTodaysDailyPuzzle(targetDate);
+      if (existing) {
+        return res.json(existing);
+      }
+
       const dailyPuzzle = await storage.createDailyPuzzle(parsed.data, targetDate);
       res.json(dailyPuzzle);
     } catch (error) {

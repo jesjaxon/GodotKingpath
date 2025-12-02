@@ -160,6 +160,13 @@ export default function TwoPlayer() {
 
   useEffect(() => {
     startNewGame();
+
+    // Cleanup when component unmounts
+    return () => {
+      if (isOnline) {
+        gameWebSocket.disconnect();
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -252,9 +259,9 @@ export default function TwoPlayer() {
       gameWebSocket.off('opponent_move', handleOpponentMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('error', handleError);
-      gameWebSocket.disconnect();
+      // Don't disconnect here - let it persist across renders
     };
-  }, [isOnline, isHost, gameState]);
+  }, [isOnline]);
 
   const startNewGame = () => {
     const board = generateSymmetricalBoard(gridSize);

@@ -489,7 +489,7 @@ export default function TwoPlayer() {
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.replace(/[^A-Z]/gi, '').toUpperCase())}
               maxLength={6}
-              className="text-center text-lg font-mono tracking-wider"
+              className="text-center text-lg font-mono tracking-wider text-[#ffbf00]"
             />
             <Button
               onClick={handleJoinRoom}

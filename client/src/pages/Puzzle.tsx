@@ -381,15 +381,25 @@ export default function Puzzle() {
 
         {/* Stats and Controls Bar - Compact Horizontal */}
         <div className="mb-0.5 sm:mb-1 w-full flex flex-row items-center gap-1 sm:gap-2 bg-primary/10 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border border-primary/20 text-[9px] sm:text-xs flex-wrap">
-          <div className="flex items-center gap-0.5 whitespace-nowrap">
-            <span className="font-medium text-white">Moves:</span>
-            <span className="font-bold text-primary">{moves}</span>
-          </div>
+          <button 
+            onClick={() => !isWon && setMoves(m => m + 1)}
+            disabled={isWon}
+            className="flex items-center gap-0.5 whitespace-nowrap px-2 py-1 rounded-md hover:bg-primary/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Click to add a move"
+          >
+            <span className="font-bold text-white uppercase tracking-wide">Moves:</span>
+            <span className="font-black text-primary text-sm animate-pulse">{moves}</span>
+          </button>
           
-          <div className="flex items-center gap-0.5 whitespace-nowrap">
-            <span className="font-medium text-white">Time:</span>
-            <span className="font-bold text-primary">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
-          </div>
+          <button 
+            onClick={() => !isWon && setTime(t => Math.max(0, t - 5))}
+            disabled={isWon}
+            className="flex items-center gap-0.5 whitespace-nowrap px-2 py-1 rounded-md hover:bg-primary/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Click to speed up time"
+          >
+            <span className="font-bold text-white uppercase tracking-wide">Time:</span>
+            <span className="font-black text-primary text-sm animate-pulse">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
+          </button>
           
           <div className="flex items-center gap-0.5 whitespace-nowrap">
             <BrainCircuit className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-primary flex-shrink-0" />

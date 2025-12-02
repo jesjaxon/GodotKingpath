@@ -128,10 +128,14 @@ export default function Puzzle() {
             })
           });
           const savedLevel = await levelRes.json();
+          console.log('Level saved:', savedLevel);
           setCurrentLevel(savedLevel);
           
           // Track level played
           await fetch(`/api/levels/${savedLevel.id}/play`, { method: 'POST' });
+          
+          // Reload levels list
+          await loadLevels();
         } catch (error) {
           console.error('Failed to save level:', error);
         }
@@ -594,15 +598,23 @@ export default function Puzzle() {
                   key={level.id}
                   onClick={() => {
                     // Load the level
-                    setBoard(level.boardState);
+                    const loadedBoard = JSON.parse(JSON.stringify(level.boardState));
+                    setBoard(loadedBoard);
+                    setInitialBoard(loadedBoard);
                     setCurrentPos(level.startPos);
                     setCurrentAbility('K');
                     setMoves(0);
                     setTime(0);
                     setIsWon(false);
+                    setWinner(null);
+                    setRaceMode(false);
+                    setBotProgress(0);
                     setCurrentLevel(level);
                     setShowLevelDatabase(false);
                     setGameStarted(true);
+                    
+                    // Track level played
+                    fetch(`/api/levels/${level.id}/play`, { method: 'POST' }).catch(console.error);
                   }}
                   className="w-full p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/50 hover:bg-background/80 active:scale-95 transition-all text-left cursor-pointer"
                 >

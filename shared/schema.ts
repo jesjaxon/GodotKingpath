@@ -29,8 +29,8 @@ export const levels = pgTable("levels", {
   startPos: json("start_pos").notNull(), // Starting position
   optimalMoves: integer("optimal_moves").notNull(),
   difficulty: integer("difficulty").notNull(), // 1-5 rating
-  timesPlayed: integer("times_played").notNull().default(0),
-  timesCompleted: integer("times_completed").notNull().default(0),
+  playedCount: integer("played_count").notNull().default(0),
+  completedCount: integer("completed_count").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
@@ -47,8 +47,8 @@ export const insertGameAttemptSchema = createInsertSchema(gameAttempts).omit({
 export const insertLevelSchema = createInsertSchema(levels).omit({
   id: true,
   createdAt: true,
-  timesPlayed: true,
-  timesCompleted: true,
+  playedCount: true,
+  completedCount: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

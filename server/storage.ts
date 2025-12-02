@@ -75,7 +75,13 @@ export class MemStorage implements IStorage {
   // Level storage methods implementation
   async createLevel(insertLevel: InsertLevel): Promise<Level> {
     const id = randomUUID();
-    const level: Level = { ...insertLevel, id, playedCount: 0, completedCount: 0 };
+    const level: Level = { 
+      ...insertLevel, 
+      id, 
+      playedCount: 0, 
+      completedCount: 0,
+      createdAt: new Date().toISOString()
+    };
     this.levels.set(id, level);
     return level;
   }

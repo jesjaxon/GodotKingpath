@@ -89,6 +89,26 @@ wss.on('connection', (ws: WebSocket) => {
           break;
         }
 
+        case 'guest_move': {
+          // Guest sends move to host
+          const room = Array.from(gameRoomManager.getRooms().values())
+            .find((r: any) => r.guestSocket === ws);
+
+          if (room) {
+            console.log('Forwarding guest move to host');
+            // Send to host
+            if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
+              room.hostSocket.send(JSON.stringify({
+                type: 'guest_move',
+                to: message.to,
+                currentPlayer: message.currentPlayer,
+                newState: message.newState
+              }));
+            }
+          }
+          break;
+        }
+
         default:
           console.log('Unknown message type:', message.type);
       }

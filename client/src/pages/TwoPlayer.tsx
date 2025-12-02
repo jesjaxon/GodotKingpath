@@ -224,6 +224,22 @@ export default function TwoPlayer() {
       }
     };
 
+    const handleGuestMove = (data: any) => {
+      console.log('Host received guest move');
+      if (data.newState && isHost) {
+        // Convert Sets from arrays
+        const state = {
+          ...data.newState,
+          player1Converted: new Set(data.newState.player1Converted),
+          player2Converted: new Set(data.newState.player2Converted)
+        };
+        setGameState(state);
+        
+        // Sync to guest to confirm
+        syncGameState(state);
+      }
+    };
+
     const handleOpponentDisconnected = () => {
       console.log('Opponent disconnected');
       setOpponentConnected(false);
@@ -235,6 +251,7 @@ export default function TwoPlayer() {
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
     gameWebSocket.on('game_state_sync', handleGameStateSync);
+    gameWebSocket.on('guest_move', handleGuestMove);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
 
     return () => {
@@ -244,6 +261,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
       gameWebSocket.off('game_state_sync', handleGameStateSync);
+      gameWebSocket.off('guest_move', handleGuestMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
     };
   }, [isOnline, isHost]);
@@ -373,15 +391,9 @@ export default function TwoPlayer() {
     if (!gameState || winner) return;
 
     // In online mode, only allow moves if it's your turn
-    if (isOnline) {
-      if (!isHost && myPlayerNumber !== gameState.currentPlayer) {
-        console.log('Not your turn');
-        return;
-      }
-      if (isHost && myPlayerNumber !== gameState.currentPlayer) {
-        console.log('Not your turn');
-        return;
-      }
+    if (isOnline && myPlayerNumber !== gameState.currentPlayer) {
+      console.log('Not your turn - current player:', gameState.currentPlayer, 'your player:', myPlayerNumber);
+      return;
     }
 
     const currentPlayer = gameState.currentPlayer;
@@ -390,6 +402,7 @@ export default function TwoPlayer() {
 
     // Validate move
     if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+      console.log('Invalid move');
       return;
     }
 
@@ -459,9 +472,25 @@ export default function TwoPlayer() {
       });
     }
 
-    // If host, sync state to guest
-    if (isOnline && isHost && roomId && opponentConnected) {
-      syncGameState(newState, gameWinner || undefined);
+    // In online mode, sync the move
+    if (isOnline && roomId && opponentConnected) {
+      if (isHost) {
+        // Host syncs full state to guest
+        console.log('Host syncing state after move');
+        syncGameState(newState, gameWinner || undefined);
+      } else {
+        // Guest sends move to host
+        console.log('Guest sending move to host');
+        gameWebSocket.send('guest_move', { 
+          to,
+          currentPlayer,
+          newState: {
+            ...newState,
+            player1Converted: Array.from(newState.player1Converted),
+            player2Converted: Array.from(newState.player2Converted)
+          }
+        });
+      }
     }
   };
 

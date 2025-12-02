@@ -16,7 +16,7 @@ import {
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users } from 'lucide-react';
+import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -392,7 +392,7 @@ export default function Puzzle() {
                   setCurrentPos(currentLevel.startPos);
                   setMoves(0); // Reset moves for auto-solve visualization
                   setTime(0); // Reset time for auto-solve visualization
-                  
+
                   result.path.forEach((step, index) => {
                     setTimeout(() => {
                       const { newBoard, newAbility } = executeMove(board, currentPos, step, currentAbility);

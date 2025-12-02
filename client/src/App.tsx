@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Puzzle from '@/pages/Puzzle';
 import PuzzleCreator from '@/pages/PuzzleCreator';
 import TwoPlayer from '@/pages/TwoPlayer';
+import OnlineMultiplayer from '@/pages/OnlineMultiplayer';
 import NotFound from '@/pages/not-found';
 
 function Router() {
@@ -14,6 +15,7 @@ function Router() {
       <Route path="/" component={Puzzle} />
       <Route path="/puzzle-creator" component={PuzzleCreator} />
       <Route path="/two-player" component={TwoPlayer} />
+      <Route path="/online-multiplayer" component={OnlineMultiplayer} />
       <Route component={NotFound} />
     </Switch>
   );

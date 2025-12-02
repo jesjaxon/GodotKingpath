@@ -2,9 +2,12 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { gameRoomManager } from "./game-rooms";
 
 const app = express();
 const httpServer = createServer(app);
+const wss = new WebSocketServer({ server: httpServer });
 
 declare module "http" {
   interface IncomingMessage {
@@ -61,6 +64,66 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
+
+  // WebSocket handling for multiplayer
+  wss.on('connection', (ws: WebSocket) => {
+    log('New WebSocket connection', 'websocket');
+    let currentRoomId: string | null = null;
+
+    ws.on('message', (data: string) => {
+      try {
+        const message = JSON.parse(data.toString());
+        
+        switch (message.type) {
+          case 'create_room':
+            currentRoomId = gameRoomManager.createRoom(ws);
+            ws.send(JSON.stringify({ type: 'room_created', roomId: currentRoomId }));
+            log(`Room created: ${currentRoomId}`, 'websocket');
+            break;
+            
+          case 'join_room':
+            const result = gameRoomManager.joinRoom(message.roomId, ws);
+            if (result.success) {
+              currentRoomId = message.roomId;
+              ws.send(JSON.stringify({ type: 'room_joined', roomId: currentRoomId }));
+              gameRoomManager.broadcastToRoom(currentRoomId, { type: 'player_joined' }, ws);
+              log(`Player joined room: ${currentRoomId}`, 'websocket');
+            } else {
+              ws.send(JSON.stringify({ type: 'error', message: result.error }));
+            }
+            break;
+            
+          case 'game_state':
+            if (currentRoomId) {
+              gameRoomManager.updateGameState(currentRoomId, message.state);
+              gameRoomManager.broadcastToRoom(currentRoomId, { 
+                type: 'game_state_update', 
+                state: message.state 
+              }, ws);
+            }
+            break;
+            
+          case 'move':
+            if (currentRoomId) {
+              gameRoomManager.broadcastToRoom(currentRoomId, {
+                type: 'opponent_move',
+                move: message.move
+              }, ws);
+            }
+            break;
+        }
+      } catch (error) {
+        log(`WebSocket error: ${error}`, 'websocket');
+      }
+    });
+
+    ws.on('close', () => {
+      if (currentRoomId) {
+        gameRoomManager.removePlayer(ws);
+        log(`Player disconnected from room: ${currentRoomId}`, 'websocket');
+      }
+    });
+  });
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

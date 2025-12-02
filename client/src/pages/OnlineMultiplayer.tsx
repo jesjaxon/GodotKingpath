@@ -1,0 +1,246 @@
+
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { ArrowLeft, Copy, Users, Wifi, WifiOff } from 'lucide-react';
+import { gameWebSocket } from '@/lib/websocket';
+import { cn } from '@/lib/utils';
+import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
+
+export default function OnlineMultiplayer() {
+  const [, setLocation] = useLocation();
+  const [isConnected, setIsConnected] = useState(false);
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [isHost, setIsHost] = useState(false);
+  const [opponentJoined, setOpponentJoined] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    gameWebSocket.connect();
+
+    const handleConnected = () => {
+      setIsConnected(true);
+      setError(null);
+    };
+
+    const handleDisconnected = () => {
+      setIsConnected(false);
+      setError('Disconnected from server. Reconnecting...');
+    };
+
+    const handleRoomCreated = (data: any) => {
+      setRoomId(data.roomId);
+      setIsHost(true);
+    };
+
+    const handleRoomJoined = (data: any) => {
+      setRoomId(data.roomId);
+      setIsHost(false);
+      setOpponentJoined(true);
+    };
+
+    const handlePlayerJoined = () => {
+      setOpponentJoined(true);
+    };
+
+    const handleError = (data: any) => {
+      setError(data.message);
+    };
+
+    const handleOpponentDisconnected = () => {
+      setError('Opponent disconnected');
+      setOpponentJoined(false);
+    };
+
+    gameWebSocket.on('connected', handleConnected);
+    gameWebSocket.on('disconnected', handleDisconnected);
+    gameWebSocket.on('room_created', handleRoomCreated);
+    gameWebSocket.on('room_joined', handleRoomJoined);
+    gameWebSocket.on('player_joined', handlePlayerJoined);
+    gameWebSocket.on('error', handleError);
+    gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
+
+    return () => {
+      gameWebSocket.off('connected', handleConnected);
+      gameWebSocket.off('disconnected', handleDisconnected);
+      gameWebSocket.off('room_created', handleRoomCreated);
+      gameWebSocket.off('room_joined', handleRoomJoined);
+      gameWebSocket.off('player_joined', handlePlayerJoined);
+      gameWebSocket.off('error', handleError);
+      gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
+    };
+  }, []);
+
+  const handleCreateRoom = () => {
+    setError(null);
+    gameWebSocket.send('create_room');
+  };
+
+  const handleJoinRoom = () => {
+    if (!joinCode.trim()) {
+      setError('Please enter a room code');
+      return;
+    }
+    setError(null);
+    gameWebSocket.send('join_room', { roomId: joinCode.toUpperCase() });
+  };
+
+  const handleCopyCode = () => {
+    if (roomId) {
+      navigator.clipboard.writeText(roomId);
+    }
+  };
+
+  const handleStartGame = () => {
+    if (roomId) {
+      setLocation(`/two-player?online=true&roomId=${roomId}&isHost=${isHost}`);
+    }
+  };
+
+  return (
+    <div 
+      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background text-foreground relative overflow-hidden"
+      style={{
+        backgroundImage: `url(${generatedBg})`,
+        backgroundSize: 'cover',
+        backgroundBlendMode: 'overlay',
+      }}
+    >
+      <div className="absolute inset-0 bg-background/85 pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-md">
+        <div className="flex items-center justify-between mb-6">
+          <Button 
+            variant="ghost" 
+            onClick={() => setLocation('/')}
+            className="text-primary hover:text-primary/80"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back
+          </Button>
+          <div className={cn(
+            "flex items-center gap-2 px-3 py-1 rounded-full text-sm",
+            isConnected ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"
+          )}>
+            {isConnected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+            {isConnected ? "Connected" : "Disconnected"}
+          </div>
+        </div>
+
+        <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
+          <h1 className="text-2xl font-display font-bold text-primary text-center mb-6 flex items-center justify-center gap-2">
+            <Users className="w-6 h-6" />
+            Online Multiplayer
+          </h1>
+
+          {error && (
+            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+              {error}
+            </div>
+          )}
+
+          {!roomId ? (
+            <div className="space-y-4">
+              <div>
+                <Button 
+                  onClick={handleCreateRoom}
+                  disabled={!isConnected}
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  Create Room
+                </Button>
+                <p className="text-xs text-accent text-center mt-2">
+                  Create a room and share the code with a friend
+                </p>
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-border/50" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-accent">Or</span>
+                </div>
+              </div>
+
+              <div>
+                <Input
+                  placeholder="Enter room code"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  className="mb-2"
+                  maxLength={6}
+                />
+                <Button 
+                  onClick={handleJoinRoom}
+                  disabled={!isConnected || !joinCode.trim()}
+                  variant="outline"
+                  className="w-full"
+                >
+                  Join Room
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+                <p className="text-sm text-accent mb-2">Room Code:</p>
+                <div className="flex gap-2">
+                  <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
+                    <p className="text-2xl font-mono font-bold text-primary text-center tracking-wider">
+                      {roomId}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleCopyCode}
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="bg-background/50 p-4 rounded-lg border border-border/50">
+                <div className="flex items-center justify-between">
+                  <span className="text-accent">You:</span>
+                  <span className="text-primary font-semibold">
+                    {isHost ? 'Host (Player 1)' : 'Guest (Player 2)'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between mt-2">
+                  <span className="text-accent">Opponent:</span>
+                  <span className={cn(
+                    "font-semibold",
+                    opponentJoined ? "text-green-400" : "text-yellow-400"
+                  )}>
+                    {opponentJoined ? 'Ready' : 'Waiting...'}
+                  </span>
+                </div>
+              </div>
+
+              {opponentJoined && (
+                <Button
+                  onClick={handleStartGame}
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  Start Game
+                </Button>
+              )}
+
+              {!opponentJoined && isHost && (
+                <p className="text-xs text-accent text-center">
+                  Share the room code with your opponent to start playing
+                </p>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

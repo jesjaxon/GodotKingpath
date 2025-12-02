@@ -4,6 +4,10 @@ export class GameWebSocket {
   private listeners: Map<string, Set<Function>> = new Map();
   private reconnectTimeout: NodeJS.Timeout | null = null;
 
+  isConnected(): boolean {
+    return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
+  }
+
   connect() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;

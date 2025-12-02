@@ -165,7 +165,10 @@ export default function TwoPlayer() {
   useEffect(() => {
     if (!isOnline) return;
 
-    gameWebSocket.connect();
+    // Ensure connection is established
+    if (!gameWebSocket.isConnected()) {
+      gameWebSocket.connect();
+    }
 
     const handleConnected = () => {
       console.log('WebSocket connected');
@@ -287,7 +290,19 @@ export default function TwoPlayer() {
     console.log('Creating room...');
     setIsOnline(true);
     setShowOnlineDialog(false);
-    gameWebSocket.send('create_room', {});
+    
+    // Wait a moment for connection to establish, then create room
+    const tryCreateRoom = () => {
+      if (gameWebSocket.isConnected()) {
+        console.log('Sending create_room message');
+        gameWebSocket.send('create_room', {});
+      } else {
+        console.log('Waiting for connection...');
+        setTimeout(tryCreateRoom, 100);
+      }
+    };
+    
+    setTimeout(tryCreateRoom, 100);
   };
 
   const handleShowJoinDialog = () => {
@@ -591,16 +606,20 @@ export default function TwoPlayer() {
               >
                 {gameState.board.map((row, r) => (
                   row.map((tile, c) => {
-                    const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
-                    const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
-                    const isValid = validMoves.has(`${r},${c}`) && !isP1 && !isP2;
-                    const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
-                    const isP2Converted = gameState.player2Converted.has(`${r},${c}`);
+                    // Rotate board for Player 2 (online mode)
+                    const displayRow = (isOnline && myPlayerNumber === 2) ? (gridSize - 1 - r) : r;
+                    const displayCol = (isOnline && myPlayerNumber === 2) ? (gridSize - 1 - c) : c;
+                    const actualTile = gameState.board[displayRow][displayCol];
+                    const isP1 = displayRow === gameState.player1Pos.row && displayCol === gameState.player1Pos.col;
+                    const isP2 = displayRow === gameState.player2Pos.row && displayCol === gameState.player2Pos.col;
+                    const isValid = validMoves.has(`${displayRow},${displayCol}`) && !isP1 && !isP2;
+                    const isP1Converted = gameState.player1Converted.has(`${displayRow},${displayCol}`);
+                    const isP2Converted = gameState.player2Converted.has(`${displayRow},${displayCol}`);
 
                     return (
                       <button
                         key={`${r}-${c}`}
-                        onClick={() => isValid && handleMove({ row: r, col: c })}
+                        onClick={() => isValid && handleMove({ row: displayRow, col: displayCol })}
                         disabled={!isValid}
                         className={cn(
                           "rounded-md flex items-center justify-center relative overflow-hidden",
@@ -626,7 +645,7 @@ export default function TwoPlayer() {
                           <div className="absolute w-2 h-2 rounded-full bg-accent animate-pulse z-50 top-1 left-1" />
                         )}
                         <ChessPiece 
-                          type={tile.type} 
+                          type={actualTile.type} 
                           isKing={isP1Converted || isP2Converted} 
                           isCurrent={isP1 || isP2} 
                         />

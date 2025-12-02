@@ -224,13 +224,10 @@ export default function TwoPlayer() {
     };
 
     const handleOpponentMove = (data: any) => {
-      // Apply opponent's state update
-      if (data.state) {
-        console.log('Received opponent state update');
+      // Apply opponent's move by directly updating game state
+      if (data.move && data.state) {
+        console.log('Received opponent move, applying state');
         setGameState(data.state);
-      } else if (data.move && gameState) {
-        console.log('Received opponent move (fallback):', data.move);
-        handleMove(data.move.to, true);
       }
     };
 
@@ -377,11 +374,11 @@ export default function TwoPlayer() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 
-  const handleMove = (to: Position, fromOpponent: boolean = false) => {
+  const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
     // In online mode, only allow moves if it's your turn
-    if (isOnline && !fromOpponent && myPlayerNumber !== gameState.currentPlayer) {
+    if (isOnline && myPlayerNumber !== gameState.currentPlayer) {
       console.log('Not your turn - ignoring move');
       return;
     }
@@ -439,8 +436,8 @@ export default function TwoPlayer() {
 
     setGameState(newState);
 
-    // Send move and updated state to opponent in online mode
-    if (isOnline && !fromOpponent && roomId) {
+    // Send complete game state to opponent in online mode
+    if (isOnline && roomId) {
       console.log('Sending move and state to opponent:', to);
       gameWebSocket.send('move', { move: { to }, state: newState });
     }

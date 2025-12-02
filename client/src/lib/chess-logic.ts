@@ -208,8 +208,11 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
     board.push(row);
   }
 
-  // Get chain template for this size
-  const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
+  // Get chain template for this size, fallback to 6 if not found
+  let templates = CHAIN_TEMPLATES[size];
+  if (!templates) {
+    templates = CHAIN_TEMPLATES[6]; // Default to 6x6 templates
+  }
   const template = templates[templateIndex % templates.length];
   
   // Strategic piece placement based on position and flow with randomization
@@ -287,13 +290,9 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
 
 // Target optimal move counts by board size (fewer = better flow)
 const TARGET_MOVES: Record<number, number> = {
-  3: 4,   // 9 tiles, target ~4 moves
-  4: 6,   // 16 tiles, target ~6 moves
-  5: 8,   // 25 tiles, target ~8 moves
-  6: 10,  // 36 tiles, target ~10 moves
-  7: 12,  // 49 tiles, target ~12 moves
-  8: 14,  // 64 tiles, target ~14 moves
-  9: 16,  // 81 tiles, target ~16 moves
+  4: 7,   // 16 tiles, target ~7 moves
+  6: 12,  // 36 tiles, target ~12 moves
+  8: 18,  // 64 tiles, target ~18 moves
 };
 
 export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {

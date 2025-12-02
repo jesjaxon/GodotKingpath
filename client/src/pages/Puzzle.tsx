@@ -16,7 +16,7 @@ import {
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
+import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -534,6 +534,18 @@ export default function Puzzle() {
               variant="outline"
             >
               Practice Previous Puzzles
+            </Button>
+
+            <Button 
+              onClick={() => {
+                setShowSettings(false);
+                setLocation('/two-player');
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              <Users className="w-4 h-4 mr-2" />
+              Two Player Mode
             </Button>
 
             <div className="border-t border-primary/20 pt-4 mt-4">

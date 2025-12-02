@@ -223,6 +223,9 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       // Use template pieces with strategic placement rules
       let piece = template[pieceIndex % template.length];
       
+      // Check if this is a corner position
+      const isCorner = (r === 0 || r === size - 1) && (c === 0 || c === size - 1);
+      
       // Randomize which rules apply to add variety (50% chance to skip edge override)
       if (Math.random() < 0.5) {
         // Strategic placement rules for better flow:
@@ -230,8 +233,8 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
         if ((r === startRow || c === 0 || c === size - 1) && pieceIndex < 3) {
           piece = 'R';
         }
-        // 2. Bishops on diagonals from start
-        else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
+        // 2. Bishops on diagonals from start (but not in corners)
+        else if (!isCorner && Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
           piece = 'B';
         }
       }
@@ -251,10 +254,16 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
         if (Math.random() < 0.3) piece = 'N';
       }
       
+      // Bishops can't be in corners
+      if (piece === 'B' && isCorner) {
+        piece = template[(pieceIndex + 1) % template.length];
+        if (piece === 'B' || (piece === 'P' && r === 0)) piece = 'R';
+      }
+      
       // Pawns can't be on top row
       if (piece === 'P' && r === 0) {
         piece = template[(pieceIndex + 1) % template.length];
-        if (piece === 'P') piece = 'R';
+        if (piece === 'P' || (piece === 'B' && isCorner)) piece = 'R';
       }
       
       // Avoid 3 in a row - if this would create 3 in a row, pick a different piece
@@ -266,6 +275,7 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
           const altPiece = altPieces[Math.floor(Math.random() * altPieces.length)];
           if (altPiece === piece) continue; // Skip the original
           if (r === 0 && altPiece === 'P') continue; // Pawns can't be on top row
+          if (isCorner && altPiece === 'B') continue; // Bishops can't be in corners
           if (!wouldCreateThreeInARow(board, r, c, altPiece, size)) {
             piece = altPiece;
             break;

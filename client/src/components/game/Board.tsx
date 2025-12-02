@@ -48,24 +48,23 @@ export const Board: React.FC<BoardProps> = ({
       const isTablet = window.innerWidth < 1024;
       
       // Available space for board (viewport minus UI elements and padding)
-      // More aggressive on mobile to prevent any overflow
-      const availableWidth = window.innerWidth - (isMobile ? 8 : isTablet ? 20 : 48);
+      // Maximum aggressive sizing to prevent any overflow
+      const availableWidth = window.innerWidth - (isMobile ? 4 : isTablet ? 16 : 48);
       const availableHeight = window.innerHeight - (isMobile ? 160 : 240);
       
-      // Account for row numbers on the right
-      const rowLabelWidth = isMobile ? (gridSize >= 8 ? 10 : 14) : 32;
-      const gap = isMobile ? (gridSize >= 8 ? 1 : 2) : 6;
+      // Minimal gap between tiles on mobile
+      const gap = isMobile ? 1 : 6;
       
-      // Calculate available space for grid only
-      const boardSpace = Math.min(availableWidth - rowLabelWidth - 8, availableHeight);
+      // Calculate available space for grid only (no row labels)
+      const boardSpace = Math.min(availableWidth, availableHeight);
       
       // Calculate tile size to fit grid within available space
       // Each row/col takes: tileSize + gap, minus one gap at the end
       const totalGaps = gap * Math.max(0, gridSize - 1);
       const maxTileSize = (boardSpace - totalGaps) / gridSize;
       
-      // Responsive minimums - much smaller for large grids on mobile
-      const minSize = isMobile ? (gridSize >= 8 ? 8 : 10) : isTablet ? 14 : 18;
+      // Maximum aggressive sizing for 8x8 on mobile
+      const minSize = isMobile ? (gridSize >= 8 ? 6 : 8) : isTablet ? 12 : 16;
       const finalSize = Math.max(minSize, Math.min(48, Math.floor(maxTileSize)));
       
       setTileSize(finalSize);
@@ -82,7 +81,7 @@ export const Board: React.FC<BoardProps> = ({
     <div className={cn("relative px-0.5 py-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
       {/* Grid with Labels - Pinned Left */}
       <div className="w-fit flex flex-col">
-        {/* Main Grid with Row Labels on Right */}
+        {/* Main Grid - with labels only on desktop */}
         <div className="flex" style={{ gap: `${gap}px` }}>
           {/* Game Grid */}
           <div 
@@ -154,40 +153,44 @@ export const Board: React.FC<BoardProps> = ({
             ))}
           </div>
 
-          {/* Row Labels on Right */}
-          <div className="flex flex-col" style={{ gap: `${gap}px` }}>
-            {Array.from({ length: gridSize }).map((_, r) => (
+          {/* Row Labels on Right - Only on tablet/desktop */}
+          {typeof window !== 'undefined' && window.innerWidth >= 640 && (
+            <div className="flex flex-col" style={{ gap: `${gap}px` }}>
+              {Array.from({ length: gridSize }).map((_, r) => (
+                <div 
+                  key={`row-${r}`} 
+                  className="flex items-center justify-center font-display text-primary font-bold flex-shrink-0"
+                  style={{ 
+                    width: Math.max(10, tileSize * 0.7),
+                    height: tileSize,
+                    fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '7px'
+                  }}
+                >
+                  {gridSize - r}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Column Labels at Bottom - Only on tablet/desktop */}
+        {typeof window !== 'undefined' && window.innerWidth >= 640 && (
+          <div className="flex mt-0.5" style={{ gap: `${gap}px` }}>
+            <div style={{ width: Math.max(10, tileSize * 0.7) }} /> {/* Spacer for alignment */}
+            {Array.from({ length: gridSize }).map((_, c) => (
               <div 
-                key={`row-${r}`} 
-                className="flex items-center justify-center font-display text-primary font-bold flex-shrink-0"
+                key={`col-${c}`} 
+                className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
                 style={{ 
-                  width: Math.max(10, tileSize * 0.7),
-                  height: tileSize,
-                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '7px'
+                  width: tileSize,
+                  fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
                 }}
               >
-                {gridSize - r}
+                {colLetters[c]}
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Column Labels at Bottom */}
-        <div className="flex mt-0.5" style={{ gap: `${gap}px` }}>
-          <div style={{ width: Math.max(10, tileSize * 0.7) }} /> {/* Spacer for alignment */}
-          {Array.from({ length: gridSize }).map((_, c) => (
-            <div 
-              key={`col-${c}`} 
-              className="text-center font-display text-primary font-bold flex items-center justify-center flex-shrink-0"
-              style={{ 
-                width: tileSize,
-                fontSize: tileSize > 24 ? '11px' : tileSize > 16 ? '9px' : '8px'
-              }}
-            >
-              {colLetters[c]}
-            </div>
-          ))}
-        </div>
+        )}
       </div>
     </div>
   );

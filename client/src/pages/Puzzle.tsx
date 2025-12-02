@@ -379,8 +379,26 @@ export default function Puzzle() {
           </Button>
         </div>
 
-        {/* Optimal Moves Display & Show Solution Button - Mobile Responsive */}
+        {/* Stats and Controls Bar - Mobile Responsive */}
         <div className="mb-1 sm:mb-1.5 w-full flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5 bg-primary/10 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-full border border-primary/20 text-[10px] sm:text-xs">
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] sm:text-xs font-medium text-white">
+              Moves: 
+            </span>
+            <span className="text-[10px] sm:text-xs font-bold text-primary">
+              {moves}
+            </span>
+          </div>
+          
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] sm:text-xs font-medium text-white">
+              Time: 
+            </span>
+            <span className="text-[10px] sm:text-xs font-bold text-primary">
+              {Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}
+            </span>
+          </div>
+          
           <div className="flex items-center gap-1">
             <BrainCircuit className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-primary flex-shrink-0" />
             <span className="text-[10px] sm:text-xs font-medium text-white">

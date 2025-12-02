@@ -163,6 +163,24 @@ function generateSolutionPath(size: number): Position[] {
   return path;
 }
 
+// Check if placing a piece would create 3 in a row
+function wouldCreateThreeInARow(board: BoardState, row: number, col: number, piece: PieceType, size: number): boolean {
+  // Convert to flat index for reading order (left-to-right, top-to-bottom)
+  const currentIndex = row * size + col;
+  
+  // Check horizontal in current row
+  if (col >= 2 && board[row][col - 1].type === piece && board[row][col - 2].type === piece) return true;
+  if (col >= 1 && col < size - 1 && board[row][col - 1].type === piece && board[row][col + 1].type === piece) return true;
+  if (col <= size - 3 && board[row][col + 1].type === piece && board[row][col + 2].type === piece) return true;
+  
+  // Check vertical in current column
+  if (row >= 2 && board[row - 1][col].type === piece && board[row - 2][col].type === piece) return true;
+  if (row >= 1 && row < size - 1 && board[row - 1][col].type === piece && board[row + 1][col].type === piece) return true;
+  if (row <= size - 3 && board[row + 1][col].type === piece && board[row + 2][col].type === piece) return true;
+  
+  return false;
+}
+
 // Generate a single board attempt with strategic piece placement
 function generateBoardAttempt(size: number, templateIndex: number): BoardState {
   const board: BoardState = [];
@@ -227,6 +245,20 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       if (piece === 'P' && r === 0) {
         piece = template[(pieceIndex + 1) % template.length];
         if (piece === 'P') piece = 'R';
+      }
+      
+      // Avoid 3 in a row - if this would create 3 in a row, pick a different piece
+      if (wouldCreateThreeInARow(board, r, c, piece, size)) {
+        // Find an alternative piece that won't create 3 in a row
+        const pieces: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
+        for (const altPiece of pieces) {
+          if (altPiece === piece) continue; // Skip the original
+          if (r === 0 && altPiece === 'P') continue; // Pawns can't be on top row
+          if (!wouldCreateThreeInARow(board, r, c, altPiece, size)) {
+            piece = altPiece;
+            break;
+          }
+        }
       }
       
       board[r][c].type = piece;
@@ -297,22 +329,26 @@ function generateCreativeSolvableBoard(size: number): BoardState {
   const startRow = size - 1;
   const startCol = 0;
 
-  // Create varied piece pattern with strategic placement
-  const pieces: PieceType[] = [];
-  
-  // Build a diverse piece distribution with strategic pawn placement:
-  // - Rooks for straight-line sweeping
-  // - Bishops for diagonal control
-  // - Queens for flexibility (but limited)
-  // - Knights for tactical positions
-  // - Pawns for single-step control challenges (not on top row)
-  
+  // Initialize board
+  for (let r = 0; r < size; r++) {
+    const row: Tile[] = [];
+    for (let c = 0; c < size; c++) {
+      row.push({
+        row: r,
+        col: c,
+        type: 'K',
+        isKing: false,
+      });
+    }
+    board.push(row);
+  }
+
+  // Build a diverse piece distribution with strategic pawn placement and no 3-in-a-row
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       if (r === startRow && c === startCol) continue; // Skip start
       
       let piece: PieceType;
-      const distFromStart = Math.abs(r - startRow) + Math.abs(c - startCol);
       
       // Strategically place pieces based on distance and position
       if (r === 0) {
@@ -345,35 +381,27 @@ function generateCreativeSolvableBoard(size: number): BoardState {
         piece = ['R', 'B', 'Q', 'N', 'P', 'P'][hash] as PieceType;
       }
       
-      pieces.push(piece);
+      // Avoid 3 in a row
+      if (wouldCreateThreeInARow(board, r, c, piece, size)) {
+        // Find an alternative piece that won't create 3 in a row
+        const pieces: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
+        for (const altPiece of pieces) {
+          if (altPiece === piece) continue;
+          if (r === 0 && altPiece === 'P') continue; // Pawns can't be on top row
+          if (!wouldCreateThreeInARow(board, r, c, altPiece, size)) {
+            piece = altPiece;
+            break;
+          }
+        }
+      }
+      
+      board[r][c].type = piece;
     }
   }
 
-  // Rebuild board with varied pieces
-  let pieceIdx = 0;
-  for (let r = 0; r < size; r++) {
-    const row: Tile[] = [];
-    for (let c = 0; c < size; c++) {
-      if (r === startRow && c === startCol) {
-        row.push({
-          row: r,
-          col: c,
-          type: 'K',
-          isKing: true,
-        });
-      } else {
-        const piece = pieces[pieceIdx];
-        row.push({
-          row: r,
-          col: c,
-          type: piece,
-          isKing: false,
-        });
-        pieceIdx++;
-      }
-    }
-    board.push(row);
-  }
+  // Set start position
+  board[startRow][startCol].type = 'K';
+  board[startRow][startCol].isKing = true;
 
   return board;
 }

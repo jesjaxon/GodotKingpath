@@ -43,43 +43,53 @@ interface TwoPlayerState {
   player2Converted: Set<string>;
 }
 
-// Generate horizontally symmetrical board
+// Generate truly symmetrical board - mirrored diagonally from top-left to bottom-right
 function generateSymmetricalBoard(size: number = 8): BoardState {
   const board: BoardState = [];
   const pieceTypes: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
   
+  // Initialize empty board
   for (let r = 0; r < size; r++) {
     const row: any[] = [];
     for (let c = 0; c < size; c++) {
-      // Skip corners for kings
+      row.push({ row: r, col: c, type: 'K', isKing: false });
+    }
+    board.push(row);
+  }
+  
+  // Fill upper triangle (and automatically mirror to lower triangle)
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      // Skip corners for starting kings
       if ((r === 0 && c === 0) || (r === size - 1 && c === size - 1)) {
-        row.push({ row: r, col: c, type: 'K', isKing: false });
         continue;
       }
       
-      // Generate piece for left half
-      let piece: PieceType;
-      if (c < size / 2) {
-        // Random piece generation with constraints
-        const hash = (r * 7 + c * 11) % 5;
-        piece = pieceTypes[hash];
+      // Only process upper triangle (r <= c)
+      if (r <= c) {
+        // Generate piece for this position
+        const hash = (r * 13 + c * 17) % 5;
+        let piece = pieceTypes[hash];
         
         // Pawns can't be on top or bottom row
         if ((r === 0 || r === size - 1) && piece === 'P') {
           piece = 'R';
         }
-      } else {
-        // Mirror from left side
-        const mirrorCol = size - 1 - c;
-        piece = pieceTypes[(r * 7 + mirrorCol * 11) % 5];
-        if ((r === 0 || r === size - 1) && piece === 'P') {
-          piece = 'R';
+        
+        // Pawns can't be on leftmost or rightmost column
+        if ((c === 0 || c === size - 1) && piece === 'P') {
+          piece = 'B';
+        }
+        
+        // Set piece in upper triangle
+        board[r][c].type = piece;
+        
+        // Mirror to lower triangle (swap row and col)
+        if (r !== c) {
+          board[c][r].type = piece;
         }
       }
-      
-      row.push({ row: r, col: c, type: piece, isKing: false });
     }
-    board.push(row);
   }
   
   // Set starting kings

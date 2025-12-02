@@ -120,21 +120,23 @@ export const storage: IStorage = {
   },
 
   async getLeaderboardForLevel(levelId: string, limit = 100): Promise<LeaderboardScore[]> {
-    return db.query.leaderboardScores.findMany({
-      where: eq(leaderboardScores.levelId, levelId),
-      orderBy: [desc(leaderboardScores.moves), desc(leaderboardScores.timeSeconds)],
-      limit
-    });
+    return db.select()
+      .from(leaderboardScores)
+      .where(eq(leaderboardScores.levelId, levelId))
+      .orderBy(desc(leaderboardScores.moves), desc(leaderboardScores.timeSeconds))
+      .limit(limit);
   },
 
-  async getTodaysDailyPuzzle(): Promise<Level | null> {
-    const today = new Date().toISOString().split('T')[0];
-    return db.query.levels.findFirst({
-      where: and(
+  async getTodaysDailyPuzzle(date?: string): Promise<Level | null> {
+    const targetDate = date || new Date().toISOString().split('T')[0];
+    const [level] = await db.select()
+      .from(levels)
+      .where(and(
         eq(levels.isDaily, true),
-        eq(levels.dailyDate, today)
-      )
-    });
+        eq(levels.dailyDate, targetDate)
+      ))
+      .limit(1);
+    return level || null;
   },
 
   async createDailyPuzzle(levelData: InsertLevel, date: string): Promise<Level> {

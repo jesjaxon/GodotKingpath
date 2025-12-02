@@ -142,10 +142,11 @@ export async function registerRoutes(
     }
   });
 
-  // Get today's daily puzzle
+  // Get today's daily puzzle (or a specific date in dev mode)
   app.get("/api/daily-puzzle", async (req, res) => {
     try {
-      const dailyPuzzle = await storage.getTodaysDailyPuzzle();
+      const { date } = req.query;
+      const dailyPuzzle = await storage.getTodaysDailyPuzzle(date as string | undefined);
       res.json(dailyPuzzle || null);
     } catch (error) {
       console.error("Error fetching daily puzzle:", error);
@@ -156,13 +157,14 @@ export async function registerRoutes(
   // Create today's daily puzzle (if it doesn't exist)
   app.post("/api/daily-puzzle", async (req, res) => {
     try {
-      const parsed = insertLevelSchema.safeParse(req.body);
+      const { date, ...levelData } = req.body;
+      const parsed = insertLevelSchema.safeParse(levelData);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body" });
       }
 
-      const today = new Date().toISOString().split('T')[0];
-      const dailyPuzzle = await storage.createDailyPuzzle(parsed.data, today);
+      const targetDate = date || new Date().toISOString().split('T')[0];
+      const dailyPuzzle = await storage.createDailyPuzzle(parsed.data, targetDate);
       res.json(dailyPuzzle);
     } catch (error) {
       console.error("Error creating daily puzzle:", error);

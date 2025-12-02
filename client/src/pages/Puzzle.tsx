@@ -26,6 +26,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import {
   Select,
   SelectContent,
@@ -77,25 +78,33 @@ export default function Puzzle() {
   const [playerName, setPlayerName] = useState('');
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  
+  // Dev calendar states
+  const [showDevCalendar, setShowDevCalendar] = useState(false);
+  const [devDate, setDevDate] = useState<Date | undefined>(new Date());
+  const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
 
   // Load daily puzzle on mount
   useEffect(() => {
-    loadDailyPuzzle();
+    loadDailyPuzzle(currentDailyDate);
     loadLevels();
   }, []);
 
-  const loadDailyPuzzle = async () => {
+  const loadDailyPuzzle = async (date?: string) => {
     try {
-      const res = await fetch('/api/daily-puzzle');
+      const targetDate = date || new Date().toISOString().split('T')[0];
+      const url = date ? `/api/daily-puzzle?date=${date}` : '/api/daily-puzzle';
+      const res = await fetch(url);
       let puzzle = await res.json();
 
-      // Check if player already played today
-      const playedToday = localStorage.getItem(`played_${new Date().toISOString().split('T')[0]}`);
+      // Check if player already played this date
+      const playedKey = `played_${targetDate}`;
+      const playedToday = localStorage.getItem(playedKey);
       setHasPlayedToday(!!playedToday);
 
       if (!puzzle) {
-        // Generate today's puzzle
-        puzzle = await generateAndSaveDailyPuzzle();
+        // Generate puzzle for this date
+        puzzle = await generateAndSaveDailyPuzzle(targetDate);
       }
 
       setDailyPuzzle(puzzle);
@@ -108,12 +117,15 @@ export default function Puzzle() {
     }
   };
 
-  const generateAndSaveDailyPuzzle = async () => {
+  const generateAndSaveDailyPuzzle = async (date: string) => {
     const { board: newBoard, startPos } = generateBoard(8);
     const result = solveBoard(newBoard, startPos);
 
     if (result) {
-      const seed = Date.now() % 100000;
+      // Use date as seed for consistent generation
+      const dateNum = new Date(date).getTime();
+      const seed = Math.floor(dateNum / 86400000); // Days since epoch
+      
       const nameRes = await fetch('/api/levels/generate-name', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -129,17 +141,28 @@ export default function Puzzle() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: `Daily: ${name}`,
+          name: `Daily ${date}: ${name}`,
           gridSize: 8,
           boardState: newBoard,
           startPos,
           optimalMoves: result.moves,
-          difficulty
+          difficulty,
+          date
         })
       });
       return await levelRes.json();
     }
     return null;
+  };
+
+  const handleDevDateChange = (selectedDate: Date | undefined) => {
+    if (selectedDate) {
+      setDevDate(selectedDate);
+      const dateStr = selectedDate.toISOString().split('T')[0];
+      setCurrentDailyDate(dateStr);
+      loadDailyPuzzle(dateStr);
+      setShowDevCalendar(false);
+    }
   };
 
   const loadLeaderboardForLevel = async (levelId: string) => {
@@ -249,9 +272,8 @@ export default function Puzzle() {
         })
       });
 
-      // Mark as played today
-      const today = new Date().toISOString().split('T')[0];
-      localStorage.setItem(`played_${today}`, 'true');
+      // Mark as played for this date
+      localStorage.setItem(`played_${currentDailyDate}`, 'true');
       setHasPlayedToday(true);
 
       setShowNameEntry(false);
@@ -428,7 +450,10 @@ export default function Puzzle() {
           <div className="space-y-4 py-4">
             <Button 
               onClick={() => {
-                loadDailyPuzzle();
+                const today = new Date().toISOString().split('T')[0];
+                setCurrentDailyDate(today);
+                setDevDate(new Date());
+                loadDailyPuzzle(today);
                 setShowSettings(false);
               }}
               className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
@@ -448,7 +473,54 @@ export default function Puzzle() {
             >
               Practice Previous Puzzles
             </Button>
+
+            <div className="border-t border-primary/20 pt-4 mt-4">
+              <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
+              <Button 
+                onClick={() => {
+                  setShowSettings(false);
+                  setShowDevCalendar(true);
+                }}
+                className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                variant="outline"
+                size="sm"
+              >
+                <Calendar className="w-4 h-4 mr-2" />
+                Test Daily Puzzle Date
+              </Button>
+            </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dev Calendar Dialog */}
+      <Dialog open={showDevCalendar} onOpenChange={setShowDevCalendar}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              Dev: Test Daily Puzzle Date
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              Select a date to load or generate that day's puzzle
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 flex justify-center">
+            <CalendarComponent
+              mode="single"
+              selected={devDate}
+              onSelect={handleDevDateChange}
+              className="rounded-md border border-primary/20"
+            />
+          </div>
+
+          <div className="text-center text-sm text-white/70">
+            Current: {currentDailyDate}
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={() => setShowDevCalendar(false)}>Close</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -104,9 +104,7 @@ export const storage: IStorage = {
   },
 
   async incrementLevelCompleted(levelId: string): Promise<void> {
-    const level = await db.query.levels.findFirst({
-      where: eq(levels.id, levelId)
-    });
+    const [level] = await db.select().from(levels).where(eq(levels.id, levelId));
     if (level) {
       await db.update(levels)
         .set({ completedCount: level.completedCount + 1 })

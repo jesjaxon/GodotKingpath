@@ -388,6 +388,7 @@ export default function Puzzle() {
               onChange={(e) => setPlayerName(e.target.value)}
               placeholder="Your name..."
               maxLength={20}
+              autoFocus
               className="text-center text-primary placeholder:text-muted-foreground"
               onKeyPress={(e) => e.key === 'Enter' && submitScore()}
             />

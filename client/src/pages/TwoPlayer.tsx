@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { 
   executeMove, 
   checkWin, 
@@ -13,7 +14,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { ChessPiece } from '@/components/game/ChessPiece';
+import { gameWebSocket } from '@/lib/websocket';
 
 type Player = 1 | 2;
 
@@ -136,10 +138,84 @@ export default function TwoPlayer() {
   const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
   const [winner, setWinner] = useState<Player | null>(null);
   const [showWinDialog, setShowWinDialog] = useState(false);
+  
+  // Online game states
+  const [isOnline, setIsOnline] = useState(false);
+  const [showModeSelect, setShowModeSelect] = useState(true);
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [isHost, setIsHost] = useState(false);
+  const [opponentConnected, setOpponentConnected] = useState(false);
+  const [myPlayerNumber, setMyPlayerNumber] = useState<Player | null>(null);
 
   useEffect(() => {
-    startNewGame();
-  }, []);
+    if (!isOnline) {
+      startNewGame();
+    }
+  }, [isOnline]);
+
+  useEffect(() => {
+    if (!isOnline) return;
+
+    gameWebSocket.connect();
+
+    const handleRoomCreated = (data: any) => {
+      setRoomId(data.roomId);
+      setIsHost(true);
+      setMyPlayerNumber(1);
+    };
+
+    const handleRoomJoined = (data: any) => {
+      setRoomId(data.roomId);
+      setIsHost(false);
+      setMyPlayerNumber(2);
+      setOpponentConnected(true);
+    };
+
+    const handlePlayerJoined = () => {
+      setOpponentConnected(true);
+      // Host starts the game when opponent joins
+      if (isHost) {
+        startNewGame();
+      }
+    };
+
+    const handleGameStateUpdate = (data: any) => {
+      if (data.state) {
+        setGameState(data.state);
+      }
+    };
+
+    const handleOpponentMove = (data: any) => {
+      // Apply opponent's move
+      if (data.move && gameState) {
+        handleMove(data.move.to, true);
+      }
+    };
+
+    const handleOpponentDisconnected = () => {
+      setOpponentConnected(false);
+    };
+
+    gameWebSocket.on('room_created', handleRoomCreated);
+    gameWebSocket.on('room_joined', handleRoomJoined);
+    gameWebSocket.on('player_joined', handlePlayerJoined);
+    gameWebSocket.on('game_state_update', handleGameStateUpdate);
+    gameWebSocket.on('opponent_move', handleOpponentMove);
+    gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
+
+    return () => {
+      gameWebSocket.off('room_created', handleRoomCreated);
+      gameWebSocket.off('room_joined', handleRoomJoined);
+      gameWebSocket.off('player_joined', handlePlayerJoined);
+      gameWebSocket.off('game_state_update', handleGameStateUpdate);
+      gameWebSocket.off('opponent_move', handleOpponentMove);
+      gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
+      if (isOnline) {
+        gameWebSocket.disconnect();
+      }
+    };
+  }, [isOnline, isHost, gameState]);
 
   const startNewGame = () => {
     const board = generateSymmetricalBoard(gridSize);
@@ -159,6 +235,35 @@ export default function TwoPlayer() {
     setGameState(newState);
     setWinner(null);
     setShowWinDialog(false);
+
+    // Broadcast initial state to opponent if online
+    if (isOnline && isHost && roomId) {
+      gameWebSocket.send('game_state', { state: newState });
+    }
+  };
+
+  const handleCreateRoom = () => {
+    setIsOnline(true);
+    setShowModeSelect(false);
+    gameWebSocket.send('create_room');
+  };
+
+  const handleJoinRoom = () => {
+    if (!joinCode.trim()) return;
+    setIsOnline(true);
+    setShowModeSelect(false);
+    gameWebSocket.send('join_room', { roomId: joinCode.toUpperCase() });
+  };
+
+  const handleLocalGame = () => {
+    setIsOnline(false);
+    setShowModeSelect(false);
+  };
+
+  const handleCopyCode = () => {
+    if (roomId) {
+      navigator.clipboard.writeText(roomId);
+    }
   };
 
   useEffect(() => {
@@ -181,8 +286,13 @@ export default function TwoPlayer() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 
-  const handleMove = (to: Position) => {
+  const handleMove = (to: Position, fromOpponent: boolean = false) => {
     if (!gameState || winner) return;
+
+    // In online mode, only allow moves if it's your turn
+    if (isOnline && !fromOpponent && myPlayerNumber !== gameState.currentPlayer) {
+      return;
+    }
 
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
@@ -237,6 +347,11 @@ export default function TwoPlayer() {
 
     setGameState(newState);
 
+    // Send move to opponent in online mode
+    if (isOnline && !fromOpponent && roomId) {
+      gameWebSocket.send('move', { move: { to } });
+    }
+
     // Check win condition
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
@@ -274,6 +389,57 @@ export default function TwoPlayer() {
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
+      {/* Mode Selection Dialog */}
+      <Dialog open={showModeSelect} onOpenChange={setShowModeSelect}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              Choose Game Mode
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <Button
+              onClick={handleLocalGame}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12"
+            >
+              <Users className="w-5 h-5 mr-2" />
+              Local Game (Same Device)
+            </Button>
+            <Button
+              onClick={handleCreateRoom}
+              className="w-full bg-blue-600 text-white hover:bg-blue-700 h-12"
+            >
+              <Wifi className="w-5 h-5 mr-2" />
+              Create Online Game
+            </Button>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border/50" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-accent">Or</span>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Input
+                placeholder="Enter room code"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                maxLength={6}
+              />
+              <Button
+                onClick={handleJoinRoom}
+                disabled={!joinCode.trim()}
+                variant="outline"
+                className="w-full"
+              >
+                Join Online Game
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <div className="relative z-10 w-full max-w-6xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
@@ -285,13 +451,29 @@ export default function TwoPlayer() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
           </Button>
-          <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-            <Users className="w-6 h-6" />
-            Two Player Mode
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
+              <Users className="w-6 h-6" />
+              {isOnline ? 'Online' : 'Local'} Two Player
+            </h1>
+            {isOnline && roomId && (
+              <div className="flex items-center gap-2 px-3 py-1 bg-blue-500/20 rounded-lg border border-blue-500/50">
+                <span className="text-sm font-mono font-bold text-blue-400">{roomId}</span>
+                <Button
+                  onClick={handleCopyCode}
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                >
+                  <Copy className="w-3 h-3" />
+                </Button>
+              </div>
+            )}
+          </div>
           <Button 
             variant="outline" 
             onClick={startNewGame}
+            disabled={isOnline && !opponentConnected}
             className="border-primary text-primary hover:bg-primary/10"
           >
             <RotateCcw className="w-4 h-4 mr-2" />
@@ -299,10 +481,21 @@ export default function TwoPlayer() {
           </Button>
         </div>
 
+        {/* Waiting for opponent message */}
+        {isOnline && !opponentConnected && (
+          <Card className="mb-4 p-4 bg-yellow-500/10 border-yellow-500/30">
+            <p className="text-center text-yellow-400">
+              {isHost ? 'Waiting for opponent to join...' : 'Connecting...'}
+            </p>
+          </Card>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 1 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-400 mb-2">Player 1</h2>
+            <h2 className="text-xl font-bold text-blue-400 mb-2">
+              Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
+            </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
@@ -318,7 +511,10 @@ export default function TwoPlayer() {
               </div>
               {gameState.currentPlayer === 1 && (
                 <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
-                  <span className="font-bold text-blue-400">YOUR TURN</span>
+                  <span className="font-bold text-blue-400">
+                    {isOnline && myPlayerNumber === 1 ? 'YOUR TURN' : 
+                     isOnline && myPlayerNumber === 2 ? "OPPONENT'S TURN" : 'YOUR TURN'}
+                  </span>
                 </div>
               )}
             </div>
@@ -385,7 +581,9 @@ export default function TwoPlayer() {
 
           {/* Player 2 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-400 mb-2">Player 2</h2>
+            <h2 className="text-xl font-bold text-red-400 mb-2">
+              Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
+            </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
@@ -401,7 +599,10 @@ export default function TwoPlayer() {
               </div>
               {gameState.currentPlayer === 2 && (
                 <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
-                  <span className="font-bold text-red-400">YOUR TURN</span>
+                  <span className="font-bold text-red-400">
+                    {isOnline && myPlayerNumber === 2 ? 'YOUR TURN' : 
+                     isOnline && myPlayerNumber === 1 ? "OPPONENT'S TURN" : 'YOUR TURN'}
+                  </span>
                 </div>
               )}
             </div>

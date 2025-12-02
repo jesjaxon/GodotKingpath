@@ -21,6 +21,19 @@ export const gameAttempts = pgTable("game_attempts", {
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
+export const levels = pgTable("levels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  gridSize: integer("grid_size").notNull(),
+  boardState: json("board_state").notNull(), // The generated board
+  startPos: json("start_pos").notNull(), // Starting position
+  optimalMoves: integer("optimal_moves").notNull(),
+  difficulty: integer("difficulty").notNull(), // 1-5 rating
+  timesPlayed: integer("times_played").notNull().default(0),
+  timesCompleted: integer("times_completed").notNull().default(0),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -31,7 +44,16 @@ export const insertGameAttemptSchema = createInsertSchema(gameAttempts).omit({
   createdAt: true,
 });
 
+export const insertLevelSchema = createInsertSchema(levels).omit({
+  id: true,
+  createdAt: true,
+  timesPlayed: true,
+  timesCompleted: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
 export type GameAttempt = typeof gameAttempts.$inferSelect;
+export type InsertLevel = z.infer<typeof insertLevelSchema>;
+export type Level = typeof levels.$inferSelect;

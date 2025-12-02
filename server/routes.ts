@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertGameAttemptSchema } from "@shared/schema";
+import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
+import { generateLevelName, calculateDifficulty } from "./level-names";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -70,6 +71,74 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching game stats:", error);
       res.status(500).json({ error: "Failed to fetch game stats" });
+    }
+  });
+
+  // Save a generated level
+  app.post("/api/levels", async (req, res) => {
+    try {
+      const parsed = insertLevelSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body" });
+      }
+
+      const level = await storage.createLevel(parsed.data);
+      res.json(level);
+    } catch (error) {
+      console.error("Error saving level:", error);
+      res.status(500).json({ error: "Failed to save level" });
+    }
+  });
+
+  // Get all levels
+  app.get("/api/levels", async (req, res) => {
+    try {
+      const { gridSize } = req.query;
+      let levels;
+      if (gridSize) {
+        levels = await storage.getLevelsByGridSize(parseInt(gridSize as string));
+      } else {
+        levels = await storage.getAllLevels();
+      }
+      res.json(levels);
+    } catch (error) {
+      console.error("Error fetching levels:", error);
+      res.status(500).json({ error: "Failed to fetch levels" });
+    }
+  });
+
+  // Increment level played count
+  app.post("/api/levels/:levelId/play", async (req, res) => {
+    try {
+      await storage.incrementLevelPlayed(req.params.levelId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating level:", error);
+      res.status(500).json({ error: "Failed to update level" });
+    }
+  });
+
+  // Increment level completed count
+  app.post("/api/levels/:levelId/complete", async (req, res) => {
+    try {
+      await storage.incrementLevelCompleted(req.params.levelId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating level:", error);
+      res.status(500).json({ error: "Failed to update level" });
+    }
+  });
+
+  // Generate level name
+  app.post("/api/levels/generate-name", async (req, res) => {
+    try {
+      const { gridSize, optimalMoves, seed } = req.body;
+      const name = generateLevelName(gridSize, optimalMoves, seed);
+      const difficulty = calculateDifficulty(gridSize, optimalMoves);
+      res.json({ name, difficulty });
+    } catch (error) {
+      console.error("Error generating name:", error);
+      res.status(500).json({ error: "Failed to generate name" });
     }
   });
 

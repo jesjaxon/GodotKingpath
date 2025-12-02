@@ -50,6 +50,9 @@ export default function Puzzle() {
   const [gridSize, setGridSize] = useState(6);
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
   const [isSolving, setIsSolving] = useState(false);
+  const [currentLevel, setCurrentLevel] = useState<any | null>(null);
+  const [showLevelDatabase, setShowLevelDatabase] = useState(false);
+  const [levels, setLevels] = useState<any[]>([]);
   
   // Race Mode
   const [raceMode, setRaceMode] = useState(false);
@@ -65,7 +68,7 @@ export default function Puzzle() {
   const [showSettings, setShowSettings] = useState(false);
 
   // Initialize game
-  const initGame = (size = gridSize) => {
+  const initGame = async (size = gridSize) => {
     const { board: newBoard, startPos } = generateBoard(size);
     setBoard(newBoard);
     setCurrentPos(startPos);
@@ -82,7 +85,7 @@ export default function Puzzle() {
     setSolverResult(null);
     setIsSolving(true);
     
-    setTimeout(() => {
+    setTimeout(async () => {
       const result = solveBoard(newBoard, startPos);
       setSolverResult(result);
       
@@ -96,12 +99,60 @@ export default function Puzzle() {
       }
       
       setIsSolving(false);
+      
+      // Save level to database
+      if (result) {
+        try {
+          const seed = Date.now() % 100000;
+          const nameRes = await fetch('/api/levels/generate-name', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              gridSize: size, 
+              optimalMoves: result.moves,
+              seed 
+            })
+          });
+          const { name, difficulty } = await nameRes.json();
+          
+          const levelRes = await fetch('/api/levels', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name,
+              gridSize: size,
+              boardState: newBoard,
+              startPos,
+              optimalMoves: result.moves,
+              difficulty
+            })
+          });
+          const savedLevel = await levelRes.json();
+          setCurrentLevel(savedLevel);
+          
+          // Track level played
+          await fetch(`/api/levels/${savedLevel.id}/play`, { method: 'POST' });
+        } catch (error) {
+          console.error('Failed to save level:', error);
+        }
+      }
     }, 100);
   };
 
   useEffect(() => {
     initGame(gridSize);
+    loadLevels();
   }, [gridSize]);
+
+  const loadLevels = async () => {
+    try {
+      const res = await fetch('/api/levels');
+      const data = await res.json();
+      setLevels(data);
+    } catch (error) {
+      console.error('Failed to load levels:', error);
+    }
+  };
 
   // Timer
   useEffect(() => {
@@ -159,6 +210,11 @@ export default function Puzzle() {
         origin: { y: 0.6 },
         colors: ['#fbbf24', '#f59e0b', '#d97706', '#ffffff']
       });
+      
+      // Track level completion
+      if (currentLevel?.id) {
+        fetch(`/api/levels/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
+      }
     }
   };
 
@@ -446,6 +502,18 @@ export default function Puzzle() {
           </DialogHeader>
           
           <div className="space-y-4 py-4">
+            {/* Level Database Button */}
+            <Button 
+              onClick={() => {
+                setShowSettings(false);
+                setShowLevelDatabase(true);
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              View Level Database
+            </Button>
+
             {/* Grid Size Selection */}
             <div className="space-y-2">
               <label className="text-sm font-semibold text-primary uppercase tracking-wide">
@@ -488,15 +556,58 @@ export default function Puzzle() {
               New Puzzle
             </Button>
 
-            {/* Home Button */}
-            <Button 
-              onClick={() => setLocation('/')}
-              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
-              variant="outline"
-            >
-              Back to Home
-            </Button>
+            </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Level Database Dialog */}
+      <Dialog open={showLevelDatabase} onOpenChange={setShowLevelDatabase}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              Level Database
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2 text-primary/80">
+              All generated levels
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="overflow-y-auto flex-1 pr-2">
+            <div className="space-y-2">
+              {levels.map((level) => (
+                <div 
+                  key={level.id}
+                  className="p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/30 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-primary text-sm">{level.name}</h3>
+                      <div className="flex gap-3 mt-1 text-xs text-white/70">
+                        <span>{level.gridSize}x{level.gridSize}</span>
+                        <span>Optimal: {level.optimalMoves}</span>
+                        <span>Difficulty: {"★".repeat(level.difficulty)}</span>
+                      </div>
+                      <div className="flex gap-3 mt-1 text-xs text-white/60">
+                        <span>Played: {level.timesPlayed}</span>
+                        <span>Completed: {level.timesCompleted}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {levels.length === 0 && (
+                <div className="text-center py-8 text-white/70">
+                  No levels generated yet. Play to create levels!
+                </div>
+              )}
+            </div>
           </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={() => setShowLevelDatabase(false)} className="w-full sm:w-auto">
+              Close
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

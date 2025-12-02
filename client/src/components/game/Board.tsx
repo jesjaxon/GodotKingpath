@@ -48,21 +48,24 @@ export const Board: React.FC<BoardProps> = ({
       const isTablet = window.innerWidth < 1024;
       
       // Available space for board (viewport minus UI elements and padding)
-      // More aggressive on mobile to fit larger grids
-      const availableWidth = window.innerWidth - (isMobile ? 12 : isTablet ? 24 : 48);
-      const availableHeight = window.innerHeight - (isMobile ? 180 : 240);
+      // More aggressive on mobile to prevent any overflow
+      const availableWidth = window.innerWidth - (isMobile ? 8 : isTablet ? 20 : 48);
+      const availableHeight = window.innerHeight - (isMobile ? 160 : 240);
       
-      // Smaller labels for mobile, scales with grid size
-      const labelWidth = isMobile ? (gridSize >= 8 ? 12 : 16) : 36;
-      const gap = isMobile ? (gridSize >= 8 ? 2 : 3) : 6;
-      const boardSpace = Math.min(availableWidth - labelWidth, availableHeight);
+      // Account for row numbers on the right
+      const rowLabelWidth = isMobile ? (gridSize >= 8 ? 10 : 14) : 32;
+      const gap = isMobile ? (gridSize >= 8 ? 1 : 2) : 6;
+      
+      // Calculate available space for grid only
+      const boardSpace = Math.min(availableWidth - rowLabelWidth - 8, availableHeight);
       
       // Calculate tile size to fit grid within available space
       // Each row/col takes: tileSize + gap, minus one gap at the end
-      const maxTileSize = (boardSpace - gap * Math.max(0, gridSize - 1)) / gridSize;
+      const totalGaps = gap * Math.max(0, gridSize - 1);
+      const maxTileSize = (boardSpace - totalGaps) / gridSize;
       
-      // Responsive minimums - smaller for large grids on mobile
-      const minSize = isMobile ? (gridSize >= 8 ? 10 : 12) : isTablet ? 16 : 20;
+      // Responsive minimums - much smaller for large grids on mobile
+      const minSize = isMobile ? (gridSize >= 8 ? 8 : 10) : isTablet ? 14 : 18;
       const finalSize = Math.max(minSize, Math.min(48, Math.floor(maxTileSize)));
       
       setTileSize(finalSize);

@@ -205,10 +205,11 @@ export default function TwoPlayer() {
       setRoomId(data.roomId);
       setIsHost(false);
       setMyPlayerNumber(2);
+      setOpponentConnected(true);
     };
 
     const handlePlayerJoined = () => {
-      console.log('Player joined room');
+      console.log('Guest joined - opponent connected');
       setOpponentConnected(true);
       // Host starts the game when opponent joins
       if (isHost) {
@@ -216,13 +217,8 @@ export default function TwoPlayer() {
       }
     };
 
-    const handleGuestJoined = () => {
-      console.log('Guest joined room (I am the guest)');
-      setOpponentConnected(true);
-    };
-
     const handleGameStateUpdate = (data: any) => {
-      if (data.state) {
+      if (data.state && !isHost) {
         console.log('Guest receiving state update from host');
         setGameState(data.state);
       }
@@ -231,7 +227,7 @@ export default function TwoPlayer() {
     const handleOpponentDisconnected = () => {
       console.log('Opponent disconnected');
       setOpponentConnected(false);
-      setIsOnline(false); // End online session if opponent disconnects
+      setIsOnline(false);
       setRoomId(null);
       setMyPlayerNumber(null);
     };
@@ -241,7 +237,6 @@ export default function TwoPlayer() {
     gameWebSocket.on('room_created', handleRoomCreated);
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
-    gameWebSocket.on('guest_joined', handleGuestJoined);
     gameWebSocket.on('game_state_update', handleGameStateUpdate);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
     gameWebSocket.on('error', handleError);
@@ -252,13 +247,11 @@ export default function TwoPlayer() {
       gameWebSocket.off('room_created', handleRoomCreated);
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
-      gameWebSocket.off('guest_joined', handleGuestJoined);
       gameWebSocket.off('game_state_update', handleGameStateUpdate);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('error', handleError);
-      // Don't disconnect here - let it persist across renders
     };
-  }, [isOnline]);
+  }, [isOnline, isHost]);
 
   const startNewGame = () => {
     const board = generateSymmetricalBoard(gridSize);
@@ -374,9 +367,9 @@ export default function TwoPlayer() {
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
-    // In online mode, only allow moves if it's your turn
-    if (isOnline && myPlayerNumber !== gameState.currentPlayer) {
-      console.log('Not your turn - ignoring move');
+    // In online mode, guest cannot make moves - only receives state updates
+    if (isOnline && !isHost) {
+      console.log('Guest cannot make moves - waiting for host state update');
       return;
     }
 
@@ -400,7 +393,6 @@ export default function TwoPlayer() {
     let newAbility: PieceType = landingTile.type;
 
     // Only reset to King if landing on a tile that was already converted before this move
-    // (not including tiles converted during this move's path)
     const opponentConverted = currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
     const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
     const toKey = `${to.row},${to.col}`;
@@ -434,7 +426,7 @@ export default function TwoPlayer() {
     // Update local state immediately
     setGameState(newState);
 
-    // In online mode, only host broadcasts state
+    // In online mode, host broadcasts state after every move
     if (isOnline && roomId && isHost) {
       console.log('Host broadcasting state to guest');
       gameWebSocket.send('game_state', { state: newState });

@@ -54,6 +54,11 @@ export default function Puzzle() {
   const [showLevelDatabase, setShowLevelDatabase] = useState(false);
   const [levels, setLevels] = useState<any[]>([]);
   
+  // Pre-generated next level (always have one ready)
+  const [nextLevel, setNextLevel] = useState<any | null>(null);
+  const [isGeneratingNext, setIsGeneratingNext] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  
   // Race Mode
   const [raceMode, setRaceMode] = useState(false);
   const [botProgress, setBotProgress] = useState(0);
@@ -67,7 +72,154 @@ export default function Puzzle() {
   // Settings Modal
   const [showSettings, setShowSettings] = useState(false);
 
-  // Initialize game
+  // Generate and save a new level in the background (doesn't switch to it)
+  const generateNextLevel = async (size = gridSize) => {
+    if (isGeneratingNext) return;
+    setIsGeneratingNext(true);
+    
+    try {
+      const { board: newBoard, startPos } = generateBoard(size);
+      const result = solveBoard(newBoard, startPos);
+      
+      if (result) {
+        const seed = Date.now() % 100000;
+        const nameRes = await fetch('/api/levels/generate-name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            gridSize: size, 
+            optimalMoves: result.moves,
+            seed 
+          })
+        });
+        const { name, difficulty } = await nameRes.json();
+        
+        const levelRes = await fetch('/api/levels', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            gridSize: size,
+            boardState: newBoard,
+            startPos,
+            optimalMoves: result.moves,
+            difficulty
+          })
+        });
+        const savedLevel = await levelRes.json();
+        console.log('Next level generated:', savedLevel.name);
+        setNextLevel(savedLevel);
+        await loadLevels();
+      }
+    } catch (error) {
+      console.error('Failed to generate next level:', error);
+    } finally {
+      setIsGeneratingNext(false);
+    }
+  };
+
+  // Load a specific level (from database or nextLevel)
+  const loadLevel = (level: any) => {
+    setIsTransitioning(true);
+    const loadedBoard = JSON.parse(JSON.stringify(level.boardState));
+    setBoard(loadedBoard);
+    setInitialBoard(loadedBoard);
+    setCurrentPos(level.startPos);
+    setCurrentAbility('K');
+    setMoves(0);
+    setTime(0);
+    setIsWon(false);
+    setWinner(null);
+    setRaceMode(false);
+    setBotProgress(0);
+    setCurrentLevel(level);
+    setGameStarted(true);
+    
+    // Solve the loaded level
+    setSolverResult(null);
+    setIsSolving(true);
+    setTimeout(() => {
+      const result = solveBoard(loadedBoard, level.startPos);
+      setSolverResult(result);
+      if (result?.path) {
+        const pieces: PieceType[] = [loadedBoard[level.startPos.row][level.startPos.col].type];
+        result.path.forEach(pos => {
+          pieces.push(loadedBoard[pos.row][pos.col].type);
+        });
+        setSolutionPieces(pieces);
+      }
+      setIsSolving(false);
+      setIsTransitioning(false);
+    }, 100);
+    
+    // Track level played
+    fetch(`/api/levels/${level.id}/play`, { method: 'POST' }).catch(console.error);
+  };
+
+  // Load the next level (uses pre-generated nextLevel or generates new one)
+  const playNextLevel = async () => {
+    // Guard against double-execution
+    if (isTransitioning) return;
+    
+    // Store the current nextLevel before clearing it
+    const levelToLoad = nextLevel;
+    
+    if (levelToLoad) {
+      try {
+        setNextLevel(null);
+        loadLevel(levelToLoad);
+        // Generate another one for the next time
+        setTimeout(() => generateNextLevel(gridSize), 500);
+      } catch (error) {
+        console.error('Failed to load next level:', error);
+        // Keep nextLevel intact if loading fails
+        setNextLevel(levelToLoad);
+        setIsTransitioning(false);
+      }
+    } else {
+      // No next level ready, generate one and load it
+      try {
+        const { board: newBoard, startPos } = generateBoard(gridSize);
+        const result = solveBoard(newBoard, startPos);
+        
+        if (result) {
+          const seed = Date.now() % 100000;
+          const nameRes = await fetch('/api/levels/generate-name', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              gridSize, 
+              optimalMoves: result.moves,
+              seed 
+            })
+          });
+          const { name, difficulty } = await nameRes.json();
+          
+          const levelRes = await fetch('/api/levels', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name,
+              gridSize,
+              boardState: newBoard,
+              startPos,
+              optimalMoves: result.moves,
+              difficulty
+            })
+          });
+          const savedLevel = await levelRes.json();
+          loadLevel(savedLevel);
+          
+          // Start generating next level in background
+          setTimeout(() => generateNextLevel(gridSize), 500);
+        }
+      } catch (error) {
+        console.error('Failed to create level:', error);
+      }
+    }
+  };
+
+  // Initialize game (for manual new puzzle generation)
   const initGame = async (size = gridSize) => {
     const { board: newBoard, startPos } = generateBoard(size);
     setBoard(newBoard);
@@ -136,6 +288,9 @@ export default function Puzzle() {
           
           // Reload levels list
           await loadLevels();
+          
+          // Generate next level in background
+          setTimeout(() => generateNextLevel(size), 500);
         } catch (error) {
           console.error('Failed to save level:', error);
         }
@@ -156,35 +311,10 @@ export default function Puzzle() {
       } else {
         // Load the most recent level
         const latestLevel = existingLevels[0];
-        const loadedBoard = JSON.parse(JSON.stringify(latestLevel.boardState));
-        setBoard(loadedBoard);
-        setInitialBoard(loadedBoard);
-        setCurrentPos(latestLevel.startPos);
-        setCurrentAbility('K');
-        setMoves(0);
-        setTime(0);
-        setIsWon(false);
-        setWinner(null);
-        setRaceMode(false);
-        setBotProgress(0);
-        setCurrentLevel(latestLevel);
-        setGameStarted(true);
+        loadLevel(latestLevel);
         
-        // Solve the loaded level
-        setSolverResult(null);
-        setIsSolving(true);
-        setTimeout(() => {
-          const result = solveBoard(loadedBoard, latestLevel.startPos);
-          setSolverResult(result);
-          if (result?.path) {
-            const pieces: PieceType[] = [loadedBoard[latestLevel.startPos.row][latestLevel.startPos.col].type];
-            result.path.forEach(pos => {
-              pieces.push(loadedBoard[pos.row][pos.col].type);
-            });
-            setSolutionPieces(pieces);
-          }
-          setIsSolving(false);
-        }, 100);
+        // Generate next level in background
+        setTimeout(() => generateNextLevel(gridSize), 1000);
       }
     };
     checkAndInit();
@@ -269,6 +399,11 @@ export default function Puzzle() {
       if (currentLevel?.id) {
         fetch(`/api/levels/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
       }
+      
+      // Pre-generate next level immediately on win (if we don't have one ready)
+      if (!nextLevel && !isGeneratingNext) {
+        generateNextLevel(gridSize);
+      }
     }
   };
 
@@ -318,6 +453,16 @@ export default function Puzzle() {
           colors: ['#fbbf24', '#f59e0b', '#d97706', '#ffffff']
         });
         setIsWon(true);
+        
+        // Track level completion
+        if (currentLevel?.id) {
+          fetch(`/api/levels/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
+        }
+        
+        // Pre-generate next level immediately on win
+        if (!nextLevel && !isGeneratingNext) {
+          generateNextLevel(gridSize);
+        }
         break;
       }
     }
@@ -645,24 +790,8 @@ export default function Puzzle() {
                 <button
                   key={level.id}
                   onClick={() => {
-                    // Load the level
-                    const loadedBoard = JSON.parse(JSON.stringify(level.boardState));
-                    setBoard(loadedBoard);
-                    setInitialBoard(loadedBoard);
-                    setCurrentPos(level.startPos);
-                    setCurrentAbility('K');
-                    setMoves(0);
-                    setTime(0);
-                    setIsWon(false);
-                    setWinner(null);
-                    setRaceMode(false);
-                    setBotProgress(0);
-                    setCurrentLevel(level);
+                    loadLevel(level);
                     setShowLevelDatabase(false);
-                    setGameStarted(true);
-                    
-                    // Track level played
-                    fetch(`/api/levels/${level.id}/play`, { method: 'POST' }).catch(console.error);
                   }}
                   className="w-full p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/50 hover:bg-background/80 active:scale-95 transition-all text-left cursor-pointer"
                 >
@@ -699,8 +828,8 @@ export default function Puzzle() {
       </Dialog>
 
       {/* Win Dialog */}
-      <Dialog open={isWon} onOpenChange={(open) => !open && initGameWithState(gridSize)}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+      <Dialog open={isWon} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex flex-col items-center gap-2">
               <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
@@ -728,9 +857,30 @@ export default function Puzzle() {
             </div>
           </div>
 
-          <DialogFooter className="sm:justify-center">
-            <Button onClick={() => initGameWithState(gridSize)} className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
-              Play Again
+          <DialogFooter className="sm:justify-center flex-col gap-2">
+            <Button 
+              onClick={() => {
+                setIsWon(false);
+                playNextLevel();
+              }} 
+              disabled={isTransitioning}
+              className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
+              {isTransitioning ? 'Loading...' : (nextLevel ? 'Play Next Level' : 'New Puzzle')}
+            </Button>
+            <Button 
+              onClick={() => {
+                if (isTransitioning) return;
+                setIsWon(false);
+                if (currentLevel) {
+                  loadLevel(currentLevel);
+                }
+              }} 
+              disabled={isTransitioning}
+              variant="outline" 
+              className="w-full sm:w-auto border-primary/50 text-primary hover:bg-primary/10 disabled:opacity-50"
+            >
+              Replay This Level
             </Button>
           </DialogFooter>
         </DialogContent>

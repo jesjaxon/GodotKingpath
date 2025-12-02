@@ -36,32 +36,31 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, isKing, isCurrent,
         className
       )}
     >
-      {/* King Icon - With Gold Glow Styling */}
+      {/* King Icon - With Gold Outline & Glow Styling */}
       {isKing ? (
         <>
-          {/* Gold Glow Background */}
+          {/* Subtle Gold Glow Background Circle */}
           <div
             className={cn(
               "absolute inset-0 rounded-full flex items-center justify-center",
-              "bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/40",
-              isCurrent && "shadow-[0_0_25px_rgba(251,191,36,0.6)]"
+              "bg-gradient-to-br from-primary/15 to-primary/5"
             )}
             style={{
               boxShadow: isCurrent 
-                ? '0 0 25px rgba(251,191,36,0.6), inset 0 0 15px rgba(251,191,36,0.2)'
-                : '0 0 12px rgba(251,191,36,0.3), inset 0 0 8px rgba(251,191,36,0.1)'
+                ? '0 0 30px rgba(251,191,36,0.5), inset 0 0 20px rgba(251,191,36,0.15)'
+                : '0 0 15px rgba(251,191,36,0.25), inset 0 0 10px rgba(251,191,36,0.08)'
             }}
           />
           
-          {/* King Icon Image */}
+          {/* King Icon - Gold Outlined Crown */}
           <img 
             src="/king-icon.png" 
             alt="King" 
-            className="w-2/3 h-2/3 object-contain relative z-10 drop-shadow-xl"
+            className="w-4/5 h-4/5 object-contain relative z-10"
             style={{
               filter: isCurrent 
-                ? 'drop-shadow(0 0 8px rgba(251,191,36,0.8)) brightness(1.1)'
-                : 'drop-shadow(0 2px 4px rgba(0,0,0,0.6)) brightness(0.95)'
+                ? 'drop-shadow(0 0 12px rgba(251,191,36,0.9)) drop-shadow(0 0 6px rgba(251,191,36,0.6)) brightness(1.15) saturate(1.2)'
+                : 'drop-shadow(0 2px 6px rgba(0,0,0,0.7)) drop-shadow(0 0 8px rgba(251,191,36,0.4)) brightness(1.05) saturate(1.1)'
             }}
           />
         </>

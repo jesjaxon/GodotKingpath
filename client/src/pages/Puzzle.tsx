@@ -143,10 +143,51 @@ export default function Puzzle() {
     }, 100);
   };
 
-  // Initialize game on mount only
+  // Load levels on mount, but don't auto-generate a new puzzle
   useEffect(() => {
-    initGame(gridSize);
     loadLevels();
+    // Check if we have any levels, if not, generate first one
+    const checkAndInit = async () => {
+      const res = await fetch('/api/levels');
+      const existingLevels = await res.json();
+      if (existingLevels.length === 0) {
+        // No levels exist, generate first one
+        initGame(gridSize);
+      } else {
+        // Load the most recent level
+        const latestLevel = existingLevels[0];
+        const loadedBoard = JSON.parse(JSON.stringify(latestLevel.boardState));
+        setBoard(loadedBoard);
+        setInitialBoard(loadedBoard);
+        setCurrentPos(latestLevel.startPos);
+        setCurrentAbility('K');
+        setMoves(0);
+        setTime(0);
+        setIsWon(false);
+        setWinner(null);
+        setRaceMode(false);
+        setBotProgress(0);
+        setCurrentLevel(latestLevel);
+        setGameStarted(true);
+        
+        // Solve the loaded level
+        setSolverResult(null);
+        setIsSolving(true);
+        setTimeout(() => {
+          const result = solveBoard(loadedBoard, latestLevel.startPos);
+          setSolverResult(result);
+          if (result?.path) {
+            const pieces: PieceType[] = [loadedBoard[latestLevel.startPos.row][latestLevel.startPos.col].type];
+            result.path.forEach(pos => {
+              pieces.push(loadedBoard[pos.row][pos.col].type);
+            });
+            setSolutionPieces(pieces);
+          }
+          setIsSolving(false);
+        }, 100);
+      }
+    };
+    checkAndInit();
   }, []);
 
   // Handle grid size changes - don't auto-generate, show option instead

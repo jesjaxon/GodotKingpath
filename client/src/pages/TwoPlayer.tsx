@@ -413,7 +413,7 @@ export default function TwoPlayer() {
           <div className="space-y-3 py-4">
             <Button
               onClick={handleCreateRoom}
-              className="w-full bg-blue-600 text-white hover:bg-blue-700 h-12"
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12"
             >
               <Wifi className="w-5 h-5 mr-2" />
               Create Game Room
@@ -469,9 +469,9 @@ export default function TwoPlayer() {
           </Button>
           <div className="flex flex-col items-center gap-2">
             {isOnline && roomId && (
-              <div className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
-                <span className="text-xs text-blue-300">Room Code:</span>
-                <span className="text-lg font-mono font-bold text-blue-400 tracking-wider">{roomId}</span>
+              <div className="flex items-center gap-2 px-4 py-2 bg-primary/20 rounded-lg border border-primary/50">
+                <span className="text-xs text-accent">Room Code:</span>
+                <span className="text-lg font-mono font-bold text-primary tracking-wider">{roomId}</span>
                 <Button
                   onClick={handleCopyCode}
                   variant="ghost"
@@ -500,7 +500,7 @@ export default function TwoPlayer() {
             {!isOnline && (
               <Button 
                 onClick={handleShowOnlineOptions}
-                className="bg-blue-600 text-white hover:bg-blue-700"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 <Wifi className="w-4 h-4 mr-2" />
                 Online
@@ -511,8 +511,8 @@ export default function TwoPlayer() {
 
         {/* Waiting for opponent message */}
         {isOnline && !opponentConnected && (
-          <Card className="mb-4 p-4 bg-yellow-500/10 border-yellow-500/30">
-            <p className="text-center text-yellow-400">
+          <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
+            <p className="text-center text-primary">
               {isHost ? 'Waiting for opponent to join...' : 'Connecting...'}
             </p>
           </Card>
@@ -520,26 +520,26 @@ export default function TwoPlayer() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 1 Stats */}
-          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-400 mb-2">
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
+            <h2 className="text-xl font-bold text-primary mb-2">
               Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-blue-400">{gameState.player1Converted.size}</span>
+                <span className="font-bold text-primary">{gameState.player1Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-blue-400">{gameState.player1Moves}</span>
+                <span className="font-bold text-primary">{gameState.player1Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
               </div>
               {gameState.currentPlayer === 1 && (
-                <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
-                  <span className="font-bold text-blue-400">
+                <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
+                  <span className="font-bold text-primary">
                     {isOnline && myPlayerNumber === 1 ? 'YOUR TURN' : 
                      isOnline && myPlayerNumber === 2 ? "OPPONENT'S TURN" : 'YOUR TURN'}
                   </span>
@@ -576,11 +576,11 @@ export default function TwoPlayer() {
                           "transition-all duration-200 border-2",
                           "bg-card border-border/30",
                           
-                          isP1Converted && !isP1 && "bg-blue-500/10 border-blue-500/30",
-                          isP2Converted && !isP2 && "bg-red-500/10 border-red-500/30",
+                          isP1Converted && !isP1 && "bg-primary/10 border-primary/30",
+                          isP2Converted && !isP2 && "bg-accent/10 border-accent/30",
                           
-                          isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
-                          isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
+                          isP1 && "bg-primary border-primary shadow-[0_0_20px_rgba(234,179,8,0.6)] z-10 scale-110",
+                          isP2 && "bg-accent border-accent shadow-[0_0_20px_rgba(234,179,8,0.6)] z-10 scale-110",
                           
                           isValid && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
                           !isValid && !isP1 && !isP2 && "opacity-80"
@@ -608,26 +608,26 @@ export default function TwoPlayer() {
           </div>
 
           {/* Player 2 Stats */}
-          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-400 mb-2">
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
+            <h2 className="text-xl font-bold text-primary mb-2">
               Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-red-400">{gameState.player2Converted.size}</span>
+                <span className="font-bold text-primary">{gameState.player2Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-red-400">{gameState.player2Moves}</span>
+                <span className="font-bold text-primary">{gameState.player2Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
               </div>
               {gameState.currentPlayer === 2 && (
-                <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
-                  <span className="font-bold text-red-400">
+                <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
+                  <span className="font-bold text-primary">
                     {isOnline && myPlayerNumber === 2 ? 'YOUR TURN' : 
                      isOnline && myPlayerNumber === 1 ? "OPPONENT'S TURN" : 'YOUR TURN'}
                   </span>

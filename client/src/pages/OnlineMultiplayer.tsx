@@ -123,7 +123,7 @@ export default function OnlineMultiplayer() {
           </Button>
           <div className={cn(
             "flex items-center gap-2 px-3 py-1 rounded-full text-sm",
-            isConnected ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"
+            isConnected ? "bg-primary/20 text-primary" : "bg-muted/20 text-muted-foreground"
           )}>
             {isConnected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
             {isConnected ? "Connected" : "Disconnected"}
@@ -137,7 +137,7 @@ export default function OnlineMultiplayer() {
           </h1>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+            <div className="mb-4 p-3 bg-primary/10 border border-primary/30 rounded-lg text-primary text-sm">
               {error}
             </div>
           )}
@@ -216,7 +216,7 @@ export default function OnlineMultiplayer() {
                   <span className="text-accent">Opponent:</span>
                   <span className={cn(
                     "font-semibold",
-                    opponentJoined ? "text-green-400" : "text-yellow-400"
+                    opponentJoined ? "text-primary" : "text-accent"
                   )}>
                     {opponentJoined ? 'Ready' : 'Waiting...'}
                   </span>

@@ -1,6 +1,5 @@
-
 import { WebSocket } from 'ws';
-import { nanoid } from 'nanoid';
+import { nanoid, customAlphabet } from 'nanoid';
 
 export interface GameRoom {
   id: string;
@@ -16,13 +15,17 @@ class GameRoomManager {
   private rooms: Map<string, GameRoom> = new Map();
 
   createRoom(hostSocket: WebSocket): string {
-    const roomId = nanoid(6).toUpperCase();
+    // Generate room IDs with only uppercase letters (no numbers)
+    const generateRoomId = customAlphabet('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6);
+    const roomId = generateRoomId();
     const hostId = nanoid();
-    
+
     this.rooms.set(roomId, {
       id: roomId,
       hostId,
       hostSocket,
+      guestId: undefined, // Initialize guestId as undefined
+      guestSocket: undefined, // Initialize guestSocket as undefined
       gameState: null,
       createdAt: new Date()
     });
@@ -32,18 +35,18 @@ class GameRoomManager {
 
   joinRoom(roomId: string, guestSocket: WebSocket): { success: boolean; error?: string } {
     const room = this.rooms.get(roomId);
-    
+
     if (!room) {
       return { success: false, error: 'Room not found' };
     }
-    
+
     if (room.guestSocket) {
       return { success: false, error: 'Room is full' };
     }
 
     room.guestId = nanoid();
     room.guestSocket = guestSocket;
-    
+
     return { success: true };
   }
 
@@ -70,11 +73,11 @@ class GameRoomManager {
     if (!room) return;
 
     const msg = JSON.stringify(message);
-    
+
     if (room.hostSocket !== excludeSocket && room.hostSocket.readyState === WebSocket.OPEN) {
       room.hostSocket.send(msg);
     }
-    
+
     if (room.guestSocket && room.guestSocket !== excludeSocket && room.guestSocket.readyState === WebSocket.OPEN) {
       room.guestSocket.send(msg);
     }

@@ -487,7 +487,7 @@ export default function TwoPlayer() {
             <Input
               placeholder="Enter room code"
               value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              onChange={(e) => setJoinCode(e.target.value.replace(/[^A-Z]/gi, '').toUpperCase())}
               maxLength={6}
               className="text-center text-lg font-mono tracking-wider"
             />
@@ -565,29 +565,29 @@ export default function TwoPlayer() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Player 1 Stats */}
+          {/* Player 2 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
             <h2 className="text-xl font-bold text-primary mb-2">
-              Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
+              Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-primary">{gameState.player1Converted.size}</span>
+                <span className="font-bold text-primary">{gameState.player2Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-primary">{gameState.player1Moves}</span>
+                <span className="font-bold text-primary">{gameState.player2Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
-                <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
+                <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 1 && (
+              {gameState.currentPlayer === 2 && (
                 <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
                   <span className="font-bold text-primary">
-                    {isOnline && myPlayerNumber === 1 ? 'YOUR TURN' : 
-                     isOnline && myPlayerNumber === 2 ? "OPPONENT'S TURN" : 'YOUR TURN'}
+                    {isOnline && myPlayerNumber === 2 ? 'YOUR TURN' : 
+                     isOnline && myPlayerNumber === 1 ? "OPPONENT'S TURN" : 'YOUR TURN'}
                   </span>
                 </div>
               )}
@@ -653,29 +653,29 @@ export default function TwoPlayer() {
             </Card>
           </div>
 
-          {/* Player 2 Stats */}
+          {/* Player 1 Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
             <h2 className="text-xl font-bold text-primary mb-2">
-              Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
+              Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-primary">{gameState.player2Converted.size}</span>
+                <span className="font-bold text-primary">{gameState.player1Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-primary">{gameState.player2Moves}</span>
+                <span className="font-bold text-primary">{gameState.player1Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
-                <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
+                <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 2 && (
+              {gameState.currentPlayer === 1 && (
                 <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
                   <span className="font-bold text-primary">
-                    {isOnline && myPlayerNumber === 2 ? 'YOUR TURN' : 
-                     isOnline && myPlayerNumber === 1 ? "OPPONENT'S TURN" : 'YOUR TURN'}
+                    {isOnline && myPlayerNumber === 1 ? 'YOUR TURN' : 
+                     isOnline && myPlayerNumber === 2 ? "OPPONENT'S TURN" : 'YOUR TURN'}
                   </span>
                 </div>
               )}

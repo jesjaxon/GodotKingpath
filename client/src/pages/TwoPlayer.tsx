@@ -452,7 +452,7 @@ export default function TwoPlayer() {
             <Button
               onClick={handleShowJoinDialog}
               variant="outline"
-              className="w-full h-12"
+              className="w-full h-12 text-[#ffbf00]"
             >
               Join Game Room
             </Button>

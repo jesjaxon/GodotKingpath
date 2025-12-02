@@ -416,7 +416,7 @@ export default function Puzzle() {
           )}
         </div>
 
-        <div className="flex-1 flex items-center justify-center w-full">
+        <div className="flex-1 flex items-center justify-start sm:justify-center w-full overflow-x-auto">
           <Board 
             board={board} 
             currentPos={currentPos} 

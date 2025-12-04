@@ -180,22 +180,32 @@ export default function TwoPlayer() {
             gameWebSocket.connect();
           }
 
-          // Wait for connection then auto-join, retry until connected
+          // Wait for connection then auto-join with retry logic
           let attempts = 0;
-          const maxAttempts = 120; // 2 minutes total (120 * 1000ms)
+          let joinAttempts = 0;
+          const maxAttempts = 120; // 2 minutes total for connection
+          const maxJoinAttempts = 5; // Retry join 5 times
+          
           const autoJoinInterval = setInterval(() => {
             if (gameWebSocket.isConnected()) {
-              console.log('Auto-joining room as guest:', roomIdParam);
-              gameWebSocket.send('join_room', { roomId: roomIdParam });
-              clearInterval(autoJoinInterval);
+              if (joinAttempts < maxJoinAttempts) {
+                console.log(`Auto-joining room as guest (attempt ${joinAttempts + 1}/${maxJoinAttempts}):`, roomIdParam);
+                gameWebSocket.send('join_room', { roomId: roomIdParam });
+                joinAttempts++;
+                
+                // Stop retrying after we've sent the join request enough times
+                if (joinAttempts >= maxJoinAttempts) {
+                  clearInterval(autoJoinInterval);
+                }
+              }
             } else {
               attempts++;
               if (attempts >= maxAttempts) {
-                console.error('Failed to connect to server for auto-join');
+                console.error('Failed to connect to server for auto-join after 2 minutes');
                 clearInterval(autoJoinInterval);
               }
             }
-          }, 1000); // 1 second interval for very high latency connections
+          }, 2000); // 2 second interval between join attempts
 
           return () => clearInterval(autoJoinInterval);
         }
@@ -238,7 +248,7 @@ export default function TwoPlayer() {
     };
 
     const handleRoomJoined = (data: any) => {
-      console.log('Room joined as guest:', data.roomId);
+      console.log('✓ Room joined successfully as guest:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(false);
       setMyPlayerNumber(2);
@@ -250,6 +260,11 @@ export default function TwoPlayer() {
       url.searchParams.delete('roomId');
       url.searchParams.delete('isHost');
       window.history.replaceState({}, '', url.toString());
+    };
+
+    const handleError = (data: any) => {
+      console.error('WebSocket error received:', data.message);
+      // Don't show error immediately - we have retry logic
     };
 
     const handlePlayerJoined = () => {
@@ -311,6 +326,7 @@ export default function TwoPlayer() {
     gameWebSocket.on('game_state_sync', handleGameStateSync);
     gameWebSocket.on('guest_move', handleGuestMove);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
+    gameWebSocket.on('error', handleError);
 
     return () => {
       gameWebSocket.off('connected', handleConnected);
@@ -321,6 +337,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
+      gameWebSocket.off('error', handleError);
     };
   }, [isOnline, isHost]);
 

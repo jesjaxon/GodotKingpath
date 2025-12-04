@@ -80,7 +80,13 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         case 'join_room': {
           const { roomId } = message;
+          console.log('=== JOIN ROOM ATTEMPT ===');
+          console.log('Requested room ID:', roomId);
+          console.log('Client IP:', clientIp);
+          console.log('Available rooms:', Array.from(gameRoomManager.getRooms().keys()));
+          
           if (!roomId) {
+            console.log('ERROR: Room ID is required');
             ws.send(JSON.stringify({ 
               type: 'error', 
               message: 'Room ID is required' 
@@ -89,8 +95,10 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
 
           const result = gameRoomManager.joinRoom(roomId, ws);
+          console.log('Join result:', result);
+          
           if (result.success) {
-            console.log('Player joined room:', roomId);
+            console.log('SUCCESS: Player joined room:', roomId);
             ws.send(JSON.stringify({ 
               type: 'room_joined', 
               roomId 
@@ -100,7 +108,9 @@ wss.on('connection', (ws: WebSocket, req) => {
             gameRoomManager.broadcastToRoom(roomId, {
               type: 'player_joined'
             }, ws);
+            console.log('Notified host that guest joined');
           } else {
+            console.log('FAILED: Could not join room:', result.error);
             ws.send(JSON.stringify({ 
               type: 'error', 
               message: result.error || 'Failed to join room' 

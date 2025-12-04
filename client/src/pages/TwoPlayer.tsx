@@ -824,7 +824,7 @@ export default function TwoPlayer() {
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20 p-3 gap-2">
+        <DialogContent className="max-w-[280px] bg-card border-primary/20 p-3 gap-2">
           <DialogHeader className="space-y-0">
             <DialogTitle className="text-center text-base font-display text-primary flex items-center justify-center gap-1.5">
               <CheckCircle className="w-4 h-4" />
@@ -857,10 +857,10 @@ export default function TwoPlayer() {
               <Button
                 onClick={handleCopyLink}
                 variant="outline"
-                className="w-full justify-start text-left h-7 px-2"
+                className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1"
               >
-                <Copy className="w-2.5 h-2.5 mr-1 shrink-0" />
-                <span className="truncate text-[10px]">
+                <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
+                <span className="text-[10px] text-[#ffbf00] break-all leading-tight">
                   {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
                 </span>
               </Button>

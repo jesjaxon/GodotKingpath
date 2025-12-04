@@ -410,7 +410,8 @@ export default function TwoPlayer() {
 
   const handleCopyLink = () => {
     if (roomId) {
-      navigator.clipboard.writeText(roomId);
+      const shareableLink = `https://kings-path.com/two-player?online=true&roomId=${roomId}&isHost=false`;
+      navigator.clipboard.writeText(shareableLink);
     }
   };
 
@@ -863,8 +864,8 @@ export default function TwoPlayer() {
               <p className="text-[10px] text-accent mb-0.5">Share Link:</p>
               <div className="flex gap-1.5">
                 <div className="flex-1 bg-background/80 p-1.5 rounded border border-border/50 overflow-hidden">
-                  <p className="text-[10px] text-[#ffbf00] break-all leading-tight">
-                    {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                  <p className="text-[10px] text-[#ffbf00] leading-tight break-all">
+                    {roomId && `kings-path.com/two-player?online=true&roomId=${roomId}&isHost=false`}
                   </p>
                 </div>
                 <Button

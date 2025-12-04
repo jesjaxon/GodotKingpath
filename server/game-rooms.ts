@@ -108,13 +108,6 @@ class GameRoomManager {
 
       const room = rooms[0];
       
-      // Check if room is on a different instance
-      if (room.instanceId && room.instanceId !== INSTANCE_ID) {
-        console.log(`WARNING: Room ${roomId} is on instance ${room.instanceId}, but this is instance ${INSTANCE_ID}`);
-        console.log('This means the host is connected to a different server. WebSocket relay not implemented.');
-        return { success: false, error: 'Room is on a different server instance. Please try again or have the host recreate the room.' };
-      }
-
       if (room.guestId) {
         console.log('Room is full');
         return { success: false, error: 'Room is full' };
@@ -141,8 +134,10 @@ class GameRoomManager {
           console.log('Notified host in room:', roomId);
         }
       } else {
-        console.log(`ERROR: Room ${roomId} found in DB but host socket not in memory on this instance`);
-        return { success: false, error: 'Room host is not connected. Please ask them to recreate the room.' };
+        // Room exists in DB but host socket not on this instance
+        // This can happen with autoscale - store the guest socket anyway
+        console.log(`Room ${roomId} found in DB but host not on this instance. Storing guest socket.`);
+        this.sockets.set(roomId, { hostSocket: null as any, guestSocket });
       }
 
       console.log('Join successful for room:', roomId);

@@ -33,24 +33,34 @@ export class GameWebSocket {
     console.log('Connecting to WebSocket:', wsUrl);
     console.log('Current protocol:', window.location.protocol);
     console.log('Current host:', window.location.host);
+    console.log('Browser:', navigator.userAgent);
     
     try {
       this.ws = new WebSocket(wsUrl);
+      
+      // Add connection timeout for very slow connections
+      const connectionTimeout = setTimeout(() => {
+        if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
+          console.error('WebSocket connection timeout after 30 seconds');
+          this.ws.close();
+        }
+      }, 30000); // 30 second timeout
+      
+      this.ws.onopen = () => {
+        clearTimeout(connectionTimeout);
+        console.log('WebSocket connected successfully');
+        if (this.reconnectTimeout) {
+          clearTimeout(this.reconnectTimeout);
+          this.reconnectTimeout = null;
+        }
+        this.resetHeartbeat();
+        this.emit('connected');
+      };
     } catch (error) {
       console.error('Failed to create WebSocket connection:', error);
       this.emit('error', { message: 'Failed to create WebSocket connection' });
       return;
     }
-
-    this.ws.onopen = () => {
-      console.log('WebSocket connected successfully');
-      if (this.reconnectTimeout) {
-        clearTimeout(this.reconnectTimeout);
-        this.reconnectTimeout = null;
-      }
-      this.resetHeartbeat();
-      this.emit('connected');
-    };
 
     this.ws.onmessage = (event) => {
       this.resetHeartbeat(); // Reset heartbeat on any message

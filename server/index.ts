@@ -29,7 +29,11 @@ const wss = new WebSocketServer({
 // Handle WebSocket connections
 wss.on('connection', (ws: WebSocket, req) => {
   const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  const userAgent = req.headers['user-agent'];
+  const origin = req.headers['origin'];
   console.log('Client connected to WebSocket from:', clientIp);
+  console.log('User-Agent:', userAgent);
+  console.log('Origin:', origin);
 
   // Setup ping/pong heartbeat to keep connection alive
   let isAlive = true;

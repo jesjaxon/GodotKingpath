@@ -19,13 +19,35 @@ const wss = new WebSocketServer({
   server: httpServer,
   path: '/game-ws',
   clientTracking: true,
-  perMessageDeflate: false
+  perMessageDeflate: false,
+  // Increase timeouts for international connections
+  handshakeTimeout: 30000, // 30 seconds
+  maxPayload: 100 * 1024 * 1024 // 100 MB
 });
 
 // Handle WebSocket connections
 wss.on('connection', (ws: WebSocket, req) => {
   const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
   console.log('Client connected to WebSocket from:', clientIp);
+
+  // Setup ping/pong heartbeat to keep connection alive
+  let isAlive = true;
+  
+  ws.on('pong', () => {
+    isAlive = true;
+  });
+
+  // Send ping every 25 seconds to keep connection alive
+  const heartbeat = setInterval(() => {
+    if (!isAlive) {
+      console.log('Client not responding to ping, terminating connection');
+      clearInterval(heartbeat);
+      ws.terminate();
+      return;
+    }
+    isAlive = false;
+    ws.ping();
+  }, 25000);
 
   ws.on('message', (data: Buffer) => {
     try {
@@ -124,6 +146,9 @@ wss.on('connection', (ws: WebSocket, req) => {
 
   ws.on('close', () => {
     console.log('Client disconnected from WebSocket');
+    if (heartbeat) {
+      clearInterval(heartbeat);
+    }
     gameRoomManager.removePlayer(ws);
   });
 

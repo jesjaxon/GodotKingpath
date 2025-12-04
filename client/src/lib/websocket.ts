@@ -3,9 +3,21 @@ export class GameWebSocket {
   private ws: WebSocket | null = null;
   private listeners: Map<string, Set<Function>> = new Map();
   private reconnectTimeout: NodeJS.Timeout | null = null;
+  private heartbeatTimeout: NodeJS.Timeout | null = null;
 
   isConnected(): boolean {
     return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
+  }
+
+  private resetHeartbeat() {
+    if (this.heartbeatTimeout) {
+      clearTimeout(this.heartbeatTimeout);
+    }
+    // If we don't receive any message in 35 seconds, assume connection is dead
+    this.heartbeatTimeout = setTimeout(() => {
+      console.log('No heartbeat received, reconnecting...');
+      this.ws?.close();
+    }, 35000);
   }
 
   connect() {
@@ -36,10 +48,12 @@ export class GameWebSocket {
         clearTimeout(this.reconnectTimeout);
         this.reconnectTimeout = null;
       }
+      this.resetHeartbeat();
       this.emit('connected');
     };
 
     this.ws.onmessage = (event) => {
+      this.resetHeartbeat(); // Reset heartbeat on any message
       try {
         const message = JSON.parse(event.data);
         console.log('WebSocket received:', message.type);
@@ -75,6 +89,9 @@ export class GameWebSocket {
   disconnect() {
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
+    }
+    if (this.heartbeatTimeout) {
+      clearTimeout(this.heartbeatTimeout);
     }
     if (this.ws) {
       this.ws.close();

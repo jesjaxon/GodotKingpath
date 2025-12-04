@@ -1,13 +1,16 @@
+
 import { WebSocket } from 'ws';
 import { nanoid } from 'nanoid';
+import { db } from './db';
+import { gameRooms } from '../shared/schema';
+import { eq, and, lt, sql } from 'drizzle-orm';
 
-export interface GameRoom {
+export interface GameRoomWithSockets {
   id: string;
   hostId: string;
   guestId?: string;
   hostSocket: WebSocket;
   guestSocket?: WebSocket;
-  createdAt: Date;
 }
 
 // Word list for generating memorable room codes
@@ -20,29 +23,37 @@ const WORDS = [
 ];
 
 class GameRoomManager {
-  private rooms: Map<string, GameRoom> = new Map();
+  // Store WebSocket connections in memory (these can't be in DB)
+  private sockets: Map<string, { hostSocket: WebSocket; guestSocket?: WebSocket }> = new Map();
   private cleanupInterval: NodeJS.Timeout;
 
   constructor() {
-    // Clean up empty rooms older than 10 minutes every minute
+    // Clean up old rooms from database every 2 minutes
     this.cleanupInterval = setInterval(() => {
       this.cleanupOldRooms();
-    }, 60 * 1000);
+    }, 120 * 1000);
   }
 
-  private cleanupOldRooms() {
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    for (const [roomId, room] of this.rooms.entries()) {
-      if (!room.guestSocket && room.createdAt < tenMinutesAgo) {
-        this.rooms.delete(roomId);
-        console.log(`Cleaned up empty room: ${roomId}`);
-      }
+  private async cleanupOldRooms() {
+    try {
+      // Delete rooms older than 30 minutes with no guest
+      const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      await db.delete(gameRooms)
+        .where(and(
+          eq(gameRooms.guestId, sql`NULL`),
+          lt(gameRooms.createdAt, thirtyMinutesAgo)
+        ));
+      
+      console.log('Cleaned up old rooms from database');
+    } catch (error) {
+      console.error('Error cleaning up rooms:', error);
     }
   }
 
-  createRoom(hostSocket: WebSocket): string {
+  async createRoom(hostSocket: WebSocket): Promise<string> {
     let roomId: string;
     let attempts = 0;
+    
     do {
       const word = WORDS[Math.floor(Math.random() * WORDS.length)];
       const num = Math.floor(Math.random() * 100).toString().padStart(2, '0');
@@ -53,53 +64,72 @@ class GameRoomManager {
         roomId = nanoid(8).toUpperCase();
         break;
       }
-    } while (this.rooms.has(roomId));
+
+      // Check if room exists in database
+      const existing = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
+      if (existing.length === 0) break;
+    } while (true);
 
     const hostId = nanoid();
 
-    this.rooms.set(roomId, {
+    // Store in database
+    await db.insert(gameRooms).values({
       id: roomId,
       hostId,
-      hostSocket,
-      createdAt: new Date()
     });
 
+    // Store socket in memory
+    this.sockets.set(roomId, { hostSocket });
+
+    console.log('Room created in database:', roomId);
     return roomId;
   }
 
-  joinRoom(roomId: string, guestSocket: WebSocket): { success: boolean; error?: string } {
+  async joinRoom(roomId: string, guestSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
     console.log('GameRoomManager.joinRoom called with:', roomId);
-    console.log('Total rooms:', this.rooms.size);
     
-    const room = this.rooms.get(roomId);
-
-    if (!room) {
-      console.log('Room not found:', roomId);
-      console.log('Available rooms:', Array.from(this.rooms.keys()));
-      return { success: false, error: 'Room not found' };
-    }
-
-    console.log('Room found:', roomId);
-    console.log('Room has guest?', !!room.guestSocket);
-    console.log('Host socket state:', room.hostSocket.readyState);
-
-    if (room.guestSocket) {
-      console.log('Room is full');
-      return { success: false, error: 'Room is full' };
-    }
-
     try {
-      const guestId = nanoid();
-      room.guestId = guestId;
-      room.guestSocket = guestSocket;
-      console.log('Guest assigned to room:', roomId, 'Guest ID:', guestId);
+      // Check database for room
+      const rooms = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
+      
+      console.log('Database query result:', rooms.length > 0 ? 'Room found' : 'Room not found');
+      
+      if (rooms.length === 0) {
+        console.log('Room not found in database:', roomId);
+        return { success: false, error: 'Room not found' };
+      }
 
-      // Notify host that guest joined
-      if (room.hostSocket.readyState === WebSocket.OPEN) {
-        room.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
-        console.log('Notified host in room:', roomId);
+      const room = rooms[0];
+
+      if (room.guestId) {
+        console.log('Room is full');
+        return { success: false, error: 'Room is full' };
+      }
+
+      const guestId = nanoid();
+
+      // Update database
+      await db.update(gameRooms)
+        .set({ 
+          guestId,
+          lastActivityAt: new Date().toISOString()
+        })
+        .where(eq(gameRooms.id, roomId));
+
+      // Store guest socket in memory
+      const socketData = this.sockets.get(roomId);
+      if (socketData) {
+        socketData.guestSocket = guestSocket;
+        
+        // Notify host that guest joined
+        if (socketData.hostSocket.readyState === WebSocket.OPEN) {
+          socketData.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
+          console.log('Notified host in room:', roomId);
+        }
       } else {
-        console.log('WARNING: Host socket not open, state:', room.hostSocket.readyState);
+        // Host socket not in memory on this instance, store guest socket anyway
+        this.sockets.set(roomId, { hostSocket: null as any, guestSocket });
+        console.log('Host socket not on this instance, guest socket stored');
       }
 
       console.log('Join successful for room:', roomId);
@@ -110,46 +140,55 @@ class GameRoomManager {
     }
   }
 
-  removePlayer(socket: WebSocket) {
-    for (const [roomId, room] of this.rooms.entries()) {
-      if (room.hostSocket === socket) {
-        // Notify guest that host disconnected
-        if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
-          room.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+  async removePlayer(socket: WebSocket) {
+    for (const [roomId, socketData] of this.sockets.entries()) {
+      if (socketData.hostSocket === socket) {
+        // Host left - delete room from database
+        await db.delete(gameRooms).where(eq(gameRooms.id, roomId));
+        
+        // Notify guest
+        if (socketData.guestSocket && socketData.guestSocket.readyState === WebSocket.OPEN) {
+          socketData.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
         }
-        this.rooms.delete(roomId);
-        console.log(`Host left room: ${roomId}. Room deleted.`);
+        
+        this.sockets.delete(roomId);
+        console.log(`Host left room: ${roomId}. Room deleted from database.`);
         break;
-      } else if (room.guestSocket === socket) {
-        // Notify host that guest disconnected
-        if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-          room.hostSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+      } else if (socketData.guestSocket === socket) {
+        // Guest left - update database
+        await db.update(gameRooms)
+          .set({ guestId: null })
+          .where(eq(gameRooms.id, roomId));
+        
+        // Notify host
+        if (socketData.hostSocket && socketData.hostSocket.readyState === WebSocket.OPEN) {
+          socketData.hostSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
         }
-        room.guestId = undefined;
-        room.guestSocket = undefined;
-        console.log(`Guest left room: ${roomId}. Guest removed.`);
+        
+        socketData.guestSocket = undefined;
+        console.log(`Guest left room: ${roomId}. Guest removed from database.`);
         break;
       }
     }
   }
 
   broadcastToRoom(roomId: string, message: any, excludeSocket?: WebSocket) {
-    const room = this.rooms.get(roomId);
-    if (!room) return;
+    const socketData = this.sockets.get(roomId);
+    if (!socketData) return;
 
     const msg = JSON.stringify(message);
 
-    if (room.hostSocket !== excludeSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-      room.hostSocket.send(msg);
+    if (socketData.hostSocket !== excludeSocket && socketData.hostSocket?.readyState === WebSocket.OPEN) {
+      socketData.hostSocket.send(msg);
     }
 
-    if (room.guestSocket && room.guestSocket !== excludeSocket && room.guestSocket.readyState === WebSocket.OPEN) {
-      room.guestSocket.send(msg);
+    if (socketData.guestSocket && socketData.guestSocket !== excludeSocket && socketData.guestSocket.readyState === WebSocket.OPEN) {
+      socketData.guestSocket.send(msg);
     }
   }
 
-  getRooms() {
-    return this.rooms;
+  getSockets() {
+    return this.sockets;
   }
 }
 

@@ -30,6 +30,14 @@ export const leaderboardScores = pgTable("leaderboard_scores", {
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
+export const gameRooms = pgTable("game_rooms", {
+  id: varchar("id").primaryKey(), // Room code like "RUBY30"
+  hostId: varchar("host_id").notNull(),
+  guestId: varchar("guest_id"),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+  lastActivityAt: text("last_activity_at").notNull().default(sql`now()`),
+});
+
 export const levels = pgTable("levels", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull().unique(),
@@ -67,6 +75,11 @@ export const insertLeaderboardScoreSchema = createInsertSchema(leaderboardScores
   createdAt: true,
 });
 
+export const insertGameRoomSchema = createInsertSchema(gameRooms).omit({
+  createdAt: true,
+  lastActivityAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
@@ -75,3 +88,5 @@ export type InsertLevel = z.infer<typeof insertLevelSchema>;
 export type Level = typeof levels.$inferSelect;
 export type InsertLeaderboardScore = z.infer<typeof insertLeaderboardScoreSchema>;
 export type LeaderboardScore = typeof leaderboardScores.$inferSelect;
+export type InsertGameRoom = z.infer<typeof insertGameRoomSchema>;
+export type GameRoom = typeof gameRooms.$inferSelect;

@@ -85,7 +85,6 @@ wss.on('connection', (ws: WebSocket, req) => {
           console.log('Requested room ID:', roomId);
           console.log('Client IP:', clientIp);
           console.log('WebSocket ready state:', ws.readyState);
-          console.log('Available rooms:', Array.from(gameRoomManager.getRooms().keys()));
           
           if (!roomId) {
             console.log('ERROR: Room ID is required');
@@ -134,7 +133,7 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         case 'sync_state': {
           // Only host can sync state
-          const room = Array.from(gameRoomManager.getRooms().values())
+          const room = Array.from(gameRoomManager.getSockets().values())
             .find((r: any) => r.hostSocket === ws);
 
           if (room) {
@@ -152,7 +151,7 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         case 'guest_move': {
           // Guest sends move to host
-          const room = Array.from(gameRoomManager.getRooms().values())
+          const room = Array.from(gameRoomManager.getSockets().values())
             .find((r: any) => r.guestSocket === ws);
 
           if (room) {

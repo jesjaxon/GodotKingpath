@@ -444,7 +444,7 @@ export default function TwoPlayer() {
 
   const handleCopyLink = () => {
     if (roomId) {
-      const shareableLink = `https://kings-path.com/two-player?online=true&roomId=${roomId}&isHost=false`;
+      const shareableLink = `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`;
       navigator.clipboard.writeText(shareableLink);
     }
   };

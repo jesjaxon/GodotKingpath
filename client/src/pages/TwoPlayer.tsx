@@ -824,23 +824,23 @@ export default function TwoPlayer() {
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+        <DialogContent className="sm:max-w-md bg-card border-primary/20 p-4">
           <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
-              <CheckCircle className="w-6 h-6" />
+            <DialogTitle className="text-center text-lg font-display text-primary flex items-center justify-center gap-2">
+              <CheckCircle className="w-5 h-5" />
               Room Created!
             </DialogTitle>
-            <DialogDescription className="text-center pt-2">
-              Share this link with your friend to invite them to play
+            <DialogDescription className="text-center text-xs pt-1">
+              Share with your friend
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-4 py-4">
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <p className="text-sm text-accent mb-2">Room Code:</p>
+          <div className="space-y-2 py-2">
+            <div className="bg-background/50 p-2 rounded-lg border border-primary/30">
+              <p className="text-xs text-accent mb-1">Room Code:</p>
               <div className="flex gap-2">
-                <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
-                  <p className="text-xl font-mono font-bold text-primary text-center tracking-wider">
+                <div className="flex-1 bg-background/80 p-2 rounded border border-border/50">
+                  <p className="text-base font-mono font-bold text-primary text-center">
                     {roomId}
                   </p>
                 </div>
@@ -848,21 +848,21 @@ export default function TwoPlayer() {
                   onClick={handleCopyCode}
                   variant="outline"
                   size="icon"
-                  className="shrink-0"
+                  className="shrink-0 h-8 w-8"
                 >
-                  <Copy className="w-4 h-4" />
+                  <Copy className="w-3 h-3" />
                 </Button>
               </div>
             </div>
 
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <p className="text-sm text-accent mb-2">Invite Link:</p>
+            <div className="bg-background/50 p-2 rounded-lg border border-primary/30">
+              <p className="text-xs text-accent mb-1">Invite Link:</p>
               <Button
                 onClick={handleCopyLink}
                 variant="outline"
-                className="w-full justify-start text-left"
+                className="w-full justify-start text-left h-8 px-2"
               >
-                <Copy className="w-4 h-4 mr-2 shrink-0" />
+                <Copy className="w-3 h-3 mr-1 shrink-0" />
                 <span className="truncate text-xs">
                   {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
                 </span>
@@ -870,10 +870,10 @@ export default function TwoPlayer() {
             </div>
           </div>
 
-          <DialogFooter className="sm:justify-center">
+          <DialogFooter className="sm:justify-center pt-2">
             <Button
               onClick={() => setShowRoomCreatedDialog(false)}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-9"
             >
               Close
             </Button>

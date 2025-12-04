@@ -852,9 +852,9 @@ export default function TwoPlayer() {
                   onClick={handleCopyCode}
                   variant="outline"
                   size="icon"
-                  className="shrink-0 h-7 w-7"
+                  className="shrink-0 h-7 w-7 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
                 >
-                  <Copy className="w-3 h-3" />
+                  <Copy className="w-3 h-3 text-[#ffbf00]" />
                 </Button>
               </div>
             </div>
@@ -865,9 +865,9 @@ export default function TwoPlayer() {
                 <Button
                   onClick={handleCopyLink}
                   variant="outline"
-                  className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1"
+                  className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
                 >
-                  <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
+                  <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5 text-[#ffbf00]" />
                   <span className="text-[10px] text-[#ffbf00] break-all leading-tight block max-w-[200px] overflow-wrap-anywhere">
                     {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
                   </span>

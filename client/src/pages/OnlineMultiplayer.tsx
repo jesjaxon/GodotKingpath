@@ -4,7 +4,8 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Copy, Users, Wifi, WifiOff } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { ArrowLeft, Copy, Users, Wifi, WifiOff, CheckCircle } from 'lucide-react';
 import { gameWebSocket } from '@/lib/websocket';
 import { cn } from '@/lib/utils';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
@@ -17,6 +18,7 @@ export default function OnlineMultiplayer() {
   const [isHost, setIsHost] = useState(false);
   const [opponentJoined, setOpponentJoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
 
   useEffect(() => {
     gameWebSocket.connect();
@@ -34,6 +36,7 @@ export default function OnlineMultiplayer() {
     const handleRoomCreated = (data: any) => {
       setRoomId(data.roomId);
       setIsHost(true);
+      setShowRoomCreatedDialog(true);
     };
 
     const handleRoomJoined = (data: any) => {
@@ -261,6 +264,67 @@ export default function OnlineMultiplayer() {
           )}
         </Card>
       </div>
+
+      {/* Room Created Dialog */}
+      <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <CheckCircle className="w-6 h-6" />
+              Room Created!
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              Share this link with your friend to invite them to play
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <p className="text-sm text-accent mb-2">Room Code:</p>
+              <div className="flex gap-2">
+                <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
+                  <p className="text-xl font-mono font-bold text-primary text-center tracking-wider">
+                    {roomId}
+                  </p>
+                </div>
+                <Button
+                  onClick={handleCopyCode}
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0"
+                >
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <p className="text-sm text-accent mb-2">Invite Link:</p>
+              <Button
+                onClick={() => {
+                  handleCopyLink();
+                }}
+                variant="outline"
+                className="w-full justify-start text-left"
+              >
+                <Copy className="w-4 h-4 mr-2 shrink-0" />
+                <span className="truncate text-xs">
+                  {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                </span>
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button
+              onClick={() => setShowRoomCreatedDialog(false)}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

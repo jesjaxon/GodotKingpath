@@ -831,14 +831,14 @@ export default function TwoPlayer() {
             <X className="h-4 w-4 text-[#ffbf00]" />
             <span className="sr-only">Close</span>
           </button>
-
+          
           <DialogHeader className="space-y-0">
             <DialogTitle className="text-center text-base font-display text-primary flex items-center justify-center gap-1.5">
               <CheckCircle className="w-4 h-4" />
               Room Created!
             </DialogTitle>
           </DialogHeader>
-
+          
           <div className="space-y-1.5">
             <div className="bg-background/50 p-1.5 rounded border border-primary/30">
               <p className="text-[10px] text-accent mb-0.5">Room Code:</p>
@@ -859,18 +859,20 @@ export default function TwoPlayer() {
               </div>
             </div>
 
-            <div className="bg-background/50 p-1.5 rounded border border-primary/30">
+            <div className="bg-background/50 p-1.5 rounded border border-primary/30 max-w-[252px]">
               <p className="text-[10px] text-accent mb-0.5">Share Link:</p>
-              <Button
-                onClick={handleCopyLink}
-                variant="outline"
-                className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10 overflow-hidden"
-              >
-                <Copy className="w-2.5 h-2.5 mr-1 shrink-0 text-[#ffbf00]" />
-                <span className="text-[10px] text-[#ffbf00] truncate block">
-                  {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
-                </span>
-              </Button>
+              <div className="w-full max-w-full overflow-hidden">
+                <Button
+                  onClick={handleCopyLink}
+                  variant="outline"
+                  className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
+                >
+                  <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5 text-[#ffbf00]" />
+                  <span className="text-[10px] text-[#ffbf00] break-all leading-tight block max-w-[200px] overflow-wrap-anywhere">
+                    {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                  </span>
+                </Button>
+              </div>
             </div>
           </div>
 

@@ -34,6 +34,7 @@ export const gameRooms = pgTable("game_rooms", {
   id: varchar("id").primaryKey(), // Room code like "RUBY30"
   hostId: varchar("host_id").notNull(),
   guestId: varchar("guest_id"),
+  instanceId: varchar("instance_id"), // Which server instance has the WebSocket connections
   createdAt: text("created_at").notNull().default(sql`now()`),
   lastActivityAt: text("last_activity_at").notNull().default(sql`now()`),
 });

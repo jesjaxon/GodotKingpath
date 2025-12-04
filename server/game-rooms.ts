@@ -22,6 +22,9 @@ const WORDS = [
   'EAGLE', 'HAWK', 'WOLF', 'BEAR', 'THUNDER', 'LIGHTNING', 'ARROW', 'BLADE'
 ];
 
+// Generate a unique instance ID for this server process
+const INSTANCE_ID = nanoid(8);
+
 class GameRoomManager {
   // Store WebSocket connections in memory (these can't be in DB)
   private sockets: Map<string, { hostSocket: WebSocket; guestSocket?: WebSocket }> = new Map();
@@ -72,21 +75,22 @@ class GameRoomManager {
 
     const hostId = nanoid();
 
-    // Store in database
+    // Store in database with instance ID for sticky sessions
     await db.insert(gameRooms).values({
       id: roomId,
       hostId,
+      instanceId: INSTANCE_ID, // Track which server instance has the WebSocket
     });
 
     // Store socket in memory
     this.sockets.set(roomId, { hostSocket });
 
-    console.log('Room created in database:', roomId);
+    console.log(`Room created in database: ${roomId} on instance: ${INSTANCE_ID}`);
     return roomId;
   }
 
   async joinRoom(roomId: string, guestSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
-    console.log('GameRoomManager.joinRoom called with:', roomId);
+    console.log(`GameRoomManager.joinRoom called with: ${roomId} on instance: ${INSTANCE_ID}`);
     
     try {
       // Check database for room
@@ -96,10 +100,20 @@ class GameRoomManager {
       
       if (rooms.length === 0) {
         console.log('Room not found in database:', roomId);
+        // List all rooms for debugging
+        const allRooms = await db.select().from(gameRooms);
+        console.log('Available rooms in DB:', allRooms.map(r => r.id).join(', '));
         return { success: false, error: 'Room not found' };
       }
 
       const room = rooms[0];
+      
+      // Check if room is on a different instance
+      if (room.instanceId && room.instanceId !== INSTANCE_ID) {
+        console.log(`WARNING: Room ${roomId} is on instance ${room.instanceId}, but this is instance ${INSTANCE_ID}`);
+        console.log('This means the host is connected to a different server. WebSocket relay not implemented.');
+        return { success: false, error: 'Room is on a different server instance. Please try again or have the host recreate the room.' };
+      }
 
       if (room.guestId) {
         console.log('Room is full');
@@ -127,9 +141,8 @@ class GameRoomManager {
           console.log('Notified host in room:', roomId);
         }
       } else {
-        // Host socket not in memory on this instance, store guest socket anyway
-        this.sockets.set(roomId, { hostSocket: null as any, guestSocket });
-        console.log('Host socket not on this instance, guest socket stored');
+        console.log(`ERROR: Room ${roomId} found in DB but host socket not in memory on this instance`);
+        return { success: false, error: 'Room host is not connected. Please ask them to recreate the room.' };
       }
 
       console.log('Join successful for room:', roomId);

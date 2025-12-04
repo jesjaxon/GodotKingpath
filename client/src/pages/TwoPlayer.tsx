@@ -180,14 +180,24 @@ export default function TwoPlayer() {
             gameWebSocket.connect();
           }
 
-          // Wait for connection then auto-join
-          const autoJoinTimer = setTimeout(() => {
+          // Wait for connection then auto-join, retry until connected
+          let attempts = 0;
+          const maxAttempts = 20;
+          const autoJoinInterval = setInterval(() => {
             if (gameWebSocket.isConnected()) {
+              console.log('Auto-joining room as guest:', roomIdParam);
               gameWebSocket.send('join_room', { roomId: roomIdParam });
+              clearInterval(autoJoinInterval);
+            } else {
+              attempts++;
+              if (attempts >= maxAttempts) {
+                console.error('Failed to connect to server for auto-join');
+                clearInterval(autoJoinInterval);
+              }
             }
-          }, 500);
+          }, 200);
 
-          return () => clearTimeout(autoJoinTimer);
+          return () => clearInterval(autoJoinInterval);
         }
       }
     }
@@ -228,11 +238,18 @@ export default function TwoPlayer() {
     };
 
     const handleRoomJoined = (data: any) => {
-      console.log('Room joined:', data.roomId);
+      console.log('Room joined as guest:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(false);
       setMyPlayerNumber(2);
       setOpponentConnected(true);
+      
+      // Clear the URL parameters to prevent re-joining on refresh
+      const url = new URL(window.location.href);
+      url.searchParams.delete('online');
+      url.searchParams.delete('roomId');
+      url.searchParams.delete('isHost');
+      window.history.replaceState({}, '', url.toString());
     };
 
     const handlePlayerJoined = () => {

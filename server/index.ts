@@ -62,7 +62,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     ws.ping();
   }, 120000);
 
-  ws.on('message', (data: Buffer) => {
+  ws.on('message', async (data: Buffer) => {
     try {
       const message: WebSocketMessage = JSON.parse(data.toString());
       console.log('Received message:', message.type);

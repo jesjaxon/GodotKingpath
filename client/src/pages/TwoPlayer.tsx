@@ -13,7 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -824,6 +824,14 @@ export default function TwoPlayer() {
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
         <DialogContent className="w-[280px] max-w-[280px] bg-card border-primary/20 p-3 gap-2 left-4 right-auto translate-x-0 sm:left-4 sm:right-auto sm:translate-x-0">
+          <button
+            onClick={() => setShowRoomCreatedDialog(false)}
+            className="absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none z-10"
+          >
+            <X className="h-4 w-4 text-[#ffbf00]" />
+            <span className="sr-only">Close</span>
+          </button>
+          
           <DialogHeader className="space-y-0">
             <DialogTitle className="text-center text-base font-display text-primary flex items-center justify-center gap-1.5">
               <CheckCircle className="w-4 h-4" />
@@ -847,22 +855,6 @@ export default function TwoPlayer() {
                   className="shrink-0 h-7 w-7"
                 >
                   <Copy className="w-3 h-3" />
-                </Button>
-              </div>
-            </div>
-
-            <div className="bg-background/50 p-1.5 rounded border border-primary/30">
-              <p className="text-[10px] text-accent mb-0.5">Share Code:</p>
-              <div className="w-full h-[52px] overflow-hidden">
-                <Button
-                  onClick={handleCopyLink}
-                  variant="outline"
-                  className="w-full h-full justify-start text-left px-2 py-1"
-                >
-                  <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
-                  <span className="text-[10px] text-[#ffbf00] break-words leading-tight overflow-hidden">
-                    {roomId}
-                  </span>
                 </Button>
               </div>
             </div>

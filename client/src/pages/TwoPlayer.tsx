@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -160,6 +159,40 @@ export default function TwoPlayer() {
   const [myPlayerNumber, setMyPlayerNumber] = useState<Player | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const onlineParam = params.get('online');
+    const roomIdParam = params.get('roomId');
+    const isHostParam = params.get('isHost');
+
+    if (onlineParam === 'true') {
+      setIsOnline(true);
+
+      if (roomIdParam) {
+        setRoomId(roomIdParam);
+        const willBeHost = isHostParam === 'true';
+        setIsHost(willBeHost);
+        setMyPlayerNumber(willBeHost ? 1 : 2);
+
+        // Auto-join room if not host (coming from shareable link)
+        if (!willBeHost) {
+          if (!gameWebSocket.isConnected()) {
+            gameWebSocket.connect();
+          }
+
+          // Wait for connection then auto-join
+          const autoJoinTimer = setTimeout(() => {
+            if (gameWebSocket.isConnected()) {
+              gameWebSocket.send('join_room', { roomId: roomIdParam });
+            }
+          }, 500);
+
+          return () => clearTimeout(autoJoinTimer);
+        }
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     startNewGame();
 
     return () => {
@@ -215,7 +248,7 @@ export default function TwoPlayer() {
           player2Converted: new Set(data.state.player2Converted)
         };
         setGameState(state);
-        
+
         // Check for winner
         if (data.state.winner) {
           setWinner(data.state.winner);
@@ -234,13 +267,13 @@ export default function TwoPlayer() {
           player2Converted: new Set(data.newState.player2Converted)
         };
         setGameState(state);
-        
+
         // Check for winner
         if (data.newState.winner) {
           setWinner(data.newState.winner);
           setShowWinDialog(true);
         }
-        
+
         // Sync confirmed state back to guest
         syncGameState(state, data.newState.winner);
       }
@@ -299,7 +332,7 @@ export default function TwoPlayer() {
 
   const syncGameState = (state: TwoPlayerState, winnerPlayer?: Player) => {
     if (!isHost || !roomId) return;
-    
+
     // Convert Sets to arrays for JSON
     const syncState = {
       ...state,
@@ -307,7 +340,7 @@ export default function TwoPlayer() {
       player2Converted: Array.from(state.player2Converted),
       winner: winnerPlayer
     };
-    
+
     console.log('Host syncing state to guest');
     gameWebSocket.send('sync_state', { state: syncState });
   };
@@ -341,7 +374,7 @@ export default function TwoPlayer() {
 
   const handleJoinRoom = () => {
     if (!joinCode.trim()) return;
-    
+
     console.log('Joining room:', joinCode);
     setIsOnline(true);
     setShowJoinDialog(false);
@@ -403,20 +436,20 @@ export default function TwoPlayer() {
         console.log('Waiting for opponent to connect');
         return;
       }
-      
+
       // Host is ALWAYS Player 1, Guest is ALWAYS Player 2
       // Only allow move if current turn matches your player number
       if (myPlayerNumber !== gameState.currentPlayer) {
         console.log('Not your turn - current player:', gameState.currentPlayer, 'your player:', myPlayerNumber);
         return;
       }
-      
+
       // Extra validation: Host (Player 1) cannot move when it's Player 2's turn
       if (isHost && gameState.currentPlayer === 2) {
         console.log('Host cannot move for Player 2');
         return;
       }
-      
+
       // Guest (Player 2) cannot move when it's Player 1's turn
       if (!isHost && gameState.currentPlayer === 1) {
         console.log('Guest cannot move for Player 1');

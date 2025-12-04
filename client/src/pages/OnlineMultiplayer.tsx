@@ -94,6 +94,13 @@ export default function OnlineMultiplayer() {
     }
   };
 
+  const handleCopyLink = () => {
+    if (roomId) {
+      const shareableLink = `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`;
+      navigator.clipboard.writeText(shareableLink);
+    }
+  };
+
   const handleStartGame = () => {
     if (roomId) {
       setLocation(`/two-player?online=true&roomId=${roomId}&isHost=${isHost}`);
@@ -188,7 +195,7 @@ export default function OnlineMultiplayer() {
             <div className="space-y-4">
               <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
                 <p className="text-sm text-accent mb-2">Room Code:</p>
-                <div className="flex gap-2">
+                <div className="flex gap-2 mb-3">
                   <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
                     <p className="text-2xl font-mono font-bold text-primary text-center tracking-wider">
                       {roomId}
@@ -201,6 +208,19 @@ export default function OnlineMultiplayer() {
                     className="shrink-0"
                   >
                     <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+                <div className="pt-3 border-t border-border/30">
+                  <p className="text-sm text-accent mb-2">Share Link:</p>
+                  <Button
+                    onClick={handleCopyLink}
+                    variant="outline"
+                    className="w-full justify-start text-left"
+                  >
+                    <Copy className="w-4 h-4 mr-2 shrink-0" />
+                    <span className="truncate text-xs">
+                      {`${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                    </span>
                   </Button>
                 </div>
               </div>

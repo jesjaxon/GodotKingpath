@@ -653,11 +653,11 @@ export default function TwoPlayer() {
                 <span className="text-lg font-mono font-bold text-primary tracking-wider">{roomId}</span>
                 <Button
                   onClick={handleCopyCode}
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
-                  className="h-7 w-7"
+                  className="shrink-0 h-7 w-7 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
                 >
-                  <Copy className="w-4 h-4" />
+                  <Copy className="w-3 h-3 text-[#ffbf00]" />
                 </Button>
               </div>
             )}
@@ -831,14 +831,14 @@ export default function TwoPlayer() {
             <X className="h-4 w-4 text-[#ffbf00]" />
             <span className="sr-only">Close</span>
           </button>
-          
+
           <DialogHeader className="space-y-0">
             <DialogTitle className="text-center text-base font-display text-primary flex items-center justify-center gap-1.5">
               <CheckCircle className="w-4 h-4" />
               Room Created!
             </DialogTitle>
           </DialogHeader>
-          
+
           <div className="space-y-1.5">
             <div className="bg-background/50 p-1.5 rounded border border-primary/30">
               <p className="text-[10px] text-accent mb-0.5">Room Code:</p>

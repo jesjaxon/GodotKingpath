@@ -69,7 +69,7 @@ wss.on('connection', (ws: WebSocket, req) => {
 
       switch (message.type) {
         case 'create_room': {
-          const roomId = gameRoomManager.createRoom(ws);
+          const roomId = await gameRoomManager.createRoom(ws);
           console.log('Room created:', roomId);
           ws.send(JSON.stringify({ 
             type: 'room_created', 
@@ -96,7 +96,7 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
 
           try {
-            const result = gameRoomManager.joinRoom(roomId, ws);
+            const result = await gameRoomManager.joinRoom(roomId, ws);
             console.log('Join result:', JSON.stringify(result));
             
             if (result.success) {
@@ -179,12 +179,12 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
   });
 
-  ws.on('close', () => {
+  ws.on('close', async () => {
     console.log('Client disconnected from WebSocket');
     if (heartbeat) {
       clearInterval(heartbeat);
     }
-    gameRoomManager.removePlayer(ws);
+    await gameRoomManager.removePlayer(ws);
   });
 
   ws.on('error', (error) => {

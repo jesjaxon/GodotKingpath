@@ -39,6 +39,17 @@ export function metaImagesPlugin(): Plugin {
         `<meta name="twitter:image" content="${imageUrl}" />`
       );
 
+      // Update title tags
+      html = html.replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/g,
+        `<meta property="og:title" content="King's Path" />`
+      );
+
+      html = html.replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/g,
+        `<meta name="twitter:title" content="King's Path" />`
+      );
+
       return html;
     },
   };

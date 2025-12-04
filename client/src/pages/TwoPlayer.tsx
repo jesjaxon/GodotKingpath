@@ -824,7 +824,7 @@ export default function TwoPlayer() {
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
-        <DialogContent className="w-[280px] max-w-[280px] bg-card border-primary/20 p-3 gap-2 left-4 right-auto translate-x-0 sm:left-4 sm:right-auto sm:translate-x-0">
+        <DialogContent className="w-[280px] max-w-[280px] bg-card border-primary/20 p-3 gap-2">
           <button
             onClick={() => setShowRoomCreatedDialog(false)}
             className="absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none z-10"

@@ -14,15 +14,18 @@ interface WebSocketMessage {
 const app = express();
 const httpServer = createServer(app);
 
-// Create WebSocket server
+// Create WebSocket server with proper configuration for global access
 const wss = new WebSocketServer({ 
   server: httpServer,
-  path: '/game-ws'
+  path: '/game-ws',
+  clientTracking: true,
+  perMessageDeflate: false
 });
 
 // Handle WebSocket connections
-wss.on('connection', (ws: WebSocket) => {
-  console.log('Client connected to WebSocket');
+wss.on('connection', (ws: WebSocket, req) => {
+  const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  console.log('Client connected to WebSocket from:', clientIp);
 
   ws.on('message', (data: Buffer) => {
     try {
@@ -144,6 +147,14 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+// Add CORS headers for all requests including WebSocket upgrades
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+  next();
+});
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {

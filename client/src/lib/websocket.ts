@@ -19,7 +19,16 @@ export class GameWebSocket {
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
     
     console.log('Connecting to WebSocket:', wsUrl);
-    this.ws = new WebSocket(wsUrl);
+    console.log('Current protocol:', window.location.protocol);
+    console.log('Current host:', window.location.host);
+    
+    try {
+      this.ws = new WebSocket(wsUrl);
+    } catch (error) {
+      console.error('Failed to create WebSocket connection:', error);
+      this.emit('error', { message: 'Failed to create WebSocket connection' });
+      return;
+    }
 
     this.ws.onopen = () => {
       console.log('WebSocket connected successfully');
@@ -57,6 +66,9 @@ export class GameWebSocket {
 
     this.ws.onerror = (error) => {
       console.error('WebSocket error:', error);
+      console.error('WebSocket URL was:', wsUrl);
+      console.error('WebSocket readyState:', this.ws?.readyState);
+      this.emit('error', { message: 'WebSocket connection error' });
     };
   }
 

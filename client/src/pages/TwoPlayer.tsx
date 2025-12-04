@@ -858,6 +858,20 @@ export default function TwoPlayer() {
                 </Button>
               </div>
             </div>
+
+            <div className="bg-background/50 p-1.5 rounded border border-primary/30">
+              <p className="text-[10px] text-accent mb-0.5">Share Link:</p>
+              <Button
+                onClick={handleCopyLink}
+                variant="outline"
+                className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1"
+              >
+                <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
+                <span className="text-[10px] text-[#ffbf00] break-all leading-tight">
+                  {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                </span>
+              </Button>
+            </div>
           </div>
 
           <DialogFooter className="sm:justify-center pt-0">

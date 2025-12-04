@@ -13,11 +13,11 @@ export class GameWebSocket {
     if (this.heartbeatTimeout) {
       clearTimeout(this.heartbeatTimeout);
     }
-    // If we don't receive any message in 35 seconds, assume connection is dead
+    // If we don't receive any message in 60 seconds, assume connection is dead (increased for international latency)
     this.heartbeatTimeout = setTimeout(() => {
       console.log('No heartbeat received, reconnecting...');
       this.ws?.close();
-    }, 35000);
+    }, 60000);
   }
 
   connect() {

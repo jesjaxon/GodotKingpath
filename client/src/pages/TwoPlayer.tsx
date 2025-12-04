@@ -859,15 +859,15 @@ export default function TwoPlayer() {
               </div>
             </div>
 
-            <div className="bg-background/50 p-1.5 rounded border border-primary/30">
+            <div className="bg-background/50 p-1.5 rounded border border-primary/30 overflow-hidden">
               <p className="text-[10px] text-accent mb-0.5">Share Link:</p>
               <Button
                 onClick={handleCopyLink}
                 variant="outline"
-                className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1"
+                className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1 overflow-hidden"
               >
                 <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
-                <span className="text-[10px] text-[#ffbf00] break-all leading-tight">
+                <span className="text-[10px] text-[#ffbf00] break-all leading-tight block overflow-hidden max-w-full">
                   {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
                 </span>
               </Button>

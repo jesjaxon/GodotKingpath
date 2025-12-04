@@ -410,8 +410,7 @@ export default function TwoPlayer() {
 
   const handleCopyLink = () => {
     if (roomId) {
-      const link = `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`;
-      navigator.clipboard.writeText(link);
+      navigator.clipboard.writeText(roomId);
     }
   };
 
@@ -824,7 +823,7 @@ export default function TwoPlayer() {
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
-        <DialogContent className="max-w-[280px] bg-card border-primary/20 p-3 gap-2">
+        <DialogContent className="w-[280px] max-w-[280px] bg-card border-primary/20 p-3 gap-2 left-4 right-auto translate-x-0 sm:left-4 sm:right-auto sm:translate-x-0">
           <DialogHeader className="space-y-0">
             <DialogTitle className="text-center text-base font-display text-primary flex items-center justify-center gap-1.5">
               <CheckCircle className="w-4 h-4" />
@@ -836,8 +835,8 @@ export default function TwoPlayer() {
             <div className="bg-background/50 p-1.5 rounded border border-primary/30">
               <p className="text-[10px] text-accent mb-0.5">Room Code:</p>
               <div className="flex gap-1.5">
-                <div className="flex-1 bg-background/80 p-1.5 rounded border border-border/50">
-                  <p className="text-sm font-mono font-bold text-primary text-center">
+                <div className="flex-1 bg-background/80 p-1.5 rounded border border-border/50 overflow-hidden">
+                  <p className="text-sm font-mono font-bold text-primary text-center truncate">
                     {roomId}
                   </p>
                 </div>
@@ -853,17 +852,19 @@ export default function TwoPlayer() {
             </div>
 
             <div className="bg-background/50 p-1.5 rounded border border-primary/30">
-              <p className="text-[10px] text-accent mb-0.5">Invite Link:</p>
-              <Button
-                onClick={handleCopyLink}
-                variant="outline"
-                className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1"
-              >
-                <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
-                <span className="text-[10px] text-[#ffbf00] break-all leading-tight">
-                  {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
-                </span>
-              </Button>
+              <p className="text-[10px] text-accent mb-0.5">Share Code:</p>
+              <div className="w-full h-[52px] overflow-hidden">
+                <Button
+                  onClick={handleCopyLink}
+                  variant="outline"
+                  className="w-full h-full justify-start text-left px-2 py-1"
+                >
+                  <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5" />
+                  <span className="text-[10px] text-[#ffbf00] break-words leading-tight overflow-hidden">
+                    {roomId}
+                  </span>
+                </Button>
+              </div>
             </div>
           </div>
 

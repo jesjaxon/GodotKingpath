@@ -81,8 +81,10 @@ wss.on('connection', (ws: WebSocket, req) => {
         case 'join_room': {
           const { roomId } = message;
           console.log('=== JOIN ROOM ATTEMPT ===');
+          console.log('Timestamp:', new Date().toISOString());
           console.log('Requested room ID:', roomId);
           console.log('Client IP:', clientIp);
+          console.log('WebSocket ready state:', ws.readyState);
           console.log('Available rooms:', Array.from(gameRoomManager.getRooms().keys()));
           
           if (!roomId) {
@@ -94,26 +96,37 @@ wss.on('connection', (ws: WebSocket, req) => {
             return;
           }
 
-          const result = gameRoomManager.joinRoom(roomId, ws);
-          console.log('Join result:', result);
-          
-          if (result.success) {
-            console.log('SUCCESS: Player joined room:', roomId);
-            ws.send(JSON.stringify({ 
-              type: 'room_joined', 
-              roomId 
-            }));
+          try {
+            const result = gameRoomManager.joinRoom(roomId, ws);
+            console.log('Join result:', JSON.stringify(result));
+            
+            if (result.success) {
+              console.log('SUCCESS: Player joined room:', roomId);
+              
+              // Send confirmation to guest
+              ws.send(JSON.stringify({ 
+                type: 'room_joined', 
+                roomId 
+              }));
+              console.log('Sent room_joined to guest');
 
-            // Notify host that guest joined
-            gameRoomManager.broadcastToRoom(roomId, {
-              type: 'player_joined'
-            }, ws);
-            console.log('Notified host that guest joined');
-          } else {
-            console.log('FAILED: Could not join room:', result.error);
+              // Notify host that guest joined
+              gameRoomManager.broadcastToRoom(roomId, {
+                type: 'player_joined'
+              }, ws);
+              console.log('Notified host that guest joined');
+            } else {
+              console.log('FAILED: Could not join room:', result.error);
+              ws.send(JSON.stringify({ 
+                type: 'error', 
+                message: result.error || 'Failed to join room' 
+              }));
+            }
+          } catch (error) {
+            console.error('EXCEPTION during join_room:', error);
             ws.send(JSON.stringify({ 
               type: 'error', 
-              message: result.error || 'Failed to join room' 
+              message: 'Server error during join' 
             }));
           }
           break;

@@ -68,26 +68,46 @@ class GameRoomManager {
   }
 
   joinRoom(roomId: string, guestSocket: WebSocket): { success: boolean; error?: string } {
+    console.log('GameRoomManager.joinRoom called with:', roomId);
+    console.log('Total rooms:', this.rooms.size);
+    
     const room = this.rooms.get(roomId);
 
     if (!room) {
+      console.log('Room not found:', roomId);
+      console.log('Available rooms:', Array.from(this.rooms.keys()));
       return { success: false, error: 'Room not found' };
     }
 
+    console.log('Room found:', roomId);
+    console.log('Room has guest?', !!room.guestSocket);
+    console.log('Host socket state:', room.hostSocket.readyState);
+
     if (room.guestSocket) {
+      console.log('Room is full');
       return { success: false, error: 'Room is full' };
     }
 
-    const guestId = nanoid();
-    room.guestId = guestId;
-    room.guestSocket = guestSocket;
+    try {
+      const guestId = nanoid();
+      room.guestId = guestId;
+      room.guestSocket = guestSocket;
+      console.log('Guest assigned to room:', roomId, 'Guest ID:', guestId);
 
-    // Notify host that guest joined
-    if (room.hostSocket.readyState === WebSocket.OPEN) {
-      room.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
+      // Notify host that guest joined
+      if (room.hostSocket.readyState === WebSocket.OPEN) {
+        room.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
+        console.log('Notified host in room:', roomId);
+      } else {
+        console.log('WARNING: Host socket not open, state:', room.hostSocket.readyState);
+      }
+
+      console.log('Join successful for room:', roomId);
+      return { success: true };
+    } catch (error) {
+      console.error('Error in joinRoom:', error);
+      return { success: false, error: 'Internal error joining room' };
     }
-
-    return { success: true };
   }
 
   removePlayer(socket: WebSocket) {

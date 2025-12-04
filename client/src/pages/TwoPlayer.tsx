@@ -13,8 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle } from 'lucide-react';
 import { 
   Dialog,
   DialogContent,

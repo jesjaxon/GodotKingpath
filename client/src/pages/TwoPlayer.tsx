@@ -14,6 +14,7 @@ import {
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
 import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { 
   Dialog,
   DialogContent,
@@ -156,6 +157,7 @@ export default function TwoPlayer() {
   const [isHost, setIsHost] = useState(false);
   const [opponentConnected, setOpponentConnected] = useState(false);
   const [myPlayerNumber, setMyPlayerNumber] = useState<Player | null>(null);
+  const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -222,6 +224,7 @@ export default function TwoPlayer() {
       setRoomId(data.roomId);
       setIsHost(true);
       setMyPlayerNumber(1);
+      setShowRoomCreatedDialog(true);
     };
 
     const handleRoomJoined = (data: any) => {
@@ -402,6 +405,13 @@ export default function TwoPlayer() {
   const handleCopyCode = () => {
     if (roomId) {
       navigator.clipboard.writeText(roomId);
+    }
+  };
+
+  const handleCopyLink = () => {
+    if (roomId) {
+      const link = `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`;
+      navigator.clipboard.writeText(link);
     }
   };
 
@@ -811,6 +821,65 @@ export default function TwoPlayer() {
           </Card>
         </div>
       </div>
+
+      {/* Room Created Dialog */}
+      <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <CheckCircle className="w-6 h-6" />
+              Room Created!
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              Share this link with your friend to invite them to play
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <p className="text-sm text-accent mb-2">Room Code:</p>
+              <div className="flex gap-2">
+                <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
+                  <p className="text-xl font-mono font-bold text-primary text-center tracking-wider">
+                    {roomId}
+                  </p>
+                </div>
+                <Button
+                  onClick={handleCopyCode}
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0"
+                >
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <p className="text-sm text-accent mb-2">Invite Link:</p>
+              <Button
+                onClick={handleCopyLink}
+                variant="outline"
+                className="w-full justify-start text-left"
+              >
+                <Copy className="w-4 h-4 mr-2 shrink-0" />
+                <span className="truncate text-xs">
+                  {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                </span>
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button
+              onClick={() => setShowRoomCreatedDialog(false)}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Win Dialog */}
       <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>

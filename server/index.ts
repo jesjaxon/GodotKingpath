@@ -20,8 +20,8 @@ const wss = new WebSocketServer({
   path: '/game-ws',
   clientTracking: true,
   perMessageDeflate: false,
-  // Increase timeouts significantly for international connections
-  handshakeTimeout: 60000, // 60 seconds for high latency
+  // Very high timeouts for international connections (e.g., Hungary)
+  handshakeTimeout: 120000, // 2 minutes for very high latency
   maxPayload: 100 * 1024 * 1024, // 100 MB
   skipUTF8Validation: true // Skip validation for performance
 });
@@ -33,22 +33,30 @@ wss.on('connection', (ws: WebSocket, req) => {
 
   // Setup ping/pong heartbeat to keep connection alive
   let isAlive = true;
+  let missedPings = 0;
+  const MAX_MISSED_PINGS = 3;
   
   ws.on('pong', () => {
     isAlive = true;
+    missedPings = 0;
   });
 
-  // Send ping every 45 seconds to keep connection alive (increased for international latency)
+  // Send ping every 2 minutes to keep connection alive (very long interval for international connections)
   const heartbeat = setInterval(() => {
     if (!isAlive) {
-      console.log('Client not responding to ping, terminating connection');
-      clearInterval(heartbeat);
-      ws.terminate();
-      return;
+      missedPings++;
+      console.log(`Client missed ping ${missedPings}/${MAX_MISSED_PINGS}`);
+      
+      if (missedPings >= MAX_MISSED_PINGS) {
+        console.log('Client not responding to pings, terminating connection');
+        clearInterval(heartbeat);
+        ws.terminate();
+        return;
+      }
     }
     isAlive = false;
     ws.ping();
-  }, 45000);
+  }, 120000);
 
   ws.on('message', (data: Buffer) => {
     try {

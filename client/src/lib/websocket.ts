@@ -13,11 +13,11 @@ export class GameWebSocket {
     if (this.heartbeatTimeout) {
       clearTimeout(this.heartbeatTimeout);
     }
-    // If we don't receive any message in 60 seconds, assume connection is dead (increased for international latency)
+    // If we don't receive any message in 3 minutes, assume connection is dead (very long timeout for international connections)
     this.heartbeatTimeout = setTimeout(() => {
       console.log('No heartbeat received, reconnecting...');
       this.ws?.close();
-    }, 60000);
+    }, 180000);
   }
 
   connect() {
@@ -67,14 +67,14 @@ export class GameWebSocket {
       console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
       this.emit('disconnected');
       
-      // Only auto-reconnect on abnormal closure (not clean close)
-      // Code 1006 means abnormal closure, 1005 means no status received (often a clean close in disguise)
-      if (event.code === 1006 && !this.reconnectTimeout) {
-        console.log('Reconnecting in 3 seconds...');
+      // Auto-reconnect on abnormal closure with longer delay for international connections
+      // Code 1006 means abnormal closure, 1005 means no status received
+      if ((event.code === 1006 || event.code === 1005) && !this.reconnectTimeout) {
+        console.log('Reconnecting in 5 seconds...');
         this.reconnectTimeout = setTimeout(() => {
           this.reconnectTimeout = null;
           this.connect();
-        }, 3000);
+        }, 5000);
       }
     };
 

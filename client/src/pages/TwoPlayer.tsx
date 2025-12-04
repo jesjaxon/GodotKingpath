@@ -182,7 +182,7 @@ export default function TwoPlayer() {
 
           // Wait for connection then auto-join, retry until connected
           let attempts = 0;
-          const maxAttempts = 20;
+          const maxAttempts = 60; // Increased for slow connections
           const autoJoinInterval = setInterval(() => {
             if (gameWebSocket.isConnected()) {
               console.log('Auto-joining room as guest:', roomIdParam);
@@ -195,7 +195,7 @@ export default function TwoPlayer() {
                 clearInterval(autoJoinInterval);
               }
             }
-          }, 200);
+          }, 500); // Increased interval for high latency
 
           return () => clearInterval(autoJoinInterval);
         }

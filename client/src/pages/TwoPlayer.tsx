@@ -859,18 +859,21 @@ export default function TwoPlayer() {
               </div>
             </div>
 
-            <div className="bg-background/50 p-1.5 rounded border border-primary/30 max-w-[252px]">
+            <div className="bg-background/50 p-1.5 rounded border border-primary/30">
               <p className="text-[10px] text-accent mb-0.5">Share Link:</p>
-              <div className="w-full max-w-full overflow-hidden">
+              <div className="flex gap-1.5">
+                <div className="flex-1 bg-background/80 p-1.5 rounded border border-border/50 overflow-hidden">
+                  <p className="text-[10px] text-[#ffbf00] break-all leading-tight">
+                    {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                  </p>
+                </div>
                 <Button
                   onClick={handleCopyLink}
                   variant="outline"
-                  className="w-full justify-start text-left h-auto min-h-[28px] px-2 py-1 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
+                  size="icon"
+                  className="shrink-0 h-7 w-7 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
                 >
-                  <Copy className="w-2.5 h-2.5 mr-1 shrink-0 self-start mt-0.5 text-[#ffbf00]" />
-                  <span className="text-[10px] text-[#ffbf00] break-all leading-tight block max-w-[200px] overflow-wrap-anywhere">
-                    {roomId && `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
-                  </span>
+                  <Copy className="w-3 h-3 text-[#ffbf00]" />
                 </Button>
               </div>
             </div>

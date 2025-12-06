@@ -1,9 +1,10 @@
-
 export class GameWebSocket {
   private ws: WebSocket | null = null;
   private listeners: Map<string, Set<Function>> = new Map();
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private heartbeatTimeout: NodeJS.Timeout | null = null;
+  private reconnectAttempts: number = 0;
+  private maxReconnectAttempts: number = 10; // Set a maximum number of reconnect attempts
 
   isConnected(): boolean {
     return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
@@ -29,15 +30,15 @@ export class GameWebSocket {
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
-    
+
     console.log('Connecting to WebSocket:', wsUrl);
     console.log('Current protocol:', window.location.protocol);
     console.log('Current host:', window.location.host);
     console.log('Browser:', navigator.userAgent);
-    
+
     try {
       this.ws = new WebSocket(wsUrl);
-      
+
       // Add connection timeout for very slow connections
       const connectionTimeout = setTimeout(() => {
         if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
@@ -45,10 +46,11 @@ export class GameWebSocket {
           this.ws.close();
         }
       }, 30000); // 30 second timeout
-      
+
       this.ws.onopen = () => {
         clearTimeout(connectionTimeout);
         console.log('WebSocket connected successfully');
+        this.reconnectAttempts = 0; // Reset on successful connection
         if (this.reconnectTimeout) {
           clearTimeout(this.reconnectTimeout);
           this.reconnectTimeout = null;
@@ -75,23 +77,38 @@ export class GameWebSocket {
 
     this.ws.onclose = (event) => {
       console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
-      this.emit('disconnected');
-      
-      // Auto-reconnect on abnormal closure with longer delay for international connections
-      // Code 1006 means abnormal closure, 1005 means no status received
-      if ((event.code === 1006 || event.code === 1005) && !this.reconnectTimeout) {
-        console.log('Reconnecting in 5 seconds...');
-        this.reconnectTimeout = setTimeout(() => {
-          this.reconnectTimeout = null;
-          this.connect();
-        }, 5000);
+      console.log('Close reason:', event.reason);
+      if (this.heartbeatTimeout) {
+        clearTimeout(this.heartbeatTimeout);
       }
+      this.emit('disconnected');
+
+      // Exponential backoff: 2^attempts * 1000ms, max 60 seconds
+      this.reconnectAttempts++;
+      if (this.reconnectAttempts > this.maxReconnectAttempts) {
+        console.error('Max reconnection attempts reached. Please refresh the page.');
+        this.emit('error', { message: 'Connection lost. Please refresh the page.' });
+        return;
+      }
+
+      const backoffDelay = Math.min(Math.pow(2, this.reconnectAttempts) * 1000, 60000);
+      console.log(`Reconnecting in ${backoffDelay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+
+      if (this.reconnectTimeout) {
+        clearTimeout(this.reconnectTimeout);
+      }
+      this.reconnectTimeout = setTimeout(() => {
+        console.log('Reconnecting...');
+        this.connect();
+      }, backoffDelay);
     };
 
     this.ws.onerror = (error) => {
       console.error('WebSocket error:', error);
-      console.error('WebSocket URL was:', wsUrl);
-      console.error('WebSocket readyState:', this.ws?.readyState);
+      console.log('WebSocket URL was:', wsUrl);
+      console.log('WebSocket readyState:', this.ws?.readyState);
+      console.log('Error type:', error.type);
+      console.log('Error target:', error.target);
       this.emit('error', { message: 'WebSocket connection error' });
     };
   }

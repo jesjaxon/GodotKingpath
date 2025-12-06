@@ -23,7 +23,15 @@ const wss = new WebSocketServer({
   // Very high timeouts for international connections (e.g., Hungary)
   handshakeTimeout: 120000, // 2 minutes for very high latency
   maxPayload: 100 * 1024 * 1024, // 100 MB
-  skipUTF8Validation: true // Skip validation for performance
+  skipUTF8Validation: true, // Skip validation for performance
+  // Accept all origins for WebSocket connections
+  verifyClient: (info) => {
+    // Log all connection attempts
+    console.log('WebSocket connection attempt from:', info.origin || 'unknown origin');
+    console.log('Request headers:', JSON.stringify(info.req.headers, null, 2));
+    // Accept all connections
+    return true;
+  }
 });
 
 // Handle WebSocket connections
@@ -189,6 +197,13 @@ wss.on('connection', (ws: WebSocket, req) => {
 
   ws.on('error', (error) => {
     console.error('WebSocket error:', error);
+    console.error('Error stack:', error.stack);
+    console.error('Client was:', clientIp);
+  });
+
+  ws.on('unexpected-response', (req, res) => {
+    console.error('WebSocket unexpected response:', res.statusCode, res.statusMessage);
+    console.error('Response headers:', res.headers);
   });
 });
 

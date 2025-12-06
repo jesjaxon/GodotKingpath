@@ -85,7 +85,13 @@ class GameRoomManager {
     // Store socket in memory
     this.sockets.set(roomId, { hostSocket });
 
-    console.log(`Room created in database: ${roomId} on instance: ${INSTANCE_ID}`);
+    console.log(`✓ Room created successfully:`);
+    console.log(`  Room ID: ${roomId}`);
+    console.log(`  Host ID: ${hostId}`);
+    console.log(`  Instance: ${INSTANCE_ID}`);
+    console.log(`  Host socket ready: ${hostSocket.readyState === WebSocket.OPEN}`);
+    console.log(`  Total rooms in memory: ${this.sockets.size}`);
+    
     return roomId;
   }
 

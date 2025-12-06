@@ -54,6 +54,9 @@ class GameRoomManager {
   }
 
   async createRoom(hostSocket: WebSocket): Promise<string> {
+    const timestamp = new Date().toISOString();
+    console.log(`\n[${timestamp}] 🎮 Creating new room...`);
+    
     let roomId: string;
     let attempts = 0;
     
@@ -64,6 +67,7 @@ class GameRoomManager {
       attempts++;
 
       if (attempts > 1000) {
+        console.log(`⚠️ Failed to find unique room ID after 1000 attempts, using nanoid`);
         roomId = nanoid(8).toUpperCase();
         break;
       }
@@ -75,81 +79,108 @@ class GameRoomManager {
 
     const hostId = nanoid();
 
+    console.log(`📝 Storing room in database...`);
+    console.log(`  Room ID: ${roomId}`);
+    console.log(`  Host ID: ${hostId}`);
+    console.log(`  Instance: ${INSTANCE_ID}`);
+    
     // Store in database with instance ID for sticky sessions
     await db.insert(gameRooms).values({
       id: roomId,
       hostId,
-      instanceId: INSTANCE_ID, // Track which server instance has the WebSocket
+      instanceId: INSTANCE_ID,
     });
 
     // Store socket in memory
     this.sockets.set(roomId, { hostSocket });
 
-    console.log(`✓ Room created successfully:`);
-    console.log(`  Room ID: ${roomId}`);
-    console.log(`  Host ID: ${hostId}`);
-    console.log(`  Instance: ${INSTANCE_ID}`);
+    console.log(`✅ Room created successfully`);
     console.log(`  Host socket ready: ${hostSocket.readyState === WebSocket.OPEN}`);
     console.log(`  Total rooms in memory: ${this.sockets.size}`);
+    console.log(`  Total rooms in DB: ${(await db.select().from(gameRooms)).length}`);
     
     return roomId;
   }
 
   async joinRoom(roomId: string, guestSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
-    console.log(`GameRoomManager.joinRoom called with: ${roomId} on instance: ${INSTANCE_ID}`);
+    const timestamp = new Date().toISOString();
+    console.log(`\n[${timestamp}] 🚪 JOIN ROOM REQUEST`);
+    console.log(`  Room ID: ${roomId}`);
+    console.log(`  Instance: ${INSTANCE_ID}`);
+    console.log(`  Guest socket state: ${guestSocket.readyState}`);
     
     try {
       // Check database for room
+      console.log(`📋 Querying database for room: ${roomId}`);
       const rooms = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
       
-      console.log('Database query result:', rooms.length > 0 ? 'Room found' : 'Room not found');
+      console.log(`  Query result: ${rooms.length > 0 ? '✅ Room found' : '❌ Room not found'}`);
       
       if (rooms.length === 0) {
-        console.log('Room not found in database:', roomId);
+        console.log(`❌ Room not found in database: ${roomId}`);
         // List all rooms for debugging
         const allRooms = await db.select().from(gameRooms);
-        console.log('Available rooms in DB:', allRooms.map(r => r.id).join(', '));
+        console.log(`  Available rooms in DB (${allRooms.length}):`);
+        allRooms.forEach(r => {
+          console.log(`    - ${r.id} (Instance: ${r.instanceId}, Guest: ${r.guestId ? 'Yes' : 'No'})`);
+        });
         return { success: false, error: 'Room not found' };
       }
 
       const room = rooms[0];
+      console.log(`  Room details:`);
+      console.log(`    Host ID: ${room.hostId}`);
+      console.log(`    Guest ID: ${room.guestId || 'None'}`);
+      console.log(`    Instance ID: ${room.instanceId}`);
+      console.log(`    Created: ${room.createdAt}`);
       
       if (room.guestId) {
-        console.log('Room is full');
+        console.log('❌ Room is full (already has a guest)');
         return { success: false, error: 'Room is full' };
       }
 
       const guestId = nanoid();
+      console.log(`  Generated guest ID: ${guestId}`);
 
       // Update database
+      console.log(`📝 Updating database with guest info...`);
       await db.update(gameRooms)
         .set({ 
           guestId,
           lastActivityAt: new Date().toISOString()
         })
         .where(eq(gameRooms.id, roomId));
+      console.log(`  ✅ Database updated`);
 
       // Store guest socket in memory
       const socketData = this.sockets.get(roomId);
+      console.log(`  Memory socket lookup: ${socketData ? 'Found' : 'Not found'}`);
+      
       if (socketData) {
         socketData.guestSocket = guestSocket;
+        console.log(`  ✅ Guest socket stored in memory`);
         
         // Notify host that guest joined
-        if (socketData.hostSocket.readyState === WebSocket.OPEN) {
+        if (socketData.hostSocket && socketData.hostSocket.readyState === WebSocket.OPEN) {
           socketData.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
-          console.log('Notified host in room:', roomId);
+          console.log(`  📤 Notified host that guest joined`);
+        } else {
+          console.log(`  ⚠️ Host socket not available (state: ${socketData.hostSocket?.readyState || 'null'})`);
         }
       } else {
         // Room exists in DB but host socket not on this instance
-        // This can happen with autoscale - store the guest socket anyway
-        console.log(`Room ${roomId} found in DB but host not on this instance. Storing guest socket.`);
+        console.log(`  ⚠️ Room ${roomId} found in DB but host not on this instance`);
+        console.log(`    This might be a cross-instance connection`);
+        console.log(`    Storing guest socket anyway`);
         this.sockets.set(roomId, { hostSocket: null as any, guestSocket });
       }
 
-      console.log('Join successful for room:', roomId);
+      console.log(`✅ Join successful for room: ${roomId}`);
+      console.log(`  Total rooms in memory: ${this.sockets.size}`);
       return { success: true };
     } catch (error) {
-      console.error('Error in joinRoom:', error);
+      console.error(`❌ Error in joinRoom:`, error);
+      console.error(`  Stack: ${(error as Error).stack}`);
       return { success: false, error: 'Internal error joining room' };
     }
   }

@@ -39,9 +39,15 @@ wss.on('connection', (ws: WebSocket, req) => {
   const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
   const userAgent = req.headers['user-agent'];
   const origin = req.headers['origin'];
-  console.log('Client connected to WebSocket from:', clientIp);
-  console.log('User-Agent:', userAgent);
-  console.log('Origin:', origin);
+  const timestamp = new Date().toISOString();
+  
+  console.log(`\n=== [${timestamp}] NEW WEBSOCKET CONNECTION ===`);
+  console.log(`Client IP: ${clientIp}`);
+  console.log(`User-Agent: ${userAgent}`);
+  console.log(`Origin: ${origin}`);
+  console.log(`Socket ID: ${ws.url || 'N/A'}`);
+  console.log(`Active connections: ${wss.clients.size}`);
+  console.log('============================================\n');
 
   // Setup ping/pong heartbeat to keep connection alive
   let isAlive = true;
@@ -71,31 +77,40 @@ wss.on('connection', (ws: WebSocket, req) => {
   }, 120000);
 
   ws.on('message', async (data: Buffer) => {
+    const timestamp = new Date().toISOString();
     try {
       const message: WebSocketMessage = JSON.parse(data.toString());
-      console.log('Received message:', message.type);
+      console.log(`\n[${timestamp}] WS Message: ${message.type}`);
 
       switch (message.type) {
         case 'create_room': {
+          console.log('\n=== CREATE ROOM REQUEST ===');
+          console.log(`Timestamp: ${timestamp}`);
+          console.log(`Client IP: ${clientIp}`);
+          console.log(`Active WS connections: ${wss.clients.size}`);
+          
           const roomId = await gameRoomManager.createRoom(ws);
-          console.log('Room created:', roomId);
+          console.log(`✅ Room created: ${roomId}`);
           ws.send(JSON.stringify({ 
             type: 'room_created', 
             roomId 
           }));
+          console.log(`📤 Sent room_created confirmation`);
+          console.log('=========================\n');
           break;
         }
 
         case 'join_room': {
           const { roomId } = message;
-          console.log('=== JOIN ROOM ATTEMPT ===');
-          console.log('Timestamp:', new Date().toISOString());
-          console.log('Requested room ID:', roomId);
-          console.log('Client IP:', clientIp);
-          console.log('WebSocket ready state:', ws.readyState);
+          console.log('\n=== JOIN ROOM ATTEMPT ===');
+          console.log(`Timestamp: ${timestamp}`);
+          console.log(`Requested room ID: ${roomId}`);
+          console.log(`Client IP: ${clientIp}`);
+          console.log(`WebSocket ready state: ${ws.readyState}`);
+          console.log(`Active WS connections: ${wss.clients.size}`);
           
           if (!roomId) {
-            console.log('ERROR: Room ID is required');
+            console.log('❌ ERROR: Room ID is required');
             ws.send(JSON.stringify({ 
               type: 'error', 
               message: 'Room ID is required' 
@@ -104,37 +119,42 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
 
           try {
+            console.log(`Calling gameRoomManager.joinRoom("${roomId}")...`);
             const result = await gameRoomManager.joinRoom(roomId, ws);
-            console.log('Join result:', JSON.stringify(result));
+            console.log(`Join result: ${JSON.stringify(result)}`);
             
             if (result.success) {
-              console.log('SUCCESS: Player joined room:', roomId);
+              console.log(`✅ SUCCESS: Player joined room: ${roomId}`);
               
               // Send confirmation to guest
               ws.send(JSON.stringify({ 
                 type: 'room_joined', 
                 roomId 
               }));
-              console.log('Sent room_joined to guest');
+              console.log('📤 Sent room_joined confirmation to guest');
 
               // Notify host that guest joined
               gameRoomManager.broadcastToRoom(roomId, {
                 type: 'player_joined'
               }, ws);
-              console.log('Notified host that guest joined');
+              console.log('📤 Notified host that guest joined');
+              console.log('=========================\n');
             } else {
-              console.log('FAILED: Could not join room:', result.error);
+              console.log(`❌ FAILED: Could not join room: ${result.error}`);
               ws.send(JSON.stringify({ 
                 type: 'error', 
                 message: result.error || 'Failed to join room' 
               }));
+              console.log('=========================\n');
             }
           } catch (error) {
-            console.error('EXCEPTION during join_room:', error);
+            console.error('❌ EXCEPTION during join_room:', error);
+            console.error('Stack trace:', (error as Error).stack);
             ws.send(JSON.stringify({ 
               type: 'error', 
               message: 'Server error during join' 
             }));
+            console.log('=========================\n');
           }
           break;
         }
@@ -187,18 +207,29 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
   });
 
-  ws.on('close', async () => {
-    console.log('Client disconnected from WebSocket');
+  ws.on('close', async (code, reason) => {
+    const timestamp = new Date().toISOString();
+    console.log(`\n[${timestamp}] ❌ CLIENT DISCONNECTED`);
+    console.log(`Close code: ${code}`);
+    console.log(`Close reason: ${reason.toString() || 'None'}`);
+    console.log(`Client IP: ${clientIp}`);
+    console.log(`Remaining connections: ${wss.clients.size - 1}`);
+    
     if (heartbeat) {
       clearInterval(heartbeat);
     }
     await gameRoomManager.removePlayer(ws);
+    console.log('=========================\n');
   });
 
   ws.on('error', (error) => {
-    console.error('WebSocket error:', error);
-    console.error('Error stack:', error.stack);
-    console.error('Client was:', clientIp);
+    const timestamp = new Date().toISOString();
+    console.error(`\n[${timestamp}] ❌ WEBSOCKET ERROR`);
+    console.error(`Error message: ${error.message}`);
+    console.error(`Error stack: ${error.stack}`);
+    console.error(`Client IP: ${clientIp}`);
+    console.error(`WebSocket state: ${ws.readyState}`);
+    console.error('=========================\n');
   });
 
   ws.on('unexpected-response', (req, res) => {

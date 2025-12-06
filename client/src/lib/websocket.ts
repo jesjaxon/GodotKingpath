@@ -22,19 +22,23 @@ export class GameWebSocket {
   }
 
   connect() {
+    const timestamp = new Date().toISOString();
+    
     // Don't create multiple connections
     if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
-      console.log('WebSocket already connected or connecting');
+      console.log(`[${timestamp}] ⚠️ WebSocket already connected or connecting (state: ${this.ws.readyState})`);
       return;
     }
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
 
-    console.log('Connecting to WebSocket:', wsUrl);
-    console.log('Current protocol:', window.location.protocol);
-    console.log('Current host:', window.location.host);
-    console.log('Browser:', navigator.userAgent);
+    console.log(`\n[${timestamp}] 🔌 CONNECTING TO WEBSOCKET`);
+    console.log(`  URL: ${wsUrl}`);
+    console.log(`  Protocol: ${window.location.protocol}`);
+    console.log(`  Host: ${window.location.host}`);
+    console.log(`  Browser: ${navigator.userAgent}`);
+    console.log('================================');
 
     try {
       this.ws = new WebSocket(wsUrl);
@@ -48,8 +52,11 @@ export class GameWebSocket {
       }, 30000); // 30 second timeout
 
       this.ws.onopen = () => {
+        const timestamp = new Date().toISOString();
         clearTimeout(connectionTimeout);
-        console.log('WebSocket connected successfully');
+        console.log(`\n[${timestamp}] ✅ WEBSOCKET CONNECTED`);
+        console.log(`  Ready state: ${this.ws?.readyState}`);
+        console.log('================================');
         this.reconnectAttempts = 0; // Reset on successful connection
         if (this.reconnectTimeout) {
           clearTimeout(this.reconnectTimeout);
@@ -65,19 +72,24 @@ export class GameWebSocket {
     }
 
     this.ws.onmessage = (event) => {
+      const timestamp = new Date().toISOString();
       this.resetHeartbeat(); // Reset heartbeat on any message
       try {
         const message = JSON.parse(event.data);
-        console.log('WebSocket received:', message.type);
+        console.log(`[${timestamp}] 📩 WS received: ${message.type}`, message);
         this.emit(message.type, message);
       } catch (error) {
-        console.error('Failed to parse WebSocket message:', error);
+        console.error(`[${timestamp}] ❌ Failed to parse WebSocket message:`, error);
+        console.error('  Raw data:', event.data);
       }
     };
 
     this.ws.onclose = (event) => {
-      console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
-      console.log('Close reason:', event.reason);
+      const timestamp = new Date().toISOString();
+      console.log(`\n[${timestamp}] ❌ WEBSOCKET DISCONNECTED`);
+      console.log(`  Code: ${event.code}`);
+      console.log(`  Clean: ${event.wasClean}`);
+      console.log(`  Reason: ${event.reason || 'None'}`);
       if (this.heartbeatTimeout) {
         clearTimeout(this.heartbeatTimeout);
       }
@@ -104,16 +116,20 @@ export class GameWebSocket {
     };
 
     this.ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-      console.log('WebSocket URL was:', wsUrl);
-      console.log('WebSocket readyState:', this.ws?.readyState);
-      console.log('Error type:', error.type);
-      console.log('Error target:', error.target);
+      const timestamp = new Date().toISOString();
+      console.error(`\n[${timestamp}] ❌ WEBSOCKET ERROR`);
+      console.error(`  URL: ${wsUrl}`);
+      console.error(`  ReadyState: ${this.ws?.readyState}`);
+      console.error(`  Error type: ${error.type}`);
+      console.error(`  Error:`, error);
+      console.error('================================');
       this.emit('error', { message: 'WebSocket connection error' });
     };
   }
 
   disconnect() {
+    const timestamp = new Date().toISOString();
+    console.log(`[${timestamp}] 🔌 Disconnecting WebSocket...`);
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
     }
@@ -123,12 +139,17 @@ export class GameWebSocket {
     if (this.ws) {
       this.ws.close();
       this.ws = null;
+      console.log('  ✅ WebSocket closed');
     }
   }
 
   send(type: string, data: any = {}) {
+    const timestamp = new Date().toISOString();
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      console.log(`[${timestamp}] 📤 Sending: ${type}`, data);
       this.ws.send(JSON.stringify({ type, ...data }));
+    } else {
+      console.warn(`[${timestamp}] ⚠️ Cannot send ${type} - WebSocket not open (state: ${this.ws?.readyState || 'null'})`);
     }
   }
 

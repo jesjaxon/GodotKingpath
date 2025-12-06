@@ -49,32 +49,12 @@ wss.on('connection', (ws: WebSocket, req) => {
   console.log(`Active connections: ${wss.clients.size}`);
   console.log('============================================\n');
 
-  // Setup ping/pong heartbeat to keep connection alive
-  let isAlive = true;
-  let missedPings = 0;
-  const MAX_MISSED_PINGS = 3;
-  
-  ws.on('pong', () => {
-    isAlive = true;
-    missedPings = 0;
-  });
-
-  // Send ping every 2 minutes to keep connection alive (very long interval for international connections)
+  // Setup heartbeat to keep connection alive - send ping message every 30 seconds
   const heartbeat = setInterval(() => {
-    if (!isAlive) {
-      missedPings++;
-      console.log(`Client missed ping ${missedPings}/${MAX_MISSED_PINGS}`);
-      
-      if (missedPings >= MAX_MISSED_PINGS) {
-        console.log('Client not responding to pings, terminating connection');
-        clearInterval(heartbeat);
-        ws.terminate();
-        return;
-      }
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'ping' }));
     }
-    isAlive = false;
-    ws.ping();
-  }, 120000);
+  }, 30000); // 30 seconds
 
   ws.on('message', async (data: Buffer) => {
     const timestamp = new Date().toISOString();
@@ -192,6 +172,17 @@ wss.on('connection', (ws: WebSocket, req) => {
               }));
             }
           }
+          break;
+        }
+
+        case 'ping': {
+          // Respond to ping with pong
+          ws.send(JSON.stringify({ type: 'pong' }));
+          break;
+        }
+
+        case 'pong': {
+          // Client acknowledged our ping
           break;
         }
 

@@ -14,11 +14,11 @@ export class GameWebSocket {
     if (this.heartbeatTimeout) {
       clearTimeout(this.heartbeatTimeout);
     }
-    // If we don't receive any message in 3 minutes, assume connection is dead (very long timeout for international connections)
+    // If we don't receive any message in 90 seconds, assume connection is dead
     this.heartbeatTimeout = setTimeout(() => {
       console.log('No heartbeat received, reconnecting...');
       this.ws?.close();
-    }, 180000);
+    }, 90000);
   }
 
   connect() {
@@ -76,6 +76,16 @@ export class GameWebSocket {
       this.resetHeartbeat(); // Reset heartbeat on any message
       try {
         const message = JSON.parse(event.data);
+        
+        // Handle ping/pong internally without logging
+        if (message.type === 'ping') {
+          this.ws?.send(JSON.stringify({ type: 'pong' }));
+          return;
+        }
+        if (message.type === 'pong') {
+          return; // Just reset heartbeat, already done above
+        }
+        
         console.log(`[${timestamp}] 📩 WS received: ${message.type}`, message);
         this.emit(message.type, message);
       } catch (error) {

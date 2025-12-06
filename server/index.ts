@@ -50,9 +50,12 @@ wss.on('connection', (ws: WebSocket, req) => {
   console.log('============================================\n');
 
   // Setup heartbeat to keep connection alive - send ping message every 30 seconds
-  const heartbeat = setInterval(() => {
+  let heartbeat: NodeJS.Timeout | null = null;
+  heartbeat = setInterval(() => {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'ping' }));
+    } else {
+      if (heartbeat) clearInterval(heartbeat);
     }
   }, 30000); // 30 seconds
 
@@ -208,6 +211,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     
     if (heartbeat) {
       clearInterval(heartbeat);
+      heartbeat = null;
     }
     await gameRoomManager.removePlayer(ws);
     console.log('=========================\n');

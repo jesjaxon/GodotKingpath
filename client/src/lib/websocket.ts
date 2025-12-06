@@ -24,10 +24,14 @@ export class GameWebSocket {
   connect() {
     const timestamp = new Date().toISOString();
     
-    // Don't create multiple connections
-    if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
-      console.log(`[${timestamp}] ⚠️ WebSocket already connected or connecting (state: ${this.ws.readyState})`);
-      return;
+    // Clean up existing connection first
+    if (this.ws) {
+      if (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN) {
+        console.log(`[${timestamp}] ⚠️ WebSocket already connected or connecting (state: ${this.ws.readyState})`);
+        return;
+      }
+      // Clean up old connection
+      this.ws = null;
     }
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -142,12 +146,22 @@ export class GameWebSocket {
     console.log(`[${timestamp}] 🔌 Disconnecting WebSocket...`);
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
     }
     if (this.heartbeatTimeout) {
       clearTimeout(this.heartbeatTimeout);
+      this.heartbeatTimeout = null;
     }
     if (this.ws) {
-      this.ws.close();
+      // Remove all event listeners to prevent memory leaks
+      this.ws.onopen = null;
+      this.ws.onclose = null;
+      this.ws.onerror = null;
+      this.ws.onmessage = null;
+      
+      if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
+        this.ws.close();
+      }
       this.ws = null;
       console.log('  ✅ WebSocket closed');
     }

@@ -201,3 +201,18 @@ export async function registerRoutes(
     }
   });
 
+  // Get leaderboard for a level
+  app.get("/api/leaderboard/:levelId", async (req, res) => {
+    try {
+      const { levelId } = req.params;
+      const scores = await storage.getLeaderboardScores(levelId);
+      res.json(scores);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    }
+  });
+
+  return httpServer;
+}
+

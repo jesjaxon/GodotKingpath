@@ -1,8 +1,7 @@
-
 import { WebSocket } from 'ws';
 import { nanoid } from 'nanoid';
 import { db } from './db';
-import { gameRooms } from '../shared/schema';
+import { gameRooms, roomMessages } from '../shared/schema';
 import { eq, and, lt, sql } from 'drizzle-orm';
 
 export interface GameRoomWithSockets {
@@ -13,7 +12,6 @@ export interface GameRoomWithSockets {
   guestSocket?: WebSocket;
 }
 
-// Word list for generating memorable room codes
 const WORDS = [
   'KNIGHT', 'BISHOP', 'ROOK', 'QUEEN', 'KING', 'PAWN', 'CASTLE', 'CHECK',
   'MATE', 'DRAGON', 'CROWN', 'SWORD', 'SHIELD', 'THRONE', 'GLORY', 'VICTORY',
@@ -22,40 +20,137 @@ const WORDS = [
   'EAGLE', 'HAWK', 'WOLF', 'BEAR', 'THUNDER', 'LIGHTNING', 'ARROW', 'BLADE'
 ];
 
-// Generate a unique instance ID for this server process
-const INSTANCE_ID = nanoid(8);
+export const INSTANCE_ID = nanoid(8);
+const STARTUP_TIME = new Date().toISOString();
+
+console.log(`\n========================================`);
+console.log(`🚀 SERVER INSTANCE STARTED`);
+console.log(`   Instance ID: ${INSTANCE_ID}`);
+console.log(`   Startup Time: ${STARTUP_TIME}`);
+console.log(`========================================\n`);
 
 class GameRoomManager {
-  // Store WebSocket connections in memory (these can't be in DB)
-  private sockets: Map<string, { hostSocket: WebSocket; guestSocket?: WebSocket }> = new Map();
+  private sockets: Map<string, { hostSocket?: WebSocket; guestSocket?: WebSocket; isHost: boolean }> = new Map();
   private cleanupInterval: NodeJS.Timeout;
+  private messagePollingInterval: NodeJS.Timeout;
 
   constructor() {
-    // Clean up old rooms from database every 2 minutes
     this.cleanupInterval = setInterval(() => {
       this.cleanupOldRooms();
     }, 120 * 1000);
+
+    this.messagePollingInterval = setInterval(() => {
+      this.pollForMessages();
+    }, 500);
+
+    console.log(`[${INSTANCE_ID}] GameRoomManager initialized with message polling`);
   }
 
   private async cleanupOldRooms() {
     try {
-      // Delete rooms older than 30 minutes with no guest
       const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
       await db.delete(gameRooms)
         .where(and(
-          eq(gameRooms.guestId, sql`NULL`),
+          sql`${gameRooms.guestId} IS NULL`,
           lt(gameRooms.createdAt, thirtyMinutesAgo)
         ));
-      
-      console.log('Cleaned up old rooms from database');
+
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      await db.delete(roomMessages)
+        .where(lt(roomMessages.createdAt, fiveMinutesAgo));
+
+      console.log(`[${INSTANCE_ID}] Cleaned up old rooms and messages`);
     } catch (error) {
-      console.error('Error cleaning up rooms:', error);
+      console.error(`[${INSTANCE_ID}] Error cleaning up:`, error);
+    }
+  }
+
+  private async pollForMessages() {
+    try {
+      const messages = await db.select()
+        .from(roomMessages)
+        .where(and(
+          eq(roomMessages.targetInstanceId, INSTANCE_ID),
+          eq(roomMessages.processed, false)
+        ));
+
+      for (const msg of messages) {
+        await this.handleRelayedMessage(msg.roomId, msg.messageType, msg.payload as any);
+        
+        await db.update(roomMessages)
+          .set({ processed: true })
+          .where(eq(roomMessages.id, msg.id));
+      }
+    } catch (error) {
+      // Silently fail on polling errors to avoid log spam
+    }
+  }
+
+  private async handleRelayedMessage(roomId: string, messageType: string, payload: any) {
+    const socketData = this.sockets.get(roomId);
+    if (!socketData) {
+      console.log(`[${INSTANCE_ID}] Received relay for room ${roomId} but no local socket`);
+      return;
+    }
+
+    console.log(`[${INSTANCE_ID}] 📨 Processing relayed message: ${messageType} for room ${roomId}`);
+
+    const message = JSON.stringify({ type: messageType, ...payload });
+
+    if (socketData.isHost && socketData.hostSocket?.readyState === WebSocket.OPEN) {
+      socketData.hostSocket.send(message);
+      console.log(`[${INSTANCE_ID}] Delivered to host socket`);
+    }
+    
+    if (!socketData.isHost && socketData.guestSocket?.readyState === WebSocket.OPEN) {
+      socketData.guestSocket.send(message);
+      console.log(`[${INSTANCE_ID}] Delivered to guest socket`);
+    }
+  }
+
+  async sendToRoom(roomId: string, messageType: string, payload: any, fromHost: boolean) {
+    console.log(`[${INSTANCE_ID}] 📤 sendToRoom: ${messageType} for ${roomId} (from ${fromHost ? 'host' : 'guest'})`);
+    
+    const rooms = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
+    if (rooms.length === 0) {
+      console.log(`[${INSTANCE_ID}] Room ${roomId} not found in database`);
+      return;
+    }
+
+    const room = rooms[0];
+    const targetInstanceId = fromHost ? room.guestInstanceId : room.hostInstanceId;
+
+    if (!targetInstanceId) {
+      console.log(`[${INSTANCE_ID}] No target instance for ${fromHost ? 'guest' : 'host'} in room ${roomId}`);
+      return;
+    }
+
+    if (targetInstanceId === INSTANCE_ID) {
+      const socketData = this.sockets.get(roomId);
+      if (socketData) {
+        const message = JSON.stringify({ type: messageType, ...payload });
+        if (fromHost && socketData.guestSocket?.readyState === WebSocket.OPEN) {
+          socketData.guestSocket.send(message);
+          console.log(`[${INSTANCE_ID}] Delivered locally to guest`);
+        } else if (!fromHost && socketData.hostSocket?.readyState === WebSocket.OPEN) {
+          socketData.hostSocket.send(message);
+          console.log(`[${INSTANCE_ID}] Delivered locally to host`);
+        }
+      }
+    } else {
+      console.log(`[${INSTANCE_ID}] 🌐 Relaying via database to instance ${targetInstanceId}`);
+      await db.insert(roomMessages).values({
+        roomId,
+        targetInstanceId,
+        messageType,
+        payload,
+      });
     }
   }
 
   async createRoom(hostSocket: WebSocket): Promise<string> {
     const timestamp = new Date().toISOString();
-    console.log(`\n[${timestamp}] 🎮 Creating new room...`);
+    console.log(`\n[${timestamp}] [${INSTANCE_ID}] 🎮 Creating new room...`);
     
     let roomId: string;
     let attempts = 0;
@@ -67,151 +162,142 @@ class GameRoomManager {
       attempts++;
 
       if (attempts > 1000) {
-        console.log(`⚠️ Failed to find unique room ID after 1000 attempts, using nanoid`);
         roomId = nanoid(8).toUpperCase();
         break;
       }
 
-      // Check if room exists in database
       const existing = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
       if (existing.length === 0) break;
     } while (true);
 
     const hostId = nanoid();
 
-    console.log(`📝 Storing room in database...`);
-    console.log(`  Room ID: ${roomId}`);
-    console.log(`  Host ID: ${hostId}`);
-    console.log(`  Instance: ${INSTANCE_ID}`);
-    
-    // Store in database with instance ID for sticky sessions
     await db.insert(gameRooms).values({
       id: roomId,
       hostId,
-      instanceId: INSTANCE_ID,
+      hostInstanceId: INSTANCE_ID,
     });
 
-    // Store socket in memory
-    this.sockets.set(roomId, { hostSocket });
+    this.sockets.set(roomId, { hostSocket, isHost: true });
 
-    console.log(`✅ Room created successfully`);
-    console.log(`  Host socket ready: ${hostSocket.readyState === WebSocket.OPEN}`);
-    console.log(`  Total rooms in memory: ${this.sockets.size}`);
-    console.log(`  Total rooms in DB: ${(await db.select().from(gameRooms)).length}`);
+    console.log(`[${INSTANCE_ID}] ✅ Room ${roomId} created`);
+    console.log(`   Host Instance: ${INSTANCE_ID}`);
+    console.log(`   Total local rooms: ${this.sockets.size}`);
     
     return roomId;
   }
 
   async joinRoom(roomId: string, guestSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
     const timestamp = new Date().toISOString();
-    console.log(`\n[${timestamp}] 🚪 JOIN ROOM REQUEST`);
-    console.log(`  Room ID: ${roomId}`);
-    console.log(`  Instance: ${INSTANCE_ID}`);
-    console.log(`  Guest socket state: ${guestSocket.readyState}`);
+    console.log(`\n[${timestamp}] [${INSTANCE_ID}] 🚪 JOIN ROOM: ${roomId}`);
     
     try {
-      // Check database for room
-      console.log(`📋 Querying database for room: ${roomId}`);
       const rooms = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
       
-      console.log(`  Query result: ${rooms.length > 0 ? '✅ Room found' : '❌ Room not found'}`);
-      
       if (rooms.length === 0) {
-        console.log(`❌ Room not found in database: ${roomId}`);
-        // List all rooms for debugging
+        console.log(`[${INSTANCE_ID}] ❌ Room ${roomId} not found in database`);
         const allRooms = await db.select().from(gameRooms);
-        console.log(`  Available rooms in DB (${allRooms.length}):`);
-        allRooms.forEach(r => {
-          console.log(`    - ${r.id} (Instance: ${r.instanceId}, Guest: ${r.guestId ? 'Yes' : 'No'})`);
-        });
+        console.log(`   Available rooms (${allRooms.length}): ${allRooms.map(r => r.id).join(', ') || 'none'}`);
         return { success: false, error: 'Room not found' };
       }
 
       const room = rooms[0];
-      console.log(`  Room details:`);
-      console.log(`    Host ID: ${room.hostId}`);
-      console.log(`    Guest ID: ${room.guestId || 'None'}`);
-      console.log(`    Instance ID: ${room.instanceId}`);
-      console.log(`    Created: ${room.createdAt}`);
+      console.log(`[${INSTANCE_ID}] 📋 Room found:`);
+      console.log(`   Host Instance: ${room.hostInstanceId}`);
+      console.log(`   Guest Instance: ${room.guestInstanceId || 'none'}`);
+      console.log(`   Has Guest: ${room.guestId ? 'yes' : 'no'}`);
       
       if (room.guestId) {
-        console.log('❌ Room is full (already has a guest)');
+        console.log(`[${INSTANCE_ID}] ❌ Room is full`);
         return { success: false, error: 'Room is full' };
       }
 
       const guestId = nanoid();
-      console.log(`  Generated guest ID: ${guestId}`);
 
-      // Update database
-      console.log(`📝 Updating database with guest info...`);
       await db.update(gameRooms)
         .set({ 
           guestId,
+          guestInstanceId: INSTANCE_ID,
           lastActivityAt: new Date().toISOString()
         })
         .where(eq(gameRooms.id, roomId));
-      console.log(`  ✅ Database updated`);
 
-      // Store guest socket in memory
-      const socketData = this.sockets.get(roomId);
-      console.log(`  Memory socket lookup: ${socketData ? 'Found' : 'Not found'}`);
-      
-      if (socketData) {
-        socketData.guestSocket = guestSocket;
-        console.log(`  ✅ Guest socket stored in memory`);
-        
-        // Notify host that guest joined
-        if (socketData.hostSocket && socketData.hostSocket.readyState === WebSocket.OPEN) {
-          socketData.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
-          console.log(`  📤 Notified host that guest joined`);
-        } else {
-          console.log(`  ⚠️ Host socket not available (state: ${socketData.hostSocket?.readyState || 'null'})`);
+      this.sockets.set(roomId, { guestSocket, isHost: false });
+
+      console.log(`[${INSTANCE_ID}] ✅ Guest joined room ${roomId}`);
+      console.log(`   Guest Instance: ${INSTANCE_ID}`);
+      console.log(`   Host Instance: ${room.hostInstanceId}`);
+
+      if (room.hostInstanceId === INSTANCE_ID) {
+        const hostSocketData = this.sockets.get(roomId);
+        if (hostSocketData?.hostSocket?.readyState === WebSocket.OPEN) {
+          hostSocketData.hostSocket.send(JSON.stringify({ type: 'player_joined' }));
+          console.log(`[${INSTANCE_ID}] 📤 Notified host locally`);
         }
-      } else {
-        // Room exists in DB but host socket not on this instance
-        console.log(`  ⚠️ Room ${roomId} found in DB but host not on this instance`);
-        console.log(`    This might be a cross-instance connection`);
-        console.log(`    Storing guest socket anyway`);
-        this.sockets.set(roomId, { hostSocket: null as any, guestSocket });
+      } else if (room.hostInstanceId) {
+        console.log(`[${INSTANCE_ID}] 🌐 Relaying player_joined to host instance ${room.hostInstanceId}`);
+        await db.insert(roomMessages).values({
+          roomId,
+          targetInstanceId: room.hostInstanceId,
+          messageType: 'player_joined',
+          payload: {},
+        });
       }
 
-      console.log(`✅ Join successful for room: ${roomId}`);
-      console.log(`  Total rooms in memory: ${this.sockets.size}`);
       return { success: true };
     } catch (error) {
-      console.error(`❌ Error in joinRoom:`, error);
-      console.error(`  Stack: ${(error as Error).stack}`);
+      console.error(`[${INSTANCE_ID}] ❌ Error in joinRoom:`, error);
       return { success: false, error: 'Internal error joining room' };
     }
   }
 
   async removePlayer(socket: WebSocket) {
-    for (const [roomId, socketData] of this.sockets.entries()) {
-      if (socketData.hostSocket === socket) {
-        // Host left - delete room from database
-        await db.delete(gameRooms).where(eq(gameRooms.id, roomId));
-        
-        // Notify guest
-        if (socketData.guestSocket && socketData.guestSocket.readyState === WebSocket.OPEN) {
-          socketData.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+    for (const [roomId, socketData] of Array.from(this.sockets.entries())) {
+      const isHostSocket = socketData.hostSocket === socket;
+      const isGuestSocket = socketData.guestSocket === socket;
+
+      if (isHostSocket || isGuestSocket) {
+        console.log(`[${INSTANCE_ID}] 👋 Player disconnected from room ${roomId} (${isHostSocket ? 'host' : 'guest'})`);
+
+        if (isHostSocket) {
+          await db.delete(gameRooms).where(eq(gameRooms.id, roomId));
+          
+          const room = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
+          if (room.length > 0 && room[0].guestInstanceId && room[0].guestInstanceId !== INSTANCE_ID) {
+            await db.insert(roomMessages).values({
+              roomId,
+              targetInstanceId: room[0].guestInstanceId,
+              messageType: 'opponent_disconnected',
+              payload: {},
+            });
+          }
+          
+          if (socketData.guestSocket?.readyState === WebSocket.OPEN) {
+            socketData.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+          }
+          
+          this.sockets.delete(roomId);
+        } else {
+          await db.update(gameRooms)
+            .set({ guestId: null, guestInstanceId: null })
+            .where(eq(gameRooms.id, roomId));
+          
+          const room = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
+          if (room.length > 0 && room[0].hostInstanceId && room[0].hostInstanceId !== INSTANCE_ID) {
+            await db.insert(roomMessages).values({
+              roomId,
+              targetInstanceId: room[0].hostInstanceId,
+              messageType: 'opponent_disconnected',
+              payload: {},
+            });
+          }
+          
+          if (socketData.hostSocket?.readyState === WebSocket.OPEN) {
+            socketData.hostSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+          }
+          
+          socketData.guestSocket = undefined;
         }
-        
-        this.sockets.delete(roomId);
-        console.log(`Host left room: ${roomId}. Room deleted from database.`);
-        break;
-      } else if (socketData.guestSocket === socket) {
-        // Guest left - update database
-        await db.update(gameRooms)
-          .set({ guestId: null })
-          .where(eq(gameRooms.id, roomId));
-        
-        // Notify host
-        if (socketData.hostSocket && socketData.hostSocket.readyState === WebSocket.OPEN) {
-          socketData.hostSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
-        }
-        
-        socketData.guestSocket = undefined;
-        console.log(`Guest left room: ${roomId}. Guest removed from database.`);
         break;
       }
     }
@@ -232,8 +318,58 @@ class GameRoomManager {
     }
   }
 
+  async relayGameMessage(roomId: string, message: any, fromSocket: WebSocket) {
+    const socketData = this.sockets.get(roomId);
+    if (!socketData) {
+      console.log(`[${INSTANCE_ID}] No local socket data for room ${roomId}`);
+      return;
+    }
+
+    const isFromHost = socketData.hostSocket === fromSocket;
+    const isFromGuest = socketData.guestSocket === fromSocket;
+
+    if (!isFromHost && !isFromGuest) {
+      console.log(`[${INSTANCE_ID}] Message from unknown socket for room ${roomId}`);
+      return;
+    }
+
+    console.log(`[${INSTANCE_ID}] 📨 Relaying ${message.type} from ${isFromHost ? 'host' : 'guest'}`);
+
+    const rooms = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId));
+    if (rooms.length === 0) return;
+
+    const room = rooms[0];
+    const targetInstanceId = isFromHost ? room.guestInstanceId : room.hostInstanceId;
+
+    if (!targetInstanceId) {
+      console.log(`[${INSTANCE_ID}] No target instance available`);
+      return;
+    }
+
+    if (targetInstanceId === INSTANCE_ID) {
+      const msg = JSON.stringify(message);
+      if (isFromHost && socketData.guestSocket?.readyState === WebSocket.OPEN) {
+        socketData.guestSocket.send(msg);
+      } else if (isFromGuest && socketData.hostSocket?.readyState === WebSocket.OPEN) {
+        socketData.hostSocket.send(msg);
+      }
+    } else {
+      await db.insert(roomMessages).values({
+        roomId,
+        targetInstanceId,
+        messageType: message.type,
+        payload: message,
+      });
+      console.log(`[${INSTANCE_ID}] 🌐 Message queued for instance ${targetInstanceId}`);
+    }
+  }
+
   getSockets() {
     return this.sockets;
+  }
+
+  getInstanceId() {
+    return INSTANCE_ID;
   }
 }
 

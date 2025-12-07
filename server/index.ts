@@ -4,7 +4,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { WebSocketServer, WebSocket } from "ws";
-import { gameRoomManager } from "./game-rooms";
+import { gameRoomManager, INSTANCE_ID } from "./game-rooms";
 
 interface WebSocketMessage {
   type: string;
@@ -20,16 +20,10 @@ const wss = new WebSocketServer({
   path: '/game-ws',
   clientTracking: true,
   perMessageDeflate: false,
-  // Very high timeouts for international connections (e.g., Hungary)
-  handshakeTimeout: 120000, // 2 minutes for very high latency
-  maxPayload: 100 * 1024 * 1024, // 100 MB
-  skipUTF8Validation: true, // Skip validation for performance
-  // Accept all origins for WebSocket connections
-  verifyClient: (info) => {
-    // Log all connection attempts
+  maxPayload: 100 * 1024 * 1024,
+  skipUTF8Validation: true,
+  verifyClient: (info: { origin?: string; req: { headers: Record<string, unknown> } }) => {
     console.log('WebSocket connection attempt from:', info.origin || 'unknown origin');
-    console.log('Request headers:', JSON.stringify(info.req.headers, null, 2));
-    // Accept all connections
     return true;
   }
 });
@@ -143,37 +137,33 @@ wss.on('connection', (ws: WebSocket, req) => {
         }
 
         case 'sync_state': {
-          // Only host can sync state
-          const room = Array.from(gameRoomManager.getSockets().values())
-            .find((r: any) => r.hostSocket === ws);
+          console.log(`[${INSTANCE_ID}] 📤 sync_state received`);
+          const roomEntry = Array.from(gameRoomManager.getSockets().entries())
+            .find(([, r]: any) => r.hostSocket === ws);
 
-          if (room) {
-            console.log('Host syncing state to guest');
-            // Send to guest only
-            if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
-              room.guestSocket.send(JSON.stringify({
-                type: 'game_state_sync',
-                state: message.state
-              }));
-            }
+          if (roomEntry) {
+            const [roomId] = roomEntry;
+            console.log(`[${INSTANCE_ID}] Relaying sync_state for room ${roomId}`);
+            await gameRoomManager.relayGameMessage(roomId, {
+              type: 'game_state_sync',
+              state: message.state
+            }, ws);
           }
           break;
         }
 
         case 'guest_move': {
-          // Guest sends move to host
-          const room = Array.from(gameRoomManager.getSockets().values())
-            .find((r: any) => r.guestSocket === ws);
+          console.log(`[${INSTANCE_ID}] 📤 guest_move received`);
+          const roomEntry = Array.from(gameRoomManager.getSockets().entries())
+            .find(([, r]: any) => r.guestSocket === ws);
 
-          if (room) {
-            console.log('Forwarding guest move to host');
-            // Send to host
-            if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-              room.hostSocket.send(JSON.stringify({
-                type: 'guest_move',
-                newState: message.newState
-              }));
-            }
+          if (roomEntry) {
+            const [roomId] = roomEntry;
+            console.log(`[${INSTANCE_ID}] Relaying guest_move for room ${roomId}`);
+            await gameRoomManager.relayGameMessage(roomId, {
+              type: 'guest_move',
+              newState: message.newState
+            }, ws);
           }
           break;
         }

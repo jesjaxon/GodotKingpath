@@ -1,8 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
+import { insertGameAttemptSchema, insertLevelSchema, gameRooms, roomMessages } from "@shared/schema";
 import { generateLevelName, calculateDifficulty } from "./level-names";
+import { INSTANCE_ID } from "./game-rooms";
+import { db } from "./db";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -199,17 +201,3 @@ export async function registerRoutes(
     }
   });
 
-  // Get leaderboard for a level
-  app.get("/api/leaderboard/:levelId", async (req, res) => {
-    try {
-      const { levelId } = req.params;
-      const scores = await storage.getLeaderboardForLevel(levelId);
-      res.json(scores);
-    } catch (error) {
-      console.error("Error fetching leaderboard:", error);
-      res.status(500).json({ error: "Failed to fetch leaderboard" });
-    }
-  });
-
-  return httpServer;
-}

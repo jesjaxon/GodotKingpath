@@ -185,14 +185,14 @@ export default function TwoPlayer() {
           let joinAttempts = 0;
           const maxAttempts = 120; // 2 minutes total for connection
           const maxJoinAttempts = 5; // Retry join 5 times
-
+          
           const autoJoinInterval = setInterval(() => {
             if (gameWebSocket.isConnected()) {
               if (joinAttempts < maxJoinAttempts) {
                 console.log(`Auto-joining room as guest (attempt ${joinAttempts + 1}/${maxJoinAttempts}):`, roomIdParam);
                 gameWebSocket.send('join_room', { roomId: roomIdParam });
                 joinAttempts++;
-
+                
                 // Stop retrying after we've sent the join request enough times
                 if (joinAttempts >= maxJoinAttempts) {
                   clearInterval(autoJoinInterval);
@@ -253,7 +253,7 @@ export default function TwoPlayer() {
       setIsHost(false);
       setMyPlayerNumber(2);
       setOpponentConnected(true);
-
+      
       // Clear the URL parameters to prevent re-joining on refresh
       const url = new URL(window.location.href);
       url.searchParams.delete('online');
@@ -381,37 +381,26 @@ export default function TwoPlayer() {
     gameWebSocket.send('sync_state', { state: syncState });
   };
 
+  const handleShowOnlineOptions = () => {
+    setShowOnlineDialog(true);
+  };
+
   const handleCreateRoom = () => {
-    console.log('=== CREATING ROOM ===');
+    console.log('Creating room...');
     setIsOnline(true);
-    setIsHost(true);
-    setMyPlayerNumber(1);
     setShowOnlineDialog(false);
 
-    // Always connect first
-    console.log('Initiating WebSocket connection...');
-    gameWebSocket.connect();
-
-    // Wait for connection with timeout
-    let attempts = 0;
-    const maxAttempts = 50; // 5 seconds max
-
     const tryCreateRoom = () => {
-      attempts++;
-      console.log(`Attempt ${attempts}/${maxAttempts} - WebSocket state: ${gameWebSocket.isConnected() ? 'CONNECTED' : 'NOT CONNECTED'}`);
-
       if (gameWebSocket.isConnected()) {
-        console.log('✅ Connected! Sending create_room message');
+        console.log('Sending create_room message');
         gameWebSocket.send('create_room', {});
-      } else if (attempts < maxAttempts) {
-        setTimeout(tryCreateRoom, 100);
       } else {
-        console.error('❌ Failed to connect after 5 seconds');
+        console.log('Waiting for connection...');
+        setTimeout(tryCreateRoom, 100);
       }
     };
 
-    // Start trying after a brief delay to let connection establish
-    setTimeout(tryCreateRoom, 200);
+    setTimeout(tryCreateRoom, 100);
   };
 
   const handleShowJoinDialog = () => {

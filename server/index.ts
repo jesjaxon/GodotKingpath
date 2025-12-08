@@ -4,7 +4,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { WebSocketServer, WebSocket } from "ws";
-import { gameRoomManager, INSTANCE_ID } from "./game-rooms";
+import { gameRoomManager } from "./game-rooms";
 
 interface WebSocketMessage {
   type: string;
@@ -20,12 +20,10 @@ const wss = new WebSocketServer({
   path: '/game-ws',
   clientTracking: true,
   perMessageDeflate: false,
-  maxPayload: 100 * 1024 * 1024,
-  skipUTF8Validation: true,
-  verifyClient: (info: { origin?: string; req: { headers: Record<string, unknown> } }) => {
-    console.log('WebSocket connection attempt from:', info.origin || 'unknown origin');
-    return true;
-  }
+  // Very high timeouts for international connections (e.g., Hungary)
+  handshakeTimeout: 120000, // 2 minutes for very high latency
+  maxPayload: 100 * 1024 * 1024, // 100 MB
+  skipUTF8Validation: true // Skip validation for performance
 });
 
 // Handle WebSocket connections
@@ -33,61 +31,64 @@ wss.on('connection', (ws: WebSocket, req) => {
   const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
   const userAgent = req.headers['user-agent'];
   const origin = req.headers['origin'];
-  const timestamp = new Date().toISOString();
+  console.log('Client connected to WebSocket from:', clientIp);
+  console.log('User-Agent:', userAgent);
+  console.log('Origin:', origin);
+
+  // Setup ping/pong heartbeat to keep connection alive
+  let isAlive = true;
+  let missedPings = 0;
+  const MAX_MISSED_PINGS = 3;
   
-  console.log(`\n=== [${timestamp}] NEW WEBSOCKET CONNECTION ===`);
-  console.log(`Client IP: ${clientIp}`);
-  console.log(`User-Agent: ${userAgent}`);
-  console.log(`Origin: ${origin}`);
-  console.log(`Socket ID: ${ws.url || 'N/A'}`);
-  console.log(`Active connections: ${wss.clients.size}`);
-  console.log('============================================\n');
+  ws.on('pong', () => {
+    isAlive = true;
+    missedPings = 0;
+  });
 
-  // Setup heartbeat to keep connection alive - send ping message every 30 seconds
-  let heartbeat: NodeJS.Timeout | null = null;
-  heartbeat = setInterval(() => {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'ping' }));
-    } else {
-      if (heartbeat) clearInterval(heartbeat);
+  // Send ping every 2 minutes to keep connection alive (very long interval for international connections)
+  const heartbeat = setInterval(() => {
+    if (!isAlive) {
+      missedPings++;
+      console.log(`Client missed ping ${missedPings}/${MAX_MISSED_PINGS}`);
+      
+      if (missedPings >= MAX_MISSED_PINGS) {
+        console.log('Client not responding to pings, terminating connection');
+        clearInterval(heartbeat);
+        ws.terminate();
+        return;
+      }
     }
-  }, 30000); // 30 seconds
+    isAlive = false;
+    ws.ping();
+  }, 120000);
 
-  ws.on('message', async (data: Buffer) => {
-    const timestamp = new Date().toISOString();
+  ws.on('message', (data: Buffer) => {
     try {
       const message: WebSocketMessage = JSON.parse(data.toString());
-      console.log(`\n[${timestamp}] WS Message: ${message.type}`);
+      console.log('Received message:', message.type);
 
       switch (message.type) {
         case 'create_room': {
-          console.log('\n=== CREATE ROOM REQUEST ===');
-          console.log(`Timestamp: ${timestamp}`);
-          console.log(`Client IP: ${clientIp}`);
-          console.log(`Active WS connections: ${wss.clients.size}`);
-          
-          const roomId = await gameRoomManager.createRoom(ws);
-          console.log(`✅ Room created: ${roomId}`);
+          const roomId = gameRoomManager.createRoom(ws);
+          console.log('Room created:', roomId);
           ws.send(JSON.stringify({ 
             type: 'room_created', 
             roomId 
           }));
-          console.log(`📤 Sent room_created confirmation`);
-          console.log('=========================\n');
           break;
         }
 
         case 'join_room': {
           const { roomId } = message;
-          console.log('\n=== JOIN ROOM ATTEMPT ===');
-          console.log(`Timestamp: ${timestamp}`);
-          console.log(`Requested room ID: ${roomId}`);
-          console.log(`Client IP: ${clientIp}`);
-          console.log(`WebSocket ready state: ${ws.readyState}`);
-          console.log(`Active WS connections: ${wss.clients.size}`);
+          console.log('=== JOIN ROOM ATTEMPT ===');
+          console.log('Timestamp:', new Date().toISOString());
+          console.log('Requested room ID:', roomId);
+          console.log('Client IP:', clientIp);
+          console.log('WebSocket ready state:', ws.readyState);
+          console.log('Available rooms:', Array.from(gameRoomManager.getRooms().keys()));
           
           if (!roomId) {
-            console.log('❌ ERROR: Room ID is required');
+            console.log('ERROR: Room ID is required');
             ws.send(JSON.stringify({ 
               type: 'error', 
               message: 'Room ID is required' 
@@ -96,86 +97,74 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
 
           try {
-            console.log(`Calling gameRoomManager.joinRoom("${roomId}")...`);
-            const result = await gameRoomManager.joinRoom(roomId, ws);
-            console.log(`Join result: ${JSON.stringify(result)}`);
+            const result = gameRoomManager.joinRoom(roomId, ws);
+            console.log('Join result:', JSON.stringify(result));
             
             if (result.success) {
-              console.log(`✅ SUCCESS: Player joined room: ${roomId}`);
+              console.log('SUCCESS: Player joined room:', roomId);
               
               // Send confirmation to guest
               ws.send(JSON.stringify({ 
                 type: 'room_joined', 
                 roomId 
               }));
-              console.log('📤 Sent room_joined confirmation to guest');
+              console.log('Sent room_joined to guest');
 
               // Notify host that guest joined
               gameRoomManager.broadcastToRoom(roomId, {
                 type: 'player_joined'
               }, ws);
-              console.log('📤 Notified host that guest joined');
-              console.log('=========================\n');
+              console.log('Notified host that guest joined');
             } else {
-              console.log(`❌ FAILED: Could not join room: ${result.error}`);
+              console.log('FAILED: Could not join room:', result.error);
               ws.send(JSON.stringify({ 
                 type: 'error', 
                 message: result.error || 'Failed to join room' 
               }));
-              console.log('=========================\n');
             }
           } catch (error) {
-            console.error('❌ EXCEPTION during join_room:', error);
-            console.error('Stack trace:', (error as Error).stack);
+            console.error('EXCEPTION during join_room:', error);
             ws.send(JSON.stringify({ 
               type: 'error', 
               message: 'Server error during join' 
             }));
-            console.log('=========================\n');
           }
           break;
         }
 
         case 'sync_state': {
-          console.log(`[${INSTANCE_ID}] 📤 sync_state received`);
-          const roomEntry = Array.from(gameRoomManager.getSockets().entries())
-            .find(([, r]: any) => r.hostSocket === ws);
+          // Only host can sync state
+          const room = Array.from(gameRoomManager.getRooms().values())
+            .find((r: any) => r.hostSocket === ws);
 
-          if (roomEntry) {
-            const [roomId] = roomEntry;
-            console.log(`[${INSTANCE_ID}] Relaying sync_state for room ${roomId}`);
-            await gameRoomManager.relayGameMessage(roomId, {
-              type: 'game_state_sync',
-              state: message.state
-            }, ws);
+          if (room) {
+            console.log('Host syncing state to guest');
+            // Send to guest only
+            if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
+              room.guestSocket.send(JSON.stringify({
+                type: 'game_state_sync',
+                state: message.state
+              }));
+            }
           }
           break;
         }
 
         case 'guest_move': {
-          console.log(`[${INSTANCE_ID}] 📤 guest_move received`);
-          const roomEntry = Array.from(gameRoomManager.getSockets().entries())
-            .find(([, r]: any) => r.guestSocket === ws);
+          // Guest sends move to host
+          const room = Array.from(gameRoomManager.getRooms().values())
+            .find((r: any) => r.guestSocket === ws);
 
-          if (roomEntry) {
-            const [roomId] = roomEntry;
-            console.log(`[${INSTANCE_ID}] Relaying guest_move for room ${roomId}`);
-            await gameRoomManager.relayGameMessage(roomId, {
-              type: 'guest_move',
-              newState: message.newState
-            }, ws);
+          if (room) {
+            console.log('Forwarding guest move to host');
+            // Send to host
+            if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
+              room.hostSocket.send(JSON.stringify({
+                type: 'guest_move',
+                newState: message.newState
+              }));
+            }
           }
-          break;
-        }
-
-        case 'ping': {
-          // Respond to ping with pong
-          ws.send(JSON.stringify({ type: 'pong' }));
-          break;
-        }
-
-        case 'pong': {
-          // Client acknowledged our ping
           break;
         }
 
@@ -191,35 +180,16 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
   });
 
-  ws.on('close', async (code, reason) => {
-    const timestamp = new Date().toISOString();
-    console.log(`\n[${timestamp}] ❌ CLIENT DISCONNECTED`);
-    console.log(`Close code: ${code}`);
-    console.log(`Close reason: ${reason.toString() || 'None'}`);
-    console.log(`Client IP: ${clientIp}`);
-    console.log(`Remaining connections: ${wss.clients.size - 1}`);
-    
+  ws.on('close', () => {
+    console.log('Client disconnected from WebSocket');
     if (heartbeat) {
       clearInterval(heartbeat);
-      heartbeat = null;
     }
-    await gameRoomManager.removePlayer(ws);
-    console.log('=========================\n');
+    gameRoomManager.removePlayer(ws);
   });
 
   ws.on('error', (error) => {
-    const timestamp = new Date().toISOString();
-    console.error(`\n[${timestamp}] ❌ WEBSOCKET ERROR`);
-    console.error(`Error message: ${error.message}`);
-    console.error(`Error stack: ${error.stack}`);
-    console.error(`Client IP: ${clientIp}`);
-    console.error(`WebSocket state: ${ws.readyState}`);
-    console.error('=========================\n');
-  });
-
-  ws.on('unexpected-response', (req, res) => {
-    console.error('WebSocket unexpected response:', res.statusCode, res.statusMessage);
-    console.error('Response headers:', res.headers);
+    console.error('WebSocket error:', error);
   });
 });
 

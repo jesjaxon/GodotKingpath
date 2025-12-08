@@ -68,18 +68,20 @@ export function generateLevelName(gridSize: number, optimalMoves: number, seed: 
 
   // Add difficulty grade based on optimal moves
   let grade: string;
-  if (optimalMoves < 8) {
+  if (optimalMoves < 20) {
     grade = "Beginner";
-  } else if (optimalMoves < 12) {
+  } else if (optimalMoves < 24) {
     grade = "Novice";
-  } else if (optimalMoves < 16) {
+  } else if (optimalMoves < 28) {
     grade = "Intermediate";
-  } else if (optimalMoves < 20) {
+  } else if (optimalMoves < 32) {
     grade = "Advanced";
-  } else if (optimalMoves < 25) {
+  } else if (optimalMoves < 36) {
     grade = "Expert";
-  } else {
+  } else if (optimalMoves < 40) {
     grade = "Master";
+  } else {
+    grade = "Grandmaster";
   }
 
   return `${adj} ${noun} ${suffix} (${grade})`;
@@ -88,9 +90,9 @@ export function generateLevelName(gridSize: number, optimalMoves: number, seed: 
 export function calculateDifficulty(gridSize: number, optimalMoves: number): number {
   // 1-5 difficulty rating based on optimal moves
   // Thresholds are calibrated for engaging difficulty progression
-  if (optimalMoves < 8) return 1;      // Very Easy: < 8 moves
-  if (optimalMoves < 12) return 2;     // Easy: 8-11 moves
-  if (optimalMoves < 16) return 3;     // Medium: 12-15 moves
-  if (optimalMoves < 20) return 4;     // Hard: 16-19 moves
-  return 5;                             // Very Hard: 20+ moves
+  if (optimalMoves < 20) return 1;      // Very Easy: < 20 moves (Beginner)
+  if (optimalMoves < 24) return 2;      // Easy: 20-23 moves (Novice)
+  if (optimalMoves < 28) return 3;      // Medium: 24-27 moves (Intermediate)
+  if (optimalMoves < 32) return 4;      // Hard: 28-31 moves (Advanced)
+  return 5;                              // Very Hard: 32+ moves (Expert+)
 }

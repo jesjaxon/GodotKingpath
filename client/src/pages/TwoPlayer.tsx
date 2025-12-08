@@ -510,9 +510,14 @@ export default function TwoPlayer() {
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentLastPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    // Validate move
-    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+    // In hardcore mode, allow moving to opponent's position even if it wouldn't normally be valid
+    const isCapturingOpponentKing = gameState.gameMode === 'hardcore' && 
+      to.row === opponentLastPos.row && to.col === opponentLastPos.col;
+
+    // Validate move (skip validation if capturing opponent king in hardcore mode)
+    if (!isCapturingOpponentKing && !isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
       console.log('Invalid move');
       return;
     }

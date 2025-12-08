@@ -66,11 +66,13 @@ export function generateLevelName(gridSize: number, optimalMoves: number, seed: 
     }
   }
 
-  // Add difficulty grade based on optimal moves (chess rating style)
+  // Add difficulty grade based on optimal moves
   let grade: string;
-  if (optimalMoves < 10) {
+  if (optimalMoves < 8) {
+    grade = "Beginner";
+  } else if (optimalMoves < 12) {
     grade = "Novice";
-  } else if (optimalMoves < 15) {
+  } else if (optimalMoves < 16) {
     grade = "Intermediate";
   } else if (optimalMoves < 20) {
     grade = "Advanced";
@@ -84,11 +86,11 @@ export function generateLevelName(gridSize: number, optimalMoves: number, seed: 
 }
 
 export function calculateDifficulty(gridSize: number, optimalMoves: number): number {
-  // 1-5 difficulty rating
-  const ratio = optimalMoves / (gridSize * gridSize);
-  if (ratio < 0.4) return 1;
-  if (ratio < 0.6) return 2;
-  if (ratio < 0.8) return 3;
-  if (ratio < 1.0) return 4;
-  return 5;
+  // 1-5 difficulty rating based on optimal moves
+  // Thresholds are calibrated for engaging difficulty progression
+  if (optimalMoves < 8) return 1;      // Very Easy: < 8 moves
+  if (optimalMoves < 12) return 2;     // Easy: 8-11 moves
+  if (optimalMoves < 16) return 3;     // Medium: 12-15 moves
+  if (optimalMoves < 20) return 4;     // Hard: 16-19 moves
+  return 5;                             // Very Hard: 20+ moves
 }

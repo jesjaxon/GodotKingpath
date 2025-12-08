@@ -4,7 +4,7 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { BoardState, Position, PieceType, solveBoard, generateBoard } from '@/lib/chess-logic';
+import { BoardState, Position, PieceType, solveBoard, generateBoard, generateBoardWithMoveCount } from '@/lib/chess-logic';
 import { ChessPiece } from '@/components/game/ChessPiece';
 import { ArrowLeft, Save, RotateCcw, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -54,74 +54,37 @@ export default function PuzzleCreator() {
   const handleRandomize = async () => {
     setIsGenerating(true);
     
-    // Determine target move range based on difficulty
-    let minMoves = 0;
-    let maxMoves = 0;
+    // Determine target move count based on difficulty (use middle of range)
+    let targetMoves = 0;
     
     switch (targetDifficulty) {
       case 1: // Beginner
-        minMoves = 16;
-        maxMoves = 19;
+        targetMoves = 17;
         break;
       case 2: // Novice
-        minMoves = 20;
-        maxMoves = 23;
+        targetMoves = 21;
         break;
       case 3: // Intermediate
-        minMoves = 24;
-        maxMoves = 27;
+        targetMoves = 25;
         break;
       case 4: // Advanced
-        minMoves = 28;
-        maxMoves = 31;
+        targetMoves = 29;
         break;
       case 5: // Expert+
-        minMoves = 32;
-        maxMoves = 40;
+        targetMoves = 35;
         break;
     }
     
     // Use setTimeout to prevent blocking the UI
     setTimeout(async () => {
       try {
-        let attempts = 0;
-        let bestBoard = null;
-        let bestResult = null;
-        let bestDiff = Infinity;
-        const maxAttempts = 15; // Reduced from 50 to prevent timeout
+        // Use backwards generation for more reliable results
+        const { board: generatedBoard } = generateBoardWithMoveCount(gridSize, targetMoves);
+        const startPos: Position = { row: gridSize - 1, col: 0 };
+        const result = solveBoard(generatedBoard, startPos);
         
-        while (attempts < maxAttempts) {
-          const { board: randomBoard } = generateBoard(gridSize);
-          const startPos: Position = { row: gridSize - 1, col: 0 };
-          const result = solveBoard(randomBoard, startPos);
-          
-          if (result) {
-            const moveCount = result.moves;
-            
-            // Check if this is within our target range
-            if (moveCount >= minMoves && moveCount <= maxMoves) {
-              bestBoard = randomBoard;
-              bestResult = result;
-              break;
-            }
-            
-            // Track the closest one in case we don't find a perfect match
-            const diff = Math.min(
-              Math.abs(moveCount - minMoves),
-              Math.abs(moveCount - maxMoves)
-            );
-            if (diff < bestDiff) {
-              bestDiff = diff;
-              bestBoard = randomBoard;
-              bestResult = result;
-            }
-          }
-          
-          attempts++;
-        }
-        
-        if (bestBoard && bestResult) {
-          setBoard(bestBoard);
+        if (result) {
+          setBoard(generatedBoard);
           
           // Generate a name for the board
           try {
@@ -131,9 +94,9 @@ export default function PuzzleCreator() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ 
                 gridSize, 
-                optimalMoves: bestResult.moves,
+                optimalMoves: result.moves,
                 seed,
-                boardState: bestBoard
+                boardState: generatedBoard
               })
             });
             const { name } = await nameRes.json();
@@ -142,7 +105,7 @@ export default function PuzzleCreator() {
             console.error('Failed to generate name:', error);
           }
         } else {
-          alert('Could not generate a puzzle matching that difficulty. Try again or choose a different difficulty.');
+          alert('Could not generate a puzzle. Please try again.');
         }
       } catch (error) {
         console.error('Error generating puzzle:', error);

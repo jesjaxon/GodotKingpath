@@ -303,6 +303,122 @@ const TARGET_MOVES: Record<number, number> = {
   9: 16,  // 81 tiles, target ~16 moves
 };
 
+// Generate a board backwards from solution with target move count
+function generateBoardBackwards(size: number, targetMoves: number): BoardState {
+  const startRow = size - 1;
+  const startCol = 0;
+  
+  // Initialize empty board
+  const board: BoardState = [];
+  for (let r = 0; r < size; r++) {
+    const row: Tile[] = [];
+    for (let c = 0; c < size; c++) {
+      row.push({
+        row: r,
+        col: c,
+        type: 'K',
+        isKing: false,
+      });
+    }
+    board.push(row);
+  }
+
+  // Set start position
+  board[startRow][startCol].type = 'K';
+  board[startRow][startCol].isKing = true;
+
+  // Generate a path with approximately targetMoves
+  const path: Position[] = [{ row: startRow, col: startCol }];
+  let current = { row: startRow, col: startCol };
+  
+  // Available piece types with strategic distribution
+  const piecePool: PieceType[] = ['Q', 'R', 'B', 'N', 'P', 'Q', 'R', 'B'];
+  
+  // Build path by selecting strategic moves
+  while (path.length < targetMoves) {
+    const possibleMoves: Position[] = [];
+    
+    // Try to find moves that reach new areas
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (r === current.row && c === current.col) continue;
+        
+        // Prefer moves that are not already in path
+        const alreadyInPath = path.some(p => p.row === r && p.col === c);
+        if (!alreadyInPath) {
+          possibleMoves.push({ row: r, col: c });
+        }
+      }
+    }
+    
+    if (possibleMoves.length === 0) break;
+    
+    // Pick a move that's reachable by some piece and creates interesting gameplay
+    const move = possibleMoves[Math.floor(Math.random() * Math.min(5, possibleMoves.length))];
+    path.push(move);
+    current = move;
+  }
+
+  // Now place pieces along the path
+  for (let i = 0; i < path.length - 1; i++) {
+    const from = path[i];
+    const to = path[i + 1];
+    
+    // Find pieces that can make this move
+    const validPieces = getPiecesForMove(from, to);
+    
+    if (validPieces.length > 0) {
+      // Pick a piece (prefer variety)
+      const piece = validPieces[Math.floor(Math.random() * validPieces.length)];
+      board[to.row][to.col].type = piece;
+    } else {
+      // Fallback to Queen (can reach anywhere)
+      board[to.row][to.col].type = 'Q';
+    }
+  }
+
+  // Fill remaining empty tiles with varied pieces
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (r === startRow && c === startCol) continue;
+      
+      const alreadySet = path.some(p => p.row === r && p.col === c);
+      if (!alreadySet) {
+        // Use strategic placement for non-path tiles
+        let piece: PieceType;
+        
+        if (r === 0) {
+          piece = c % 2 === 0 ? 'R' : 'B';
+        } else if (c === 0 || c === size - 1) {
+          piece = r % 3 === 0 ? 'R' : r % 3 === 1 ? 'B' : 'P';
+        } else if (r > 0 && (r + c) % 4 === 0) {
+          piece = 'P';
+        } else {
+          const hash = (r * 7 + c * 11) % 5;
+          piece = ['R', 'B', 'Q', 'N', 'P'][hash] as PieceType;
+        }
+        
+        // Avoid 3 in a row
+        if (wouldCreateThreeInARow(board, r, c, piece, size)) {
+          const altPieces: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
+          for (const altPiece of altPieces) {
+            if (altPiece === piece) continue;
+            if (r === 0 && altPiece === 'P') continue;
+            if (!wouldCreateThreeInARow(board, r, c, altPiece, size)) {
+              piece = altPiece;
+              break;
+            }
+          }
+        }
+        
+        board[r][c].type = piece;
+      }
+    }
+  }
+
+  return board;
+}
+
 export function generateBoard(size: number = 6): { board: BoardState; startPos: Position } {
   const startRow = size - 1;
   const startCol = 0;
@@ -342,6 +458,28 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   }
 
   return { board: bestBoard, startPos };
+}
+
+// Generate board with specific target move count using backwards generation
+export function generateBoardWithMoveCount(size: number, targetMoves: number): { board: BoardState; startPos: Position } {
+  const startRow = size - 1;
+  const startCol = 0;
+  const startPos = { row: startRow, col: startCol };
+  
+  // Try backwards generation a few times
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const board = generateBoardBackwards(size, targetMoves);
+    
+    // Verify it's solvable and close to target
+    const solution = solveBoard(board, startPos);
+    
+    if (solution && Math.abs(solution.moves - targetMoves) <= 3) {
+      return { board, startPos };
+    }
+  }
+  
+  // Fallback to regular generation
+  return generateBoard(size);
 }
 
 // Generate a creative board layout that's guaranteed to be solvable

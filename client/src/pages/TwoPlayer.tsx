@@ -863,13 +863,20 @@ export default function TwoPlayer() {
                     const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
                     
-                    // In hardcore mode, allow clicking opponent's king position if it's a valid move
-                    const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
-                    const canClickOpponentInHardcore = gameState.gameMode === 'hardcore' && isOpponentKing && validMoves.has(`${r},${c}`);
+                    // Determine if this is a valid move
+                    let isValid = validMoves.has(`${r},${c}`);
                     
-                    // Valid if in validMoves AND not your own position (but allow opponent position in hardcore)
-                    const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
-                    const isValid = validMoves.has(`${r},${c}`) && (!isOwnPosition || canClickOpponentInHardcore);
+                    // In non-hardcore modes, exclude both player positions
+                    if (gameState.gameMode !== 'hardcore') {
+                      isValid = isValid && !isP1 && !isP2;
+                    } else {
+                      // In hardcore mode, allow clicking opponent's king if it's a valid move
+                      const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
+                      const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
+                      
+                      // Don't allow clicking your own position, but do allow opponent's position
+                      isValid = isValid && !isOwnPosition;
+                    }
                     
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);

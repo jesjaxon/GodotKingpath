@@ -593,9 +593,6 @@ export default function TwoPlayer() {
 
     let gameWinner: Player | null = null;
     
-    // Get current game mode from state
-    const currentGameMode = gameState.gameMode || 'conquest';
-    
     // Hardcore mode: Check if king was captured on their last position
     if (currentGameMode === 'hardcore') {
       const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;

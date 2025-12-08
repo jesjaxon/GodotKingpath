@@ -218,7 +218,7 @@ export default function TwoPlayer() {
   }, []);
 
   useEffect(() => {
-    startNewGame();
+    startNewGame(gameMode);
 
     return () => {
       if (isOnline) {
@@ -345,7 +345,7 @@ export default function TwoPlayer() {
     };
   }, [isOnline, isHost]);
 
-  const startNewGame = () => {
+  const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);
     const newState: TwoPlayerState = {
       board,
@@ -358,12 +358,14 @@ export default function TwoPlayer() {
       player2Moves: 0,
       player1Converted: new Set(['0,0']),
       player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
-      gameMode: gameMode
+      gameMode: selectedMode
     };
 
     setGameState(newState);
+    setGameMode(selectedMode);
     setWinner(null);
     setShowWinDialog(false);
+    setShowRulesDialog(false);
 
     // If online and host, sync to guest
     if (isOnline && isHost && roomId && opponentConnected) {
@@ -748,13 +750,6 @@ export default function TwoPlayer() {
               <Button 
                 variant="outline" 
                 onClick={() => setShowRulesDialog(true)}
-                className="border-primary text-primary hover:bg-primary/10"
-              >
-                Rules
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={startNewGame}
                 disabled={isOnline && !opponentConnected}
                 className="border-primary text-primary hover:bg-primary/10"
               >
@@ -907,12 +902,12 @@ export default function TwoPlayer() {
         </div>
       </div>
 
-      {/* Rules Dialog */}
+      {/* Rules Dialog - New Game Mode Selection */}
       <Dialog open={showRulesDialog} onOpenChange={setShowRulesDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary">
-              Game Rules
+              Start New Game
             </DialogTitle>
             <DialogDescription className="text-center text-accent pt-2">
               Choose your game mode
@@ -920,16 +915,8 @@ export default function TwoPlayer() {
           </DialogHeader>
           <div className="space-y-3 py-4">
             <button
-              onClick={() => {
-                setGameMode('casual');
-                setShowRulesDialog(false);
-              }}
-              className={cn(
-                "w-full p-4 rounded-lg border-2 transition-all text-left",
-                gameMode === 'casual' 
-                  ? "border-primary bg-primary/20" 
-                  : "border-border/50 bg-background/50 hover:border-primary/50"
-              )}
+              onClick={() => startNewGame('casual')}
+              className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">🕊️ Casual Mode</div>
               <div className="text-sm text-accent">
@@ -938,16 +925,8 @@ export default function TwoPlayer() {
             </button>
 
             <button
-              onClick={() => {
-                setGameMode('conquest');
-                setShowRulesDialog(false);
-              }}
-              className={cn(
-                "w-full p-4 rounded-lg border-2 transition-all text-left",
-                gameMode === 'conquest' 
-                  ? "border-primary bg-primary/20" 
-                  : "border-border/50 bg-background/50 hover:border-primary/50"
-              )}
+              onClick={() => startNewGame('conquest')}
+              className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">⚔️ Conquest Mode</div>
               <div className="text-sm text-accent">
@@ -956,27 +935,14 @@ export default function TwoPlayer() {
             </button>
 
             <button
-              onClick={() => {
-                setGameMode('hardcore');
-                setShowRulesDialog(false);
-              }}
-              className={cn(
-                "w-full p-4 rounded-lg border-2 transition-all text-left",
-                gameMode === 'hardcore' 
-                  ? "border-primary bg-primary/20" 
-                  : "border-border/50 bg-background/50 hover:border-primary/50"
-              )}
+              onClick={() => startNewGame('hardcore')}
+              className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">💀 Hardcore Mode</div>
               <div className="text-sm text-accent">
                 Conquest rules + if your king's last position is captured, you lose immediately!
               </div>
             </button>
-          </div>
-          <div className="text-center text-xs text-accent/70 pt-2">
-            Current mode: <span className="font-bold text-primary">
-              {gameMode === 'casual' ? '🕊️ Casual' : gameMode === 'conquest' ? '⚔️ Conquest' : '💀 Hardcore'}
-            </span>
           </div>
         </DialogContent>
       </Dialog>
@@ -1078,7 +1044,7 @@ export default function TwoPlayer() {
           </DialogHeader>
 
           <DialogFooter className="sm:justify-center gap-2">
-            <Button onClick={startNewGame} className="bg-primary text-primary-foreground">
+            <Button onClick={() => startNewGame(gameMode)} className="bg-primary text-primary-foreground">
               Play Again
             </Button>
             <Button onClick={() => setLocation('/')} variant="outline">

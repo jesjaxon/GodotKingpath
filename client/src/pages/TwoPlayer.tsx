@@ -525,6 +525,9 @@ export default function TwoPlayer() {
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
     
+    // Get current game mode from state
+    const currentGameMode = gameState.gameMode || 'conquest';
+    
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
       
@@ -533,7 +536,7 @@ export default function TwoPlayer() {
         player1Converted.add(key);
         
         // Only remove from opponent in Conquest and Hardcore modes
-        if (gameState.gameMode === 'conquest' || gameState.gameMode === 'hardcore') {
+        if (currentGameMode === 'conquest' || currentGameMode === 'hardcore') {
           player2Converted.delete(key);
         }
       } else {
@@ -541,7 +544,7 @@ export default function TwoPlayer() {
         player2Converted.add(key);
         
         // Only remove from opponent in Conquest and Hardcore modes
-        if (gameState.gameMode === 'conquest' || gameState.gameMode === 'hardcore') {
+        if (currentGameMode === 'conquest' || currentGameMode === 'hardcore') {
           player1Converted.delete(key);
         }
       }
@@ -590,8 +593,11 @@ export default function TwoPlayer() {
 
     let gameWinner: Player | null = null;
     
+    // Get current game mode from state
+    const currentGameMode = gameState.gameMode || 'conquest';
+    
     // Hardcore mode: Check if king was captured on their last position
-    if (gameState.gameMode === 'hardcore') {
+    if (currentGameMode === 'hardcore') {
       const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
       const opponentPosKey = `${opponentPos.row},${opponentPos.col}`;
       

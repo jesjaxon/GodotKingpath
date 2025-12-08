@@ -19,6 +19,7 @@ export default function PuzzleCreator() {
   const [selectedPiece, setSelectedPiece] = useState<PieceType>('Q');
   const [puzzleName, setPuzzleName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [targetDifficulty, setTargetDifficulty] = useState<number>(3);
 
   function createEmptyBoard(size: number): BoardState {
@@ -51,6 +52,8 @@ export default function PuzzleCreator() {
   };
 
   const handleRandomize = async () => {
+    setIsGenerating(true);
+    
     // Determine target move range based on difficulty
     let minMoves = 0;
     let maxMoves = 0;
@@ -78,64 +81,76 @@ export default function PuzzleCreator() {
         break;
     }
     
-    // Try to generate a board matching the difficulty
-    let attempts = 0;
-    let bestBoard = null;
-    let bestResult = null;
-    let bestDiff = Infinity;
-    
-    while (attempts < 50) {
-      const { board: randomBoard } = generateBoard(gridSize);
-      const startPos: Position = { row: gridSize - 1, col: 0 };
-      const result = solveBoard(randomBoard, startPos);
-      
-      if (result) {
-        const moveCount = result.moves;
-        
-        // Check if this is within our target range
-        if (moveCount >= minMoves && moveCount <= maxMoves) {
-          bestBoard = randomBoard;
-          bestResult = result;
-          break;
-        }
-        
-        // Track the closest one in case we don't find a perfect match
-        const diff = Math.min(
-          Math.abs(moveCount - minMoves),
-          Math.abs(moveCount - maxMoves)
-        );
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestBoard = randomBoard;
-          bestResult = result;
-        }
-      }
-      
-      attempts++;
-    }
-    
-    if (bestBoard && bestResult) {
-      setBoard(bestBoard);
-      
-      // Generate a name for the board
+    // Use setTimeout to prevent blocking the UI
+    setTimeout(async () => {
       try {
-        const seed = Date.now();
-        const nameRes = await fetch('/api/levels/generate-name', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            gridSize, 
-            optimalMoves: bestResult.moves,
-            seed,
-            boardState: bestBoard
-          })
-        });
-        const { name } = await nameRes.json();
-        setPuzzleName(name);
+        let attempts = 0;
+        let bestBoard = null;
+        let bestResult = null;
+        let bestDiff = Infinity;
+        const maxAttempts = 15; // Reduced from 50 to prevent timeout
+        
+        while (attempts < maxAttempts) {
+          const { board: randomBoard } = generateBoard(gridSize);
+          const startPos: Position = { row: gridSize - 1, col: 0 };
+          const result = solveBoard(randomBoard, startPos);
+          
+          if (result) {
+            const moveCount = result.moves;
+            
+            // Check if this is within our target range
+            if (moveCount >= minMoves && moveCount <= maxMoves) {
+              bestBoard = randomBoard;
+              bestResult = result;
+              break;
+            }
+            
+            // Track the closest one in case we don't find a perfect match
+            const diff = Math.min(
+              Math.abs(moveCount - minMoves),
+              Math.abs(moveCount - maxMoves)
+            );
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestBoard = randomBoard;
+              bestResult = result;
+            }
+          }
+          
+          attempts++;
+        }
+        
+        if (bestBoard && bestResult) {
+          setBoard(bestBoard);
+          
+          // Generate a name for the board
+          try {
+            const seed = Date.now();
+            const nameRes = await fetch('/api/levels/generate-name', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                gridSize, 
+                optimalMoves: bestResult.moves,
+                seed,
+                boardState: bestBoard
+              })
+            });
+            const { name } = await nameRes.json();
+            setPuzzleName(name);
+          } catch (error) {
+            console.error('Failed to generate name:', error);
+          }
+        } else {
+          alert('Could not generate a puzzle matching that difficulty. Try again or choose a different difficulty.');
+        }
       } catch (error) {
-        console.error('Failed to generate name:', error);
+        console.error('Error generating puzzle:', error);
+        alert('Error generating puzzle. Please try again.');
+      } finally {
+        setIsGenerating(false);
       }
-    }
+    }, 0);
   };
 
   const handleSave = async () => {
@@ -357,11 +372,12 @@ export default function PuzzleCreator() {
               <div className="space-y-2">
                 <Button 
                   onClick={handleRandomize}
+                  disabled={isGenerating}
                   variant="outline"
                   className="w-full border-primary text-primary hover:bg-primary/10"
                 >
-                  <RotateCcw className="w-4 h-4 mr-2" />
-                  Generate Random
+                  <RotateCcw className={cn("w-4 h-4 mr-2", isGenerating && "animate-spin")} />
+                  {isGenerating ? 'Generating...' : 'Generate Random'}
                 </Button>
                 <Button 
                   onClick={handleTest}

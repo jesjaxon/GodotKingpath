@@ -519,22 +519,22 @@ export default function TwoPlayer() {
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    // Hardcore mode specific checks
+    // Hardcore mode: Check if clicking directly on opponent king
     const isDirectKingCapture = gameState.gameMode === 'hardcore' &&
       to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move (allow capturing opponent king in hardcore mode even if not normally valid)
-    if (!isDirectKingCapture) {
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-        console.log('Invalid move');
-        return;
-      }
-    } else {
-      console.log('Hardcore mode: Moving to capture opponent king at', opponentPos);
+    // Validate move - in hardcore mode, allow direct king capture regardless of normal move rules
+    if (!isDirectKingCapture && !isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+      console.log('Invalid move');
+      return;
     }
 
-    // Check if any tile in the path IS the opponent's king position
-    const path = getPath(currentPos, to, currentAbility);
+    if (isDirectKingCapture) {
+      console.log('Hardcore mode: Direct capture of opponent king at', opponentPos);
+    }
+
+    // Check if any tile in the path IS the opponent's king position (for non-direct captures)
+    const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
     let capturedOpponentKingInPath = false;
     if (gameState.gameMode === 'hardcore' && !isDirectKingCapture) {
       for (const pos of path) {

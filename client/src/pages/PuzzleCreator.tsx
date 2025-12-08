@@ -49,9 +49,33 @@ export default function PuzzleCreator() {
     setPuzzleName('');
   };
 
-  const handleRandomize = () => {
+  const handleRandomize = async () => {
     const { board: randomBoard } = generateBoard(gridSize);
     setBoard(randomBoard);
+    
+    // Generate a name for the random board
+    try {
+      const startPos: Position = { row: gridSize - 1, col: 0 };
+      const result = solveBoard(randomBoard, startPos);
+      
+      if (result) {
+        const seed = Date.now();
+        const nameRes = await fetch('/api/levels/generate-name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            gridSize, 
+            optimalMoves: result.moves,
+            seed,
+            boardState: randomBoard
+          })
+        });
+        const { name } = await nameRes.json();
+        setPuzzleName(name);
+      }
+    } catch (error) {
+      console.error('Failed to generate name:', error);
+    }
   };
 
   const handleSave = async () => {

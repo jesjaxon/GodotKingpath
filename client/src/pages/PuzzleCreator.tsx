@@ -4,7 +4,7 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { BoardState, Position, PieceType, solveBoard } from '@/lib/chess-logic';
+import { BoardState, Position, PieceType, solveBoard, generateBoard } from '@/lib/chess-logic';
 import { ChessPiece } from '@/components/game/ChessPiece';
 import { ArrowLeft, Save, RotateCcw, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -47,6 +47,11 @@ export default function PuzzleCreator() {
   const handleReset = () => {
     setBoard(createEmptyBoard(gridSize));
     setPuzzleName('');
+  };
+
+  const handleRandomize = () => {
+    const { board: randomBoard } = generateBoard(gridSize);
+    setBoard(randomBoard);
   };
 
   const handleSave = async () => {
@@ -198,7 +203,7 @@ export default function PuzzleCreator() {
               <h2 className="text-lg font-bold text-primary mb-3">Puzzle Details</h2>
               <div className="space-y-3">
                 <div>
-                  <label className="text-sm text-accent mb-1 block">Puzzle Name</label>
+                  <label className="text-sm text-primary mb-1 block">Puzzle Name</label>
                   <Input
                     value={puzzleName}
                     onChange={(e) => setPuzzleName(e.target.value)}
@@ -227,7 +232,7 @@ export default function PuzzleCreator() {
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-accent/70 mt-2">
+              <p className="text-xs text-primary/70 mt-2">
                 Click a piece type, then click board tiles to place it
               </p>
             </Card>
@@ -236,9 +241,17 @@ export default function PuzzleCreator() {
               <h2 className="text-lg font-bold text-primary mb-3">Actions</h2>
               <div className="space-y-2">
                 <Button 
+                  onClick={handleRandomize}
+                  variant="outline"
+                  className="w-full border-primary text-primary hover:bg-primary/10"
+                >
+                  <RotateCcw className="w-4 h-4 mr-2" />
+                  Generate Random
+                </Button>
+                <Button 
                   onClick={handleTest}
                   variant="outline"
-                  className="w-full border-accent text-accent hover:bg-accent/10"
+                  className="w-full border-primary text-primary hover:bg-primary/10"
                 >
                   <Play className="w-4 h-4 mr-2" />
                   Test Solvability
@@ -246,10 +259,10 @@ export default function PuzzleCreator() {
                 <Button 
                   onClick={handleReset}
                   variant="outline"
-                  className="w-full border-secondary text-secondary hover:bg-secondary/10"
+                  className="w-full border-primary text-primary hover:bg-primary/10"
                 >
                   <RotateCcw className="w-4 h-4 mr-2" />
-                  Reset Board
+                  Clear Board
                 </Button>
                 <Button 
                   onClick={handleSave}
@@ -262,8 +275,8 @@ export default function PuzzleCreator() {
               </div>
             </Card>
 
-            <div className="text-xs text-accent/50 bg-background/30 p-3 rounded-lg">
-              <p className="font-bold mb-1">Instructions:</p>
+            <div className="text-xs text-primary/50 bg-background/30 p-3 rounded-lg">
+              <p className="font-bold mb-1 text-primary">Instructions:</p>
               <ul className="list-disc list-inside space-y-1">
                 <li>King (bottom-left) is your start position</li>
                 <li>Select a piece type above</li>

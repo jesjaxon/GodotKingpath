@@ -9,7 +9,7 @@ export default function Home() {
   const [, setLocation] = useLocation();
 
   return (
-    <div 
+    <div
       className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background text-foreground relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
@@ -21,7 +21,7 @@ export default function Home() {
       <div className="absolute inset-0 bg-gradient-to-b from-background/90 via-background/95 to-background pointer-events-none" />
 
       <div className="relative z-10 max-w-3xl w-full flex flex-col items-center text-center space-y-8 animate-in fade-in zoom-in duration-700">
-        
+
         <div className="space-y-4">
           <div className="inline-flex items-center justify-center p-4 rounded-full bg-primary/10 border border-primary/20 mb-4 ring-1 ring-primary/30 shadow-[0_0_30px_rgba(234,179,8,0.2)]">
             <Crown className="w-16 h-16 text-primary" />
@@ -35,17 +35,17 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-4xl text-left">
-          <FeatureCard 
+          <FeatureCard
             icon={<MousePointerClick className="w-6 h-6 text-accent" />}
             title="Move & Convert"
             desc="Every tile you pass converts to a King. Fill the board to win."
           />
-          <FeatureCard 
+          <FeatureCard
             icon={<Zap className="w-6 h-6 text-accent" />}
             title="Adopt Abilities"
             desc="Your movement changes based on the piece you land on."
           />
-          <FeatureCard 
+          <FeatureCard
             icon={<Shield className="w-6 h-6 text-accent" />}
             title="Strategic Reset"
             desc="Landing on a King resets you to standard movement."
@@ -53,8 +53,8 @@ export default function Home() {
         </div>
 
         <div className="pt-8">
-          <Button 
-            size="lg" 
+          <Button
+            size="lg"
             onClick={() => setLocation('/puzzle')}
             className="text-lg px-8 py-6 h-auto rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-105 transition-all shadow-[0_0_20px_rgba(234,179,8,0.3)] group"
           >
@@ -68,12 +68,12 @@ export default function Home() {
   );
 }
 
-function FeatureCard({ icon, title, desc }: { icon: React.ReactNode, title: string, desc: string }) {
+function FeatureCard({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
   return (
     <Card className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors">
       <div className="mb-3">{icon}</div>
       <h3 className="text-lg font-bold mb-2 font-serif text-primary">{title}</h3>
-      <p className="text-sm text-accent leading-relaxed">{desc}</p>
+      <p className="text-sm text-primary leading-relaxed">{desc}</p>
     </Card>
   );
 }

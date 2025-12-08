@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -10,6 +9,21 @@ import { gameWebSocket } from '@/lib/websocket';
 import { cn } from '@/lib/utils';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
+// Function to generate a random board (example implementation)
+const generateRandomBoard = (size = 8) => {
+  const board = [];
+  for (let i = 0; i < size; i++) {
+    const row = [];
+    for (let j = 0; j < size; j++) {
+      // In a real scenario, this would generate a puzzle with valid solutions
+      // For now, just filling with random values or placeholders
+      row.push(Math.random() > 0.5 ? 1 : 0); // Example: 1 for a piece, 0 for empty
+    }
+    board.push(row);
+  }
+  return board;
+};
+
 export default function OnlineMultiplayer() {
   const [, setLocation] = useLocation();
   const [isConnected, setIsConnected] = useState(false);
@@ -19,6 +33,8 @@ export default function OnlineMultiplayer() {
   const [opponentJoined, setOpponentJoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
+  const [customPuzzleBoard, setCustomPuzzleBoard] = useState([]); // State for custom puzzle board
+  const [boardSize, setBoardSize] = useState(8); // State for board size
 
   useEffect(() => {
     gameWebSocket.connect();
@@ -105,13 +121,21 @@ export default function OnlineMultiplayer() {
   };
 
   const handleStartGame = () => {
+    // In a real game, you would likely pass the custom puzzle board here
+    // For now, we just navigate to the game screen
     if (roomId) {
       setLocation(`/two-player?online=true&roomId=${roomId}&isHost=${isHost}`);
     }
   };
 
+  const handleGenerateRandomPuzzle = () => {
+    const newBoard = generateRandomBoard(boardSize);
+    setCustomPuzzleBoard(newBoard);
+    // In a real scenario, you might send this board to other players
+  };
+
   return (
-    <div 
+    <div
       className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background text-foreground relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
@@ -123,8 +147,8 @@ export default function OnlineMultiplayer() {
 
       <div className="relative z-10 w-full max-w-md">
         <div className="flex items-center justify-between mb-6">
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             onClick={() => setLocation('/')}
             className="text-primary hover:text-primary/80"
           >
@@ -155,14 +179,14 @@ export default function OnlineMultiplayer() {
           {!roomId ? (
             <div className="space-y-4">
               <div>
-                <Button 
+                <Button
                   onClick={handleCreateRoom}
                   disabled={!isConnected}
                   className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   Create Room
                 </Button>
-                <p className="text-xs text-accent text-center mt-2">
+                <p className="text-xs text-primary/70 text-center mt-2">
                   Create a room and share the code with a friend
                 </p>
               </div>
@@ -172,7 +196,7 @@ export default function OnlineMultiplayer() {
                   <span className="w-full border-t border-border/50" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-accent">Or</span>
+                  <span className="bg-card px-2 text-primary">Or</span>
                 </div>
               </div>
 
@@ -184,7 +208,7 @@ export default function OnlineMultiplayer() {
                   className="mb-2"
                   maxLength={6}
                 />
-                <Button 
+                <Button
                   onClick={handleJoinRoom}
                   disabled={!isConnected || !joinCode.trim()}
                   variant="outline"
@@ -197,7 +221,7 @@ export default function OnlineMultiplayer() {
           ) : (
             <div className="space-y-4">
               <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-                <p className="text-sm text-accent mb-2">Room Code:</p>
+                <p className="text-sm text-primary mb-2">Room Code:</p>
                 <div className="flex gap-2 mb-3">
                   <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
                     <p className="text-2xl font-mono font-bold text-primary text-center tracking-wider">
@@ -214,7 +238,7 @@ export default function OnlineMultiplayer() {
                   </Button>
                 </div>
                 <div className="pt-3 border-t border-border/30">
-                  <p className="text-sm text-accent mb-2">Share Link:</p>
+                  <p className="text-sm text-primary mb-2">Share Link:</p>
                   <Button
                     onClick={handleCopyLink}
                     variant="outline"
@@ -230,21 +254,64 @@ export default function OnlineMultiplayer() {
 
               <div className="bg-background/50 p-4 rounded-lg border border-border/50">
                 <div className="flex items-center justify-between">
-                  <span className="text-accent">You:</span>
+                  <span className="text-primary">You:</span>
                   <span className="text-primary font-semibold">
                     {isHost ? 'Host (Player 1)' : 'Guest (Player 2)'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between mt-2">
-                  <span className="text-accent">Opponent:</span>
+                  <span className="text-primary">Opponent:</span>
                   <span className={cn(
                     "font-semibold",
-                    opponentJoined ? "text-primary" : "text-accent"
+                    opponentJoined ? "text-primary" : "text-primary"
                   )}>
                     {opponentJoined ? 'Ready' : 'Waiting...'}
                   </span>
                 </div>
               </div>
+
+              {/* Custom Puzzle Maker Section */}
+              <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+                <h2 className="text-xl font-bold text-primary text-center mb-4">Custom Puzzle Maker</h2>
+                <div className="flex items-center gap-2 mb-4">
+                  <label htmlFor="boardSize" className="text-sm text-primary">Board Size:</label>
+                  <Input
+                    id="boardSize"
+                    type="number"
+                    value={boardSize}
+                    onChange={(e) => setBoardSize(parseInt(e.target.value) || 8)}
+                    min="4"
+                    max="12"
+                    className="w-20"
+                  />
+                  <Button onClick={handleGenerateRandomPuzzle} variant="outline" className="flex-1">
+                    Generate Random
+                  </Button>
+                </div>
+                {customPuzzleBoard.length > 0 && (
+                  <div className="border border-border/50 rounded-lg p-2">
+                    {/* Render the custom puzzle board here */}
+                    {customPuzzleBoard.map((row, rowIndex) => (
+                      <div key={rowIndex} className="flex">
+                        {row.map((cell, cellIndex) => (
+                          <div
+                            key={cellIndex}
+                            className="w-8 h-8 flex items-center justify-center text-xs font-mono font-bold"
+                            style={{
+                              backgroundColor: cell === 1 ? '#8b5cf6' : '#f3f4f6', // Example: purple for piece, white for empty
+                              color: cell === 1 ? '#ffffff' : '#374151',
+                              border: '1px solid #e5e7eb',
+                            }}
+                          >
+                            {cell === 1 ? 'P' : ''}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
 
               {opponentJoined && (
                 <Button
@@ -256,7 +323,7 @@ export default function OnlineMultiplayer() {
               )}
 
               {!opponentJoined && isHost && (
-                <p className="text-xs text-accent text-center">
+                <p className="text-xs text-primary text-center">
                   Share the room code with your opponent to start playing
                 </p>
               )}
@@ -277,10 +344,10 @@ export default function OnlineMultiplayer() {
               Share this link with your friend to invite them to play
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-4 py-4">
             <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <p className="text-sm text-accent mb-2">Room Code:</p>
+              <p className="text-sm text-primary mb-2">Room Code:</p>
               <div className="flex gap-2">
                 <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
                   <p className="text-xl font-mono font-bold text-primary text-center tracking-wider">
@@ -299,7 +366,7 @@ export default function OnlineMultiplayer() {
             </div>
 
             <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <p className="text-sm text-accent mb-2">Invite Link:</p>
+              <p className="text-sm text-primary mb-2">Invite Link:</p>
               <Button
                 onClick={() => {
                   handleCopyLink();

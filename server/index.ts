@@ -62,14 +62,14 @@ wss.on('connection', (ws: WebSocket, req) => {
     ws.ping();
   }, 120000);
 
-  ws.on('message', (data: Buffer) => {
+  ws.on('message', async (data: Buffer) => {
     try {
       const message: WebSocketMessage = JSON.parse(data.toString());
       console.log('Received message:', message.type);
 
       switch (message.type) {
         case 'create_room': {
-          const roomId = gameRoomManager.createRoom(ws);
+          const roomId = await gameRoomManager.createRoom(ws);
           console.log('Room created:', roomId);
           ws.send(JSON.stringify({ 
             type: 'room_created', 
@@ -97,7 +97,7 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
 
           try {
-            const result = gameRoomManager.joinRoom(roomId, ws);
+            const result = await gameRoomManager.joinRoom(roomId, ws);
             console.log('Join result:', JSON.stringify(result));
             
             if (result.success) {

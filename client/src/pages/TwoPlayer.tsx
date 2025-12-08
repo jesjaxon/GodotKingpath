@@ -514,11 +514,24 @@ export default function TwoPlayer() {
     const path = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
-    // Convert tiles along path
-    const converted = currentPlayer === 1 ? new Set(gameState.player1Converted) : new Set(gameState.player2Converted);
+    // Convert tiles along path - capturing opponent's tiles
+    const player1Converted = new Set(gameState.player1Converted);
+    const player2Converted = new Set(gameState.player2Converted);
+    
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
-      converted.add(key);
+      
+      if (currentPlayer === 1) {
+        // Player 1 captures this tile
+        player1Converted.add(key);
+        // Remove from Player 2's converted tiles if they owned it
+        player2Converted.delete(key);
+      } else {
+        // Player 2 captures this tile
+        player2Converted.add(key);
+        // Remove from Player 1's converted tiles if they owned it
+        player1Converted.delete(key);
+      }
     });
 
     // Get new ability from landing tile
@@ -541,18 +554,18 @@ export default function TwoPlayer() {
       ...gameState,
       board: newBoard,
       currentPlayer: currentPlayer === 1 ? 2 : 1,
+      player1Converted,
+      player2Converted,
     };
 
     if (currentPlayer === 1) {
       newState.player1Pos = to;
       newState.player1Ability = newAbility;
       newState.player1Moves = gameState.player1Moves + 1;
-      newState.player1Converted = converted;
     } else {
       newState.player2Pos = to;
       newState.player2Ability = newAbility;
       newState.player2Moves = gameState.player2Moves + 1;
-      newState.player2Converted = converted;
     }
 
     setGameState(newState);

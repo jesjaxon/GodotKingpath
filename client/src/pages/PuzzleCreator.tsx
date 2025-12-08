@@ -4,7 +4,7 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { BoardState, Position, PieceType, solveBoard, generateBoard, generateBoardWithMoveCount } from '@/lib/chess-logic';
+import { BoardState, Position, PieceType, solveBoard, generateBoard, generateBoardWithMoveCount, executeMove } from '@/lib/chess-logic';
 import { ChessPiece } from '@/components/game/ChessPiece';
 import { ArrowLeft, Save, RotateCcw, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,8 @@ export default function PuzzleCreator() {
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [targetDifficulty, setTargetDifficulty] = useState<number>(3);
+  const [isAutoSolving, setIsAutoSolving] = useState(false);
+  const [originalBoard, setOriginalBoard] = useState<BoardState | null>(null);
 
   function createEmptyBoard(size: number): BoardState {
     const board: BoardState = [];
@@ -47,8 +49,55 @@ export default function PuzzleCreator() {
   };
 
   const handleReset = () => {
-    setBoard(createEmptyBoard(gridSize));
+    if (originalBoard) {
+      setBoard(JSON.parse(JSON.stringify(originalBoard)));
+    } else {
+      setBoard(createEmptyBoard(gridSize));
+    }
     setPuzzleName('');
+  };
+
+  const handleAutoSolve = async () => {
+    const startPos: Position = { row: gridSize - 1, col: 0 };
+    const result = solveBoard(board, startPos);
+    
+    if (!result || !result.path) {
+      alert('This puzzle is not solvable!');
+      return;
+    }
+
+    setIsAutoSolving(true);
+    
+    // Store original board if not already stored
+    if (!originalBoard) {
+      setOriginalBoard(JSON.parse(JSON.stringify(board)));
+    }
+
+    let currentBoard = JSON.parse(JSON.stringify(board));
+    let currentPosition = startPos;
+    let currentAbilityType: PieceType = 'K';
+
+    // Animate the solution step by step
+    for (let i = 0; i < result.path.length; i++) {
+      const step = result.path[i];
+      
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      const { newBoard, newAbility } = executeMove(
+        currentBoard,
+        currentPosition,
+        step,
+        currentAbilityType
+      );
+      
+      currentBoard = newBoard;
+      currentPosition = step;
+      currentAbilityType = newAbility;
+      
+      setBoard(JSON.parse(JSON.stringify(currentBoard)));
+    }
+
+    setIsAutoSolving(false);
   };
 
   const handleRandomize = async () => {
@@ -85,6 +134,7 @@ export default function PuzzleCreator() {
         
         if (result) {
           setBoard(generatedBoard);
+          setOriginalBoard(JSON.parse(JSON.stringify(generatedBoard)));
           
           // Generate a name for the board
           try {
@@ -335,7 +385,7 @@ export default function PuzzleCreator() {
               <div className="space-y-2">
                 <Button 
                   onClick={handleRandomize}
-                  disabled={isGenerating}
+                  disabled={isGenerating || isAutoSolving}
                   variant="outline"
                   className="w-full border-primary text-primary hover:bg-primary/10"
                 >
@@ -343,7 +393,26 @@ export default function PuzzleCreator() {
                   {isGenerating ? 'Generating...' : 'Generate Random'}
                 </Button>
                 <Button 
+                  onClick={handleAutoSolve}
+                  disabled={isAutoSolving}
+                  variant="outline"
+                  className="w-full border-accent text-accent hover:bg-accent/10"
+                >
+                  <Play className={cn("w-4 h-4 mr-2", isAutoSolving && "animate-pulse")} />
+                  {isAutoSolving ? 'Solving...' : 'Auto-Solve'}
+                </Button>
+                <Button 
+                  onClick={handleReset}
+                  disabled={isAutoSolving}
+                  variant="outline"
+                  className="w-full border-primary text-primary hover:bg-primary/10"
+                >
+                  <RotateCcw className="w-4 h-4 mr-2" />
+                  {originalBoard ? 'Reset to Generated' : 'Clear Board'}
+                </Button>
+                <Button 
                   onClick={handleTest}
+                  disabled={isAutoSolving}
                   variant="outline"
                   className="w-full border-primary text-primary hover:bg-primary/10"
                 >
@@ -351,16 +420,8 @@ export default function PuzzleCreator() {
                   Test Solvability
                 </Button>
                 <Button 
-                  onClick={handleReset}
-                  variant="outline"
-                  className="w-full border-primary text-primary hover:bg-primary/10"
-                >
-                  <RotateCcw className="w-4 h-4 mr-2" />
-                  Clear Board
-                </Button>
-                <Button 
                   onClick={handleSave}
-                  disabled={isSaving}
+                  disabled={isSaving || isAutoSolving}
                   className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Save className="w-4 h-4 mr-2" />

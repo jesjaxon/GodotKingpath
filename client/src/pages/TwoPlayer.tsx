@@ -235,7 +235,16 @@ export default function TwoPlayer() {
     }
 
     const handleConnected = () => {
-      console.log('WebSocket connected');
+      console.log('WebSocket connected successfully');
+
+      // Check if we need to reconnect to a room (mobile app resume)
+      const pendingRoomId = localStorage.getItem('pendingRoomId');
+      const wasHost = localStorage.getItem('isRoomHost') === 'true';
+
+      if (pendingRoomId && wasHost && isHost && roomId === pendingRoomId) {
+        console.log('Attempting to reconnect as host to room:', pendingRoomId);
+        gameWebSocket.send('reconnect_host', { roomId: pendingRoomId });
+      }
     };
 
     const handleDisconnected = () => {
@@ -249,6 +258,10 @@ export default function TwoPlayer() {
       setIsHost(true);
       setMyPlayerNumber(1);
       setShowRoomCreatedDialog(true);
+
+      // Store room state for potential reconnection
+      localStorage.setItem('pendingRoomId', data.roomId);
+      localStorage.setItem('isRoomHost', 'true');
     };
 
     const handleRoomJoined = (data: any) => {
@@ -264,6 +277,10 @@ export default function TwoPlayer() {
       url.searchParams.delete('roomId');
       url.searchParams.delete('isHost');
       window.history.replaceState({}, '', url.toString());
+
+      // Store room state for potential reconnection
+      localStorage.setItem('pendingRoomId', data.roomId);
+      localStorage.setItem('isRoomHost', 'false');
     };
 
     const handleError = (data: any) => {
@@ -343,7 +360,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('error', handleError);
     };
-  }, [isOnline, isHost]);
+  }, [isOnline, isHost, roomId]); // Added roomId dependency
 
   const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);

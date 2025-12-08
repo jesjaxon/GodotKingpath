@@ -168,6 +168,28 @@ wss.on('connection', (ws: WebSocket, req) => {
           break;
         }
 
+        case 'reconnect_host': {
+          const { roomId } = message;
+          console.log('Host attempting to reconnect to room:', roomId);
+          
+          const result = await gameRoomManager.reconnectHost(roomId, ws);
+          
+          if (result.success) {
+            console.log('Host successfully reconnected to room:', roomId);
+            ws.send(JSON.stringify({ 
+              type: 'host_reconnected', 
+              roomId 
+            }));
+          } else {
+            console.log('Host reconnection failed:', result.error);
+            ws.send(JSON.stringify({ 
+              type: 'error', 
+              message: result.error || 'Failed to reconnect' 
+            }));
+          }
+          break;
+        }
+
         default:
           console.log('Unknown message type:', message.type);
       }
@@ -185,7 +207,15 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (heartbeat) {
       clearInterval(heartbeat);
     }
-    gameRoomManager.removePlayer(ws);
+    
+    // Add grace period for mobile users switching apps (30 seconds)
+    setTimeout(() => {
+      // Only remove if still disconnected (not reconnected)
+      if (ws.readyState === WebSocket.CLOSED) {
+        console.log('Grace period expired, removing player from room');
+        gameRoomManager.removePlayer(ws);
+      }
+    }, 30000);
   });
 
   ws.on('error', (error) => {

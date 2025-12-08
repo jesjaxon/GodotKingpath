@@ -21,6 +21,7 @@ const WORDS = [
 
 class GameRoomManager {
   private localSockets: Map<string, { hostSocket?: WebSocket; guestSocket?: WebSocket }> = new Map();
+  private disconnectedHosts: Map<string, { timeout: NodeJS.Timeout; hostId: string }> = new Map();
   private redisClient: ReturnType<typeof createClient> | null = null;
   private redisSubscriber: ReturnType<typeof createClient> | null = null;
   private cleanupInterval: NodeJS.Timeout;
@@ -112,6 +113,29 @@ class GameRoomManager {
     } catch (error) {
       console.error('Error cleaning up rooms:', error);
     }
+  }
+
+  async reconnectHost(roomId: string, hostSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
+    console.log(`🔄 [Reconnect] Host attempting to reconnect to room: ${roomId}`);
+    
+    // Check if room exists and has a disconnected host
+    const disconnectedHost = this.disconnectedHosts.get(roomId);
+    if (!disconnectedHost) {
+      console.log(`❌ [Reconnect] No disconnected host found for room: ${roomId}`);
+      return { success: false, error: 'Room not found or host not disconnected' };
+    }
+
+    // Cancel the cleanup timeout
+    clearTimeout(disconnectedHost.timeout);
+    this.disconnectedHosts.delete(roomId);
+
+    // Restore host socket
+    const sockets = this.localSockets.get(roomId) || {};
+    sockets.hostSocket = hostSocket;
+    this.localSockets.set(roomId, sockets);
+
+    console.log(`✅ [Reconnect] Host successfully reconnected to room: ${roomId}`);
+    return { success: true };
   }
 
   async createRoom(hostSocket: WebSocket): Promise<string> {
@@ -222,24 +246,45 @@ class GameRoomManager {
   async removePlayer(socket: WebSocket) {
     for (const [roomId, sockets] of this.localSockets.entries()) {
       if (sockets.hostSocket === socket) {
-        // Host disconnected
-        if (sockets.guestSocket?.readyState === WebSocket.OPEN) {
-          sockets.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
-        }
-
-        // Publish to Redis for cross-instance notification
+        // Host disconnected - add grace period for reconnection (30 seconds)
+        console.log(`⏳ [Disconnect] Host disconnected from room ${roomId}, grace period started`);
+        
+        // Get room data to preserve host ID
+        let hostId = '';
         if (this.isRedisConnected && this.redisClient) {
-          await this.redisClient.publish('room-messages', JSON.stringify({
-            roomId,
-            type: 'to_guest',
-            payload: { type: 'opponent_disconnected' },
-            senderId: process.env.REPL_ID || 'unknown'
-          }));
-          await this.redisClient.del(`room:${roomId}`);
+          const roomData = await this.redisClient.get(`room:${roomId}`);
+          if (roomData) {
+            const room: GameRoom = JSON.parse(roomData);
+            hostId = room.hostId;
+          }
         }
 
-        this.localSockets.delete(roomId);
-        console.log(`🚪 [Disconnect] Host left room: ${roomId}`);
+        // Set grace period timeout
+        const timeout = setTimeout(async () => {
+          console.log(`🚪 [Disconnect] Grace period expired, removing room: ${roomId}`);
+          
+          // Notify guest
+          if (sockets.guestSocket?.readyState === WebSocket.OPEN) {
+            sockets.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+          }
+
+          // Publish to Redis for cross-instance notification
+          if (this.isRedisConnected && this.redisClient) {
+            await this.redisClient.publish('room-messages', JSON.stringify({
+              roomId,
+              type: 'to_guest',
+              payload: { type: 'opponent_disconnected' },
+              senderId: process.env.REPL_ID || 'unknown'
+            }));
+            await this.redisClient.del(`room:${roomId}`);
+          }
+
+          this.localSockets.delete(roomId);
+          this.disconnectedHosts.delete(roomId);
+        }, 30000); // 30 second grace period
+
+        this.disconnectedHosts.set(roomId, { timeout, hostId });
+        sockets.hostSocket = undefined;
         break;
       } else if (sockets.guestSocket === socket) {
         // Guest disconnected

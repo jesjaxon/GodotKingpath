@@ -189,14 +189,14 @@ export default function TwoPlayer() {
           let joinAttempts = 0;
           const maxAttempts = 120; // 2 minutes total for connection
           const maxJoinAttempts = 5; // Retry join 5 times
-          
+
           const autoJoinInterval = setInterval(() => {
             if (gameWebSocket.isConnected()) {
               if (joinAttempts < maxJoinAttempts) {
                 console.log(`Auto-joining room as guest (attempt ${joinAttempts + 1}/${maxJoinAttempts}):`, roomIdParam);
                 gameWebSocket.send('join_room', { roomId: roomIdParam });
                 joinAttempts++;
-                
+
                 // Stop retrying after we've sent the join request enough times
                 if (joinAttempts >= maxJoinAttempts) {
                   clearInterval(autoJoinInterval);
@@ -257,7 +257,7 @@ export default function TwoPlayer() {
       setIsHost(false);
       setMyPlayerNumber(2);
       setOpponentConnected(true);
-      
+
       // Clear the URL parameters to prevent re-joining on refresh
       const url = new URL(window.location.href);
       url.searchParams.delete('online');
@@ -510,32 +510,43 @@ export default function TwoPlayer() {
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
-    const opponentLastPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
+    const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    // In hardcore mode, allow moving to opponent's position even if it wouldn't normally be valid
-    const isCapturingOpponentKing = gameState.gameMode === 'hardcore' && 
-      to.row === opponentLastPos.row && to.col === opponentLastPos.col;
+    // Hardcore mode specific checks
+    const isDirectKingCapture = gameState.gameMode === 'hardcore' &&
+      to.row === opponentPos.row && to.col === opponentPos.col;
+
+    // Check if any tile in the path IS the opponent's king position
+    const path = getPath(currentPos, to, currentAbility);
+    let capturedOpponentKingInPath = false;
+    if (gameState.gameMode === 'hardcore') {
+      for (const pos of path) {
+        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+          capturedOpponentKingInPath = true;
+          break;
+        }
+      }
+    }
 
     // Validate move (skip validation if capturing opponent king in hardcore mode)
-    if (!isCapturingOpponentKing && !isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+    if (!isDirectKingCapture && !isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
       console.log('Invalid move');
       return;
     }
 
     // Execute move
-    const path = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
     // Convert tiles along path - capturing opponent's tiles based on game mode
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
-    
+
     // Get current game mode from state
     const currentGameMode = gameState.gameMode || 'conquest';
-    
+
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
-      
+
       if (currentPlayer === 1) {
         // In casual mode, only add if not already owned by opponent
         if (currentGameMode === 'casual') {
@@ -607,22 +618,20 @@ export default function TwoPlayer() {
     const p2Score = newState.player2Converted.size;
 
     let gameWinner: Player | null = null;
-    
-    // Hardcore mode: Check if player moved TO opponent's last position
+
+    // Hardcore mode: Check if opponent's king was captured (either direct move or in path)
     if (currentGameMode === 'hardcore') {
-      const opponentLastPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
-      
-      // If current player moved to opponent's last position, they win
-      if (to.row === opponentLastPos.row && to.col === opponentLastPos.col) {
+      if (isDirectKingCapture || capturedOpponentKingInPath) {
         gameWinner = currentPlayer;
+        console.log('Hardcore mode: Player', currentPlayer, 'wins by capturing opponent king!');
       }
     }
-    
+
     // Standard win condition: all tiles converted
     if (!gameWinner && p1Score + p2Score >= totalTiles) {
       gameWinner = p1Score > p2Score ? 1 : 2;
     }
-    
+
     if (gameWinner) {
       setWinner(gameWinner);
       setShowWinDialog(true);

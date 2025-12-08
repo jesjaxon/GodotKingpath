@@ -19,6 +19,7 @@ export default function PuzzleCreator() {
   const [selectedPiece, setSelectedPiece] = useState<PieceType>('Q');
   const [puzzleName, setPuzzleName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [targetDifficulty, setTargetDifficulty] = useState<number>(3);
 
   function createEmptyBoard(size: number): BoardState {
     const board: BoardState = [];
@@ -50,31 +51,90 @@ export default function PuzzleCreator() {
   };
 
   const handleRandomize = async () => {
-    const { board: randomBoard } = generateBoard(gridSize);
-    setBoard(randomBoard);
+    // Determine target move range based on difficulty
+    let minMoves = 0;
+    let maxMoves = 0;
     
-    // Generate a name for the random board
-    try {
+    switch (targetDifficulty) {
+      case 1: // Beginner
+        minMoves = 16;
+        maxMoves = 19;
+        break;
+      case 2: // Novice
+        minMoves = 20;
+        maxMoves = 23;
+        break;
+      case 3: // Intermediate
+        minMoves = 24;
+        maxMoves = 27;
+        break;
+      case 4: // Advanced
+        minMoves = 28;
+        maxMoves = 31;
+        break;
+      case 5: // Expert+
+        minMoves = 32;
+        maxMoves = 40;
+        break;
+    }
+    
+    // Try to generate a board matching the difficulty
+    let attempts = 0;
+    let bestBoard = null;
+    let bestResult = null;
+    let bestDiff = Infinity;
+    
+    while (attempts < 50) {
+      const { board: randomBoard } = generateBoard(gridSize);
       const startPos: Position = { row: gridSize - 1, col: 0 };
       const result = solveBoard(randomBoard, startPos);
       
       if (result) {
+        const moveCount = result.moves;
+        
+        // Check if this is within our target range
+        if (moveCount >= minMoves && moveCount <= maxMoves) {
+          bestBoard = randomBoard;
+          bestResult = result;
+          break;
+        }
+        
+        // Track the closest one in case we don't find a perfect match
+        const diff = Math.min(
+          Math.abs(moveCount - minMoves),
+          Math.abs(moveCount - maxMoves)
+        );
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestBoard = randomBoard;
+          bestResult = result;
+        }
+      }
+      
+      attempts++;
+    }
+    
+    if (bestBoard && bestResult) {
+      setBoard(bestBoard);
+      
+      // Generate a name for the board
+      try {
         const seed = Date.now();
         const nameRes = await fetch('/api/levels/generate-name', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
             gridSize, 
-            optimalMoves: result.moves,
+            optimalMoves: bestResult.moves,
             seed,
-            boardState: randomBoard
+            boardState: bestBoard
           })
         });
         const { name } = await nameRes.json();
         setPuzzleName(name);
+      } catch (error) {
+        console.error('Failed to generate name:', error);
       }
-    } catch (error) {
-      console.error('Failed to generate name:', error);
     }
   };
 
@@ -259,6 +319,37 @@ export default function PuzzleCreator() {
               <p className="text-xs text-primary/70 mt-2">
                 Click a piece type, then click board tiles to place it
               </p>
+            </Card>
+
+            <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">
+              <h2 className="text-lg font-bold text-primary mb-3">Difficulty</h2>
+              <div className="space-y-2">
+                <label className="text-sm text-primary">Target Difficulty</label>
+                <div className="grid grid-cols-5 gap-1">
+                  {[1, 2, 3, 4, 5].map((diff) => {
+                    const labels = ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Expert+'];
+                    const ranges = ['16-19', '20-23', '24-27', '28-31', '32-40'];
+                    return (
+                      <button
+                        key={diff}
+                        onClick={() => setTargetDifficulty(diff)}
+                        className={cn(
+                          "p-2 rounded-lg border-2 transition-all text-xs flex flex-col items-center justify-center gap-1",
+                          targetDifficulty === diff 
+                            ? "bg-primary/20 border-primary scale-105" 
+                            : "bg-card border-border/30 hover:bg-accent/10 hover:border-accent/50"
+                        )}
+                      >
+                        <span className="font-bold text-primary">{diff}</span>
+                        <span className="text-[10px] text-primary/70">{ranges[diff - 1]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-primary/70 mt-2">
+                  {['Beginner (16-19 moves)', 'Novice (20-23 moves)', 'Intermediate (24-27 moves)', 'Advanced (28-31 moves)', 'Expert+ (32-40 moves)'][targetDifficulty - 1]}
+                </p>
+              </div>
             </Card>
 
             <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">

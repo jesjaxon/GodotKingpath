@@ -178,7 +178,8 @@ wss.on('connection', (ws: WebSocket, req) => {
             console.log('Host successfully reconnected to room:', roomId);
             ws.send(JSON.stringify({ 
               type: 'host_reconnected', 
-              roomId 
+              roomId,
+              hasGuest: result.hasGuest || false
             }));
           } else {
             console.log('Host reconnection failed:', result.error);

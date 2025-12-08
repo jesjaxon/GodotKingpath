@@ -115,27 +115,40 @@ class GameRoomManager {
     }
   }
 
-  async reconnectHost(roomId: string, hostSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
+  async reconnectHost(roomId: string, hostSocket: WebSocket): Promise<{ success: boolean; error?: string; hasGuest?: boolean }> {
     console.log(`🔄 [Reconnect] Host attempting to reconnect to room: ${roomId}`);
     
-    // Check if room exists and has a disconnected host
-    const disconnectedHost = this.disconnectedHosts.get(roomId);
-    if (!disconnectedHost) {
-      console.log(`❌ [Reconnect] No disconnected host found for room: ${roomId}`);
-      return { success: false, error: 'Room not found or host not disconnected' };
+    // Check if room exists in Redis
+    let room: GameRoom | null = null;
+    if (this.isRedisConnected && this.redisClient) {
+      const roomData = await this.redisClient.get(`room:${roomId}`);
+      if (roomData) {
+        room = JSON.parse(roomData);
+      }
     }
 
-    // Cancel the cleanup timeout
-    clearTimeout(disconnectedHost.timeout);
-    this.disconnectedHosts.delete(roomId);
+    if (!room) {
+      console.log(`❌ [Reconnect] Room not found: ${roomId}`);
+      return { success: false, error: 'Room not found' };
+    }
+
+    // Check if there's a disconnected host for this room
+    const disconnectedHost = this.disconnectedHosts.get(roomId);
+    if (disconnectedHost) {
+      // Cancel the cleanup timeout
+      clearTimeout(disconnectedHost.timeout);
+      this.disconnectedHosts.delete(roomId);
+    }
 
     // Restore host socket
     const sockets = this.localSockets.get(roomId) || {};
     sockets.hostSocket = hostSocket;
     this.localSockets.set(roomId, sockets);
 
-    console.log(`✅ [Reconnect] Host successfully reconnected to room: ${roomId}`);
-    return { success: true };
+    const hasGuest = !!room.guestId && !!sockets.guestSocket;
+
+    console.log(`✅ [Reconnect] Host successfully reconnected to room: ${roomId}, guest present: ${hasGuest}`);
+    return { success: true, hasGuest };
   }
 
   async createRoom(hostSocket: WebSocket): Promise<string> {

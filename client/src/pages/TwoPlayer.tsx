@@ -869,7 +869,14 @@ export default function TwoPlayer() {
                   row.map((tile, c) => {
                     const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
-                    const isValid = validMoves.has(`${r},${c}`) && !isP1 && !isP2;
+                    
+                    // In hardcore mode, allow clicking opponent's king position even though it's occupied
+                    const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
+                    const canClickOpponentInHardcore = gameState.gameMode === 'hardcore' && isOpponentKing && validMoves.has(`${r},${c}`);
+                    
+                    // Valid if in validMoves AND (not your own king OR you can click opponent in hardcore)
+                    const isValid = validMoves.has(`${r},${c}`) && (!isP1 || canClickOpponentInHardcore) && (!isP2 || canClickOpponentInHardcore);
+                    
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);
 

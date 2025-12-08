@@ -511,15 +511,6 @@ export default function TwoPlayer() {
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
 
-    // Hardcore mode: prevent moving to opponent's king position
-    if (gameState.gameMode === 'hardcore') {
-      const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
-      if (to.row === opponentPos.row && to.col === opponentPos.col) {
-        console.log('Cannot move to opponent king position in hardcore mode');
-        return;
-      }
-    }
-
     // Validate move
     if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
       console.log('Invalid move');
@@ -612,16 +603,13 @@ export default function TwoPlayer() {
 
     let gameWinner: Player | null = null;
     
-    // Hardcore mode: Check if king was captured on their last position
+    // Hardcore mode: Check if player moved TO opponent's last position
     if (currentGameMode === 'hardcore') {
-      const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
-      const opponentPosKey = `${opponentPos.row},${opponentPos.col}`;
+      const opponentLastPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
       
-      // If current player captured opponent's king position, they win
-      if (currentPlayer === 1 && player1Converted.has(opponentPosKey) && !player2Converted.has(opponentPosKey)) {
-        gameWinner = 1;
-      } else if (currentPlayer === 2 && player2Converted.has(opponentPosKey) && !player1Converted.has(opponentPosKey)) {
-        gameWinner = 2;
+      // If current player moved to opponent's last position, they win
+      if (to.row === opponentLastPos.row && to.col === opponentLastPos.col) {
+        gameWinner = currentPlayer;
       }
     }
     

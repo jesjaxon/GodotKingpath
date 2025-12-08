@@ -28,6 +28,7 @@ import { ChessPiece } from '@/components/game/ChessPiece';
 import { gameWebSocket } from '@/lib/websocket';
 
 type Player = 1 | 2;
+type GameMode = 'casual' | 'conquest' | 'hardcore';
 
 interface TwoPlayerState {
   board: BoardState;
@@ -40,6 +41,7 @@ interface TwoPlayerState {
   player2Moves: number;
   player1Converted: Set<string>;
   player2Converted: Set<string>;
+  gameMode: GameMode;
 }
 
 // Generate truly symmetrical board - mirrored diagonally from top-left to bottom-right
@@ -158,6 +160,8 @@ export default function TwoPlayer() {
   const [opponentConnected, setOpponentConnected] = useState(false);
   const [myPlayerNumber, setMyPlayerNumber] = useState<Player | null>(null);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
+  const [showRulesDialog, setShowRulesDialog] = useState(false);
+  const [gameMode, setGameMode] = useState<GameMode>('conquest');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -353,7 +357,8 @@ export default function TwoPlayer() {
       player1Moves: 0,
       player2Moves: 0,
       player1Converted: new Set(['0,0']),
-      player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`])
+      player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
+      gameMode: gameMode
     };
 
     setGameState(newState);
@@ -514,7 +519,7 @@ export default function TwoPlayer() {
     const path = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
-    // Convert tiles along path - capturing opponent's tiles
+    // Convert tiles along path - capturing opponent's tiles based on game mode
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
     
@@ -524,13 +529,19 @@ export default function TwoPlayer() {
       if (currentPlayer === 1) {
         // Player 1 captures this tile
         player1Converted.add(key);
-        // Remove from Player 2's converted tiles if they owned it
-        player2Converted.delete(key);
+        
+        // Only remove from opponent in Conquest and Hardcore modes
+        if (gameState.gameMode === 'conquest' || gameState.gameMode === 'hardcore') {
+          player2Converted.delete(key);
+        }
       } else {
         // Player 2 captures this tile
         player2Converted.add(key);
-        // Remove from Player 1's converted tiles if they owned it
-        player1Converted.delete(key);
+        
+        // Only remove from opponent in Conquest and Hardcore modes
+        if (gameState.gameMode === 'conquest' || gameState.gameMode === 'hardcore') {
+          player1Converted.delete(key);
+        }
       }
     });
 
@@ -576,8 +587,26 @@ export default function TwoPlayer() {
     const p2Score = newState.player2Converted.size;
 
     let gameWinner: Player | null = null;
-    if (p1Score + p2Score >= totalTiles) {
+    
+    // Hardcore mode: Check if king was captured on their last position
+    if (gameState.gameMode === 'hardcore') {
+      const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
+      const opponentPosKey = `${opponentPos.row},${opponentPos.col}`;
+      
+      // If current player captured opponent's king position, they win
+      if (currentPlayer === 1 && player1Converted.has(opponentPosKey) && !player2Converted.has(opponentPosKey)) {
+        gameWinner = 1;
+      } else if (currentPlayer === 2 && player2Converted.has(opponentPosKey) && !player1Converted.has(opponentPosKey)) {
+        gameWinner = 2;
+      }
+    }
+    
+    // Standard win condition: all tiles converted
+    if (!gameWinner && p1Score + p2Score >= totalTiles) {
       gameWinner = p1Score > p2Score ? 1 : 2;
+    }
+    
+    if (gameWinner) {
       setWinner(gameWinner);
       setShowWinDialog(true);
 
@@ -715,15 +744,24 @@ export default function TwoPlayer() {
             </h1>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <Button 
-              variant="outline" 
-              onClick={startNewGame}
-              disabled={isOnline && !opponentConnected}
-              className="border-primary text-primary hover:bg-primary/10"
-            >
-              <RotateCcw className="w-4 h-4 mr-2" />
-              New Game
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setShowRulesDialog(true)}
+                className="border-primary text-primary hover:bg-primary/10"
+              >
+                Rules
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={startNewGame}
+                disabled={isOnline && !opponentConnected}
+                className="border-primary text-primary hover:bg-primary/10"
+              >
+                <RotateCcw className="w-4 h-4 mr-2" />
+                New Game
+              </Button>
+            </div>
             {!isOnline && (
               <Button 
                 onClick={handleShowOnlineOptions}
@@ -868,6 +906,80 @@ export default function TwoPlayer() {
           </Card>
         </div>
       </div>
+
+      {/* Rules Dialog */}
+      <Dialog open={showRulesDialog} onOpenChange={setShowRulesDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              Game Rules
+            </DialogTitle>
+            <DialogDescription className="text-center text-accent pt-2">
+              Choose your game mode
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <button
+              onClick={() => {
+                setGameMode('casual');
+                setShowRulesDialog(false);
+              }}
+              className={cn(
+                "w-full p-4 rounded-lg border-2 transition-all text-left",
+                gameMode === 'casual' 
+                  ? "border-primary bg-primary/20" 
+                  : "border-border/50 bg-background/50 hover:border-primary/50"
+              )}
+            >
+              <div className="font-bold text-primary text-lg mb-1">🕊️ Casual Mode</div>
+              <div className="text-sm text-accent">
+                Tiles cannot be captured by either side. Each player's tiles remain theirs once converted.
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                setGameMode('conquest');
+                setShowRulesDialog(false);
+              }}
+              className={cn(
+                "w-full p-4 rounded-lg border-2 transition-all text-left",
+                gameMode === 'conquest' 
+                  ? "border-primary bg-primary/20" 
+                  : "border-border/50 bg-background/50 hover:border-primary/50"
+              )}
+            >
+              <div className="font-bold text-primary text-lg mb-1">⚔️ Conquest Mode</div>
+              <div className="text-sm text-accent">
+                Tiles can be captured! Moving through an opponent's tile converts it to yours.
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                setGameMode('hardcore');
+                setShowRulesDialog(false);
+              }}
+              className={cn(
+                "w-full p-4 rounded-lg border-2 transition-all text-left",
+                gameMode === 'hardcore' 
+                  ? "border-primary bg-primary/20" 
+                  : "border-border/50 bg-background/50 hover:border-primary/50"
+              )}
+            >
+              <div className="font-bold text-primary text-lg mb-1">💀 Hardcore Mode</div>
+              <div className="text-sm text-accent">
+                Conquest rules + if your king's last position is captured, you lose immediately!
+              </div>
+            </button>
+          </div>
+          <div className="text-center text-xs text-accent/70 pt-2">
+            Current mode: <span className="font-bold text-primary">
+              {gameMode === 'casual' ? '🕊️ Casual' : gameMode === 'conquest' ? '⚔️ Conquest' : '💀 Hardcore'}
+            </span>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>

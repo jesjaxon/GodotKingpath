@@ -464,6 +464,7 @@ export default function TwoPlayer() {
 
     const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
     const moves = getValidMovesForPlayer(
       gameState.board,
@@ -473,6 +474,12 @@ export default function TwoPlayer() {
       gridSize
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
+    
+    // In hardcore mode, always allow clicking on opponent's king position (even if not a valid move)
+    if (gameState.gameMode === 'hardcore') {
+      moveSet.add(`${opponentPos.row},${opponentPos.col}`);
+    }
+    
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 

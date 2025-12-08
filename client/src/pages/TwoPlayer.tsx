@@ -511,6 +511,15 @@ export default function TwoPlayer() {
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
 
+    // Hardcore mode: prevent moving to opponent's king position
+    if (gameState.gameMode === 'hardcore') {
+      const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
+      if (to.row === opponentPos.row && to.col === opponentPos.col) {
+        console.log('Cannot move to opponent king position in hardcore mode');
+        return;
+      }
+    }
+
     // Validate move
     if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
       console.log('Invalid move');
@@ -532,19 +541,29 @@ export default function TwoPlayer() {
       const key = `${pos.row},${pos.col}`;
       
       if (currentPlayer === 1) {
-        // Player 1 captures this tile
-        player1Converted.add(key);
-        
-        // Only remove from opponent in Conquest and Hardcore modes
-        if (currentGameMode === 'conquest' || currentGameMode === 'hardcore') {
+        // In casual mode, only add if not already owned by opponent
+        if (currentGameMode === 'casual') {
+          // Don't capture opponent tiles in casual mode
+          if (!player2Converted.has(key)) {
+            player1Converted.add(key);
+          }
+        } else {
+          // Player 1 captures this tile in conquest/hardcore
+          player1Converted.add(key);
+          // Remove from opponent in Conquest and Hardcore modes
           player2Converted.delete(key);
         }
       } else {
-        // Player 2 captures this tile
-        player2Converted.add(key);
-        
-        // Only remove from opponent in Conquest and Hardcore modes
-        if (currentGameMode === 'conquest' || currentGameMode === 'hardcore') {
+        // In casual mode, only add if not already owned by opponent
+        if (currentGameMode === 'casual') {
+          // Don't capture opponent tiles in casual mode
+          if (!player1Converted.has(key)) {
+            player2Converted.add(key);
+          }
+        } else {
+          // Player 2 captures this tile in conquest/hardcore
+          player2Converted.add(key);
+          // Remove from opponent in Conquest and Hardcore modes
           player1Converted.delete(key);
         }
       }

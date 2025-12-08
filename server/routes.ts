@@ -132,8 +132,8 @@ export async function registerRoutes(
   // Generate level name
   app.post("/api/levels/generate-name", async (req, res) => {
     try {
-      const { gridSize, optimalMoves, seed } = req.body;
-      const name = generateLevelName(gridSize, optimalMoves, seed);
+      const { gridSize, optimalMoves, seed, boardState } = req.body;
+      const name = generateLevelName(gridSize, optimalMoves, seed, boardState);
       const difficulty = calculateDifficulty(gridSize, optimalMoves);
       res.json({ name, difficulty });
     } catch (error) {

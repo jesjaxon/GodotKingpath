@@ -72,7 +72,8 @@ export default function PuzzleCreator() {
         body: JSON.stringify({ 
           gridSize, 
           optimalMoves: result.moves,
-          seed: Date.now()
+          seed: Date.now(),
+          boardState: board
         })
       });
       const { difficulty } = await nameRes.json();

@@ -212,6 +212,10 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
   const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
   const template = templates[templateIndex % templates.length];
   
+  // Randomize corner piece strategy - sometimes use Queens/Rooks, sometimes mix it up
+  const cornerStrategy = Math.random();
+  const useTraditionalCorners = cornerStrategy < 0.6; // 60% traditional, 40% varied
+  
   // Strategic piece placement based on position and flow with randomization
   let pieceIndex = 0;
   
@@ -223,38 +227,41 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       // Use template pieces with strategic placement rules
       let piece = template[pieceIndex % template.length];
       
-      // Randomize which rules apply to add variety (50% chance to skip edge override)
-      if (Math.random() < 0.5) {
-        // Strategic placement rules for better flow:
-        // 1. Rooks on edges and near start for long sweeps
-        if ((r === startRow || c === 0 || c === size - 1) && pieceIndex < 3) {
-          piece = 'R';
-        }
-        // 2. Bishops on diagonals from start
-        else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
-          piece = 'B';
-        }
-      }
+      // Check if this is a corner position
+      const isCorner = (r === 0 || r === size - 1) && (c === 0 || c === size - 1);
+      const isEdge = r === 0 || r === size - 1 || c === 0 || c === size - 1;
       
-      // 3. Pawns in accessible positions (not top row) - higher randomness
-      if (r > 0 && r < size - 1 && Math.random() < 0.3) {
+      if (isCorner && !useTraditionalCorners) {
+        // Varied corners: use Bishops, Knights, or even Pawns occasionally
+        const cornerPieces: PieceType[] = ['B', 'N', 'Q', 'R'];
+        piece = cornerPieces[Math.floor(Math.random() * cornerPieces.length)];
+      } else if (useTraditionalCorners && isCorner) {
+        // Traditional corners: Queens and Rooks
+        piece = Math.random() < 0.5 ? 'Q' : 'R';
+      } else if (isEdge && Math.random() < 0.4) {
+        // Edges: mix of long-range pieces
+        const edgePieces: PieceType[] = ['R', 'Q', 'B'];
+        piece = edgePieces[Math.floor(Math.random() * edgePieces.length)];
+      } else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0 && Math.random() < 0.5) {
+        // Bishops on diagonals from start (50% chance)
+        piece = 'B';
+      } else if (r > 0 && r < size - 1 && Math.random() < 0.35) {
+        // Pawns in middle rows with higher frequency for variety
         if ((r + c) % 4 === 0 || (r + c) % 5 === 0) {
           piece = 'P';
         }
-      }
-      // 4. Queens in center - varied randomness
-      else if (r >= size/3 && r <= 2*size/3 && c >= size/3 && c <= 2*size/3) {
-        if (Math.random() < 0.3) piece = 'Q';
-      }
-      // 5. Knights in positions that unlock hard-to-reach areas
-      else if ((r + c) % 3 === 0 && r > 0 && r < size - 1) {
-        if (Math.random() < 0.3) piece = 'N';
+      } else if (r >= size/3 && r <= 2*size/3 && c >= size/3 && c <= 2*size/3 && Math.random() < 0.4) {
+        // Queens in center area
+        piece = 'Q';
+      } else if ((r + c) % 3 === 0 && r > 0 && r < size - 1 && Math.random() < 0.35) {
+        // Knights scattered throughout
+        piece = 'N';
       }
       
       // Pawns can't be on top row
       if (piece === 'P' && r === 0) {
         piece = template[(pieceIndex + 1) % template.length];
-        if (piece === 'P') piece = 'R';
+        if (piece === 'P') piece = Math.random() < 0.5 ? 'R' : 'B';
       }
       
       // Avoid 3 in a row - if this would create 3 in a row, pick a different piece

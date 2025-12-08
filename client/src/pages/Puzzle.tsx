@@ -133,7 +133,8 @@ export default function Puzzle() {
         body: JSON.stringify({ 
           gridSize: 8, 
           optimalMoves: result.moves,
-          seed 
+          seed,
+          boardState: newBoard
         })
       });
       const { name, difficulty } = await nameRes.json();

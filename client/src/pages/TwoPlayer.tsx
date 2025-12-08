@@ -474,7 +474,7 @@ export default function TwoPlayer() {
       gridSize
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
-    
+
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 
@@ -532,7 +532,7 @@ export default function TwoPlayer() {
 
     // Get path based on whether this is a direct king capture
     const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
-    
+
     // Check if opponent king is in the path (for non-direct hardcore captures)
     let capturedOpponentKingInPath = false;
     if (isHardcoreMode && !isDirectKingCapture) {
@@ -750,14 +750,13 @@ export default function TwoPlayer() {
       <div className="relative z-10 w-full max-w-6xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <Button 
-            variant="ghost" 
-            onClick={() => setLocation('/')}
-            className="text-primary hover:text-primary/80"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
+          <Button
+              onClick={() => setLocation('/')}
+              variant="outline"
+              className="w-full border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              Back
+            </Button>
           <div className="flex flex-col items-center gap-2">
             {isOnline && roomId && (
               <div className="flex items-center gap-2 px-4 py-2 bg-primary/20 rounded-lg border border-primary/50">
@@ -862,10 +861,10 @@ export default function TwoPlayer() {
                   row.map((tile, c) => {
                     const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
-                    
+
                     // Determine if this is a valid move
                     let isValid = validMoves.has(`${r},${c}`);
-                    
+
                     // In non-hardcore modes, exclude both player positions
                     if (gameState.gameMode !== 'hardcore') {
                       isValid = isValid && !isP1 && !isP2;
@@ -873,11 +872,11 @@ export default function TwoPlayer() {
                       // In hardcore mode, allow clicking opponent's king if it's a valid move
                       const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
                       const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
-                      
+
                       // Don't allow clicking your own position, but do allow opponent's position
                       isValid = isValid && !isOwnPosition;
                     }
-                    
+
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);
 

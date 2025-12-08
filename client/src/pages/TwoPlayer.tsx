@@ -475,9 +475,11 @@ export default function TwoPlayer() {
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
     
-    // In hardcore mode, always allow clicking on opponent's king position (even if not a valid move)
+    // HARDCORE MODE: Always show opponent's king position as a valid move (instant win condition)
     if (gameState.gameMode === 'hardcore') {
-      moveSet.add(`${opponentPos.row},${opponentPos.col}`);
+      const opponentKey = `${opponentPos.row},${opponentPos.col}`;
+      moveSet.add(opponentKey);
+      console.log('Hardcore mode active - opponent king at', opponentPos, 'is now a valid move');
     }
     
     setValidMoves(moveSet);
@@ -519,27 +521,32 @@ export default function TwoPlayer() {
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    // Hardcore mode: Check if clicking directly on opponent king
-    const isDirectKingCapture = gameState.gameMode === 'hardcore' &&
-      to.row === opponentPos.row && to.col === opponentPos.col;
+    // HARDCORE MODE: Separate validation path for direct opponent king capture
+    const isHardcoreMode = gameState.gameMode === 'hardcore';
+    const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move - in hardcore mode, allow direct king capture regardless of normal move rules
-    if (!isDirectKingCapture && !isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-      console.log('Invalid move');
-      return;
-    }
-
+    // Validate move
     if (isDirectKingCapture) {
-      console.log('Hardcore mode: Direct capture of opponent king at', opponentPos);
+      // In hardcore mode, clicking opponent's king is ALWAYS valid - instant win
+      console.log('HARDCORE MODE: Direct opponent king capture at', opponentPos, '- instant win!');
+    } else {
+      // Normal move validation for all other moves
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+        console.log('Invalid move');
+        return;
+      }
     }
 
-    // Check if any tile in the path IS the opponent's king position (for non-direct captures)
+    // Get path based on whether this is a direct king capture
     const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
+    
+    // Check if opponent king is in the path (for non-direct hardcore captures)
     let capturedOpponentKingInPath = false;
-    if (gameState.gameMode === 'hardcore' && !isDirectKingCapture) {
+    if (isHardcoreMode && !isDirectKingCapture) {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           capturedOpponentKingInPath = true;
+          console.log('HARDCORE MODE: Opponent king captured in path at', opponentPos);
           break;
         }
       }
@@ -630,15 +637,13 @@ export default function TwoPlayer() {
 
     let gameWinner: Player | null = null;
 
-    // Hardcore mode: Check if opponent's king was captured (either direct move or in path)
-    if (currentGameMode === 'hardcore') {
-      if (isDirectKingCapture || capturedOpponentKingInPath) {
-        gameWinner = currentPlayer;
-        console.log('Hardcore mode: Player', currentPlayer, 'wins by capturing opponent king!');
-      }
+    // HARDCORE MODE: Instant win if opponent king was captured
+    if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
+      gameWinner = currentPlayer;
+      console.log('🎯 HARDCORE MODE WIN: Player', currentPlayer, 'captured opponent king!');
     }
 
-    // Standard win condition: all tiles converted
+    // Standard win condition: all tiles converted (if not already won via king capture)
     if (!gameWinner && p1Score + p2Score >= totalTiles) {
       gameWinner = p1Score > p2Score ? 1 : 2;
     }

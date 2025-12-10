@@ -105,7 +105,12 @@ export default function Puzzle() {
       const res = await fetch('/api/levels');
       const allLevels = await res.json();
       if (allLevels.length > 0) {
-        const randomLevel = allLevels[Math.floor(Math.random() * allLevels.length)];
+        // Filter for smaller, easier puzzles (6x6 grid or smaller, low difficulty)
+        const smallLevels = allLevels.filter((level: any) => 
+          level.gridSize <= 6 && level.difficulty <= 2
+        );
+        const levelsToChooseFrom = smallLevels.length > 0 ? smallLevels : allLevels;
+        const randomLevel = levelsToChooseFrom[Math.floor(Math.random() * levelsToChooseFrom.length)];
         setTutorialLevel(randomLevel);
         const loadedBoard = JSON.parse(JSON.stringify(randomLevel.boardState));
         setTutorialBoard(loadedBoard);
@@ -158,7 +163,7 @@ export default function Puzzle() {
               setIsTutorialSolving(false);
             }, 500);
           }
-        }, index * 800); // 800ms delay between moves for better visibility
+        }, index * 1200); // 1200ms delay between moves for slower, clearer visualization
       });
     } else {
       setIsTutorialSolving(false);

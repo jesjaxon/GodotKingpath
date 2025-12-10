@@ -84,12 +84,86 @@ export default function Puzzle() {
   const [devDate, setDevDate] = useState<Date | undefined>(new Date());
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showTutorial, setShowTutorial] = useState(false);
+  
+  // Tutorial demo states
+  const [tutorialBoard, setTutorialBoard] = useState<BoardState>([]);
+  const [tutorialPos, setTutorialPos] = useState<Position>({ row: 0, col: 0 });
+  const [tutorialAbility, setTutorialAbility] = useState<PieceType>('K');
+  const [tutorialMoves, setTutorialMoves] = useState(0);
+  const [isTutorialSolving, setIsTutorialSolving] = useState(false);
+  const [tutorialLevel, setTutorialLevel] = useState<any | null>(null);
 
   // Load daily puzzle on mount
   useEffect(() => {
     loadDailyPuzzle(currentDailyDate);
     loadLevels();
+    loadRandomTutorialLevel();
   }, []);
+
+  const loadRandomTutorialLevel = async () => {
+    try {
+      const res = await fetch('/api/levels');
+      const allLevels = await res.json();
+      if (allLevels.length > 0) {
+        const randomLevel = allLevels[Math.floor(Math.random() * allLevels.length)];
+        setTutorialLevel(randomLevel);
+        const loadedBoard = JSON.parse(JSON.stringify(randomLevel.boardState));
+        setTutorialBoard(loadedBoard);
+        setTutorialPos(randomLevel.startPos);
+        setTutorialAbility('K');
+        setTutorialMoves(0);
+      }
+    } catch (error) {
+      console.error('Failed to load tutorial level:', error);
+    }
+  };
+
+  const startTutorialAutoSolve = () => {
+    if (!tutorialLevel || isTutorialSolving) return;
+    
+    setIsTutorialSolving(true);
+    const initialBoard = JSON.parse(JSON.stringify(tutorialLevel.boardState));
+    setTutorialBoard(initialBoard);
+    setTutorialPos(tutorialLevel.startPos);
+    setTutorialAbility('K');
+    setTutorialMoves(0);
+
+    const result = solveBoard(initialBoard, tutorialLevel.startPos);
+    
+    if (result?.path) {
+      let currentBoardState = initialBoard;
+      let currentPosition = tutorialLevel.startPos;
+      let currentAbilityState: PieceType = 'K';
+
+      result.path.forEach((step, index) => {
+        setTimeout(() => {
+          const { newBoard, newAbility } = executeMove(
+            currentBoardState,
+            currentPosition,
+            step,
+            currentAbilityState
+          );
+          
+          currentBoardState = newBoard;
+          currentPosition = step;
+          currentAbilityState = newAbility;
+          
+          setTutorialBoard(JSON.parse(JSON.stringify(newBoard)));
+          setTutorialPos(step);
+          setTutorialAbility(newAbility);
+          setTutorialMoves(index + 1);
+          
+          if (index === result.path.length - 1) {
+            setTimeout(() => {
+              setIsTutorialSolving(false);
+            }, 500);
+          }
+        }, index * 800); // 800ms delay between moves for better visibility
+      });
+    } else {
+      setIsTutorialSolving(false);
+    }
+  };
 
   const loadDailyPuzzle = async (date?: string) => {
     try {
@@ -614,7 +688,7 @@ export default function Puzzle() {
 
       {/* Tutorial Dialog */}
       <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
-        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[85vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
               <HelpCircle className="w-6 h-6" />
@@ -623,6 +697,37 @@ export default function Puzzle() {
           </DialogHeader>
 
           <div className="overflow-y-auto flex-1 pr-2 space-y-4">
+            {/* Interactive Demo */}
+            {tutorialLevel && tutorialBoard.length > 0 && (
+              <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+                <h3 className="font-bold text-primary text-lg mb-2 text-center">🎮 Watch a Solution</h3>
+                <p className="text-accent text-sm mb-3 text-center">
+                  {tutorialLevel.name} - {tutorialMoves} moves
+                </p>
+                <div className="flex justify-center mb-3">
+                  <div className="inline-block">
+                    <Board
+                      board={tutorialBoard}
+                      currentPos={tutorialPos}
+                      currentAbility={tutorialAbility}
+                      onMove={() => {}}
+                      isWon={false}
+                      gridSize={tutorialLevel.gridSize}
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-center">
+                  <Button
+                    onClick={startTutorialAutoSolve}
+                    disabled={isTutorialSolving}
+                    className="bg-primary text-primary-foreground"
+                  >
+                    <Play className={cn("w-4 h-4 mr-2", isTutorialSolving && "animate-pulse")} />
+                    {isTutorialSolving ? 'Solving...' : 'Watch Solution'}
+                  </Button>
+                </div>
+              </div>
+            )}
             {/* Game Objective */}
             <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
               <h3 className="font-bold text-primary text-lg mb-2">🎯 Objective</h3>

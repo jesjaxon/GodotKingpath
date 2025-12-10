@@ -709,7 +709,7 @@ export default function Puzzle() {
                 <p className="text-accent text-xs mb-2 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
-                <div className="flex flex-col items-center gap-1">
+                <div className="flex flex-col items-center gap-0.5">
                   <div className="inline-block scale-75 sm:scale-90 origin-center">
                     <Board
                       board={tutorialBoard}

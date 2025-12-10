@@ -84,7 +84,7 @@ export default function Puzzle() {
   const [devDate, setDevDate] = useState<Date | undefined>(new Date());
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showTutorial, setShowTutorial] = useState(false);
-  
+
   // Tutorial demo states
   const [tutorialBoard, setTutorialBoard] = useState<BoardState>([]);
   const [tutorialPos, setTutorialPos] = useState<Position>({ row: 0, col: 0 });
@@ -125,7 +125,7 @@ export default function Puzzle() {
 
   const startTutorialAutoSolve = () => {
     if (!tutorialLevel || isTutorialSolving) return;
-    
+
     setIsTutorialSolving(true);
     const initialBoard = JSON.parse(JSON.stringify(tutorialLevel.boardState));
     setTutorialBoard(initialBoard);
@@ -134,7 +134,7 @@ export default function Puzzle() {
     setTutorialMoves(0);
 
     const result = solveBoard(initialBoard, tutorialLevel.startPos);
-    
+
     if (result?.path) {
       let currentBoardState = initialBoard;
       let currentPosition = tutorialLevel.startPos;
@@ -148,16 +148,16 @@ export default function Puzzle() {
             step,
             currentAbilityState
           );
-          
+
           currentBoardState = newBoard;
           currentPosition = step;
           currentAbilityState = newAbility;
-          
+
           setTutorialBoard(JSON.parse(JSON.stringify(newBoard)));
           setTutorialPos(step);
           setTutorialAbility(newAbility);
           setTutorialMoves(index + 1);
-          
+
           if (index === result.path.length - 1) {
             setTimeout(() => {
               setIsTutorialSolving(false);
@@ -709,7 +709,7 @@ export default function Puzzle() {
                 <p className="text-accent text-xs mb-2 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
-                <div className="flex flex-col items-center gap-2">
+                <div className="flex flex-col items-center gap-1">
                   <div className="inline-block scale-75 sm:scale-90 origin-center">
                     <Board
                       board={tutorialBoard}

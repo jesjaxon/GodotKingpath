@@ -709,7 +709,7 @@ export default function Puzzle() {
                 <p className="text-accent text-xs mb-2 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
-                <div className="flex justify-center mb-2">
+                <div className="flex flex-col items-center gap-2">
                   <div className="inline-block scale-75 sm:scale-90 origin-center">
                     <Board
                       board={tutorialBoard}
@@ -720,8 +720,6 @@ export default function Puzzle() {
                       gridSize={tutorialLevel.gridSize}
                     />
                   </div>
-                </div>
-                <div className="flex justify-center">
                   <Button
                     onClick={startTutorialAutoSolve}
                     disabled={isTutorialSolving}

@@ -704,13 +704,13 @@ export default function Puzzle() {
           <div className="overflow-y-auto flex-1 pr-2 space-y-4">
             {/* Interactive Demo */}
             {tutorialLevel && tutorialBoard.length > 0 && (
-              <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-                <h3 className="font-bold text-primary text-lg mb-2 text-center">🎮 Watch a Solution</h3>
-                <p className="text-accent text-sm mb-3 text-center">
+              <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+                <h3 className="font-bold text-primary text-base mb-1 text-center">🎮 Watch a Solution</h3>
+                <p className="text-accent text-xs mb-2 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
-                <div className="flex justify-center mb-3">
-                  <div className="inline-block">
+                <div className="flex justify-center mb-2">
+                  <div className="inline-block scale-75 sm:scale-90 origin-center">
                     <Board
                       board={tutorialBoard}
                       currentPos={tutorialPos}
@@ -726,6 +726,7 @@ export default function Puzzle() {
                     onClick={startTutorialAutoSolve}
                     disabled={isTutorialSolving}
                     className="bg-primary text-primary-foreground"
+                    size="sm"
                   >
                     <Play className={cn("w-4 h-4 mr-2", isTutorialSolving && "animate-pulse")} />
                     {isTutorialSolving ? 'Solving...' : 'Watch Solution'}

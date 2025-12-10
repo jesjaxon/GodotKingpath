@@ -79,7 +79,7 @@ export const Board: React.FC<BoardProps> = ({
   const gap = tileSize > 24 ? 8 : tileSize > 16 ? 4 : 2;
 
   return (
-    <div className={cn("relative px-0.5 py-1 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
+    <div className={cn("relative px-0.5 py-0 sm:p-2 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50 shadow-2xl", className)}>
       {/* Grid with Labels - Pinned Left */}
       <div className="w-fit flex flex-col">
         {/* Main Grid - with labels only on desktop */}

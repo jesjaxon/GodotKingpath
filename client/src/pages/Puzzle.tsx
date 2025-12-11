@@ -701,10 +701,10 @@ export default function Puzzle() {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="overflow-y-auto flex-1 pr-2 space-y-4">
+          <div className="overflow-y-auto flex-1 pr-2 space-y-3">
             {/* Interactive Demo */}
             {tutorialLevel && tutorialBoard.length > 0 && (
-              <div className="bg-background/50 p-2 rounded-lg border border-primary/30">
+              <div className="bg-background/50 p-2 rounded-lg border border-primary/30 mb-2">
                 <h3 className="font-bold text-primary text-sm mb-0.5 text-center">🎮 Watch a Solution</h3>
                 <p className="text-accent text-[10px] mb-0.5 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
@@ -733,16 +733,16 @@ export default function Puzzle() {
               </div>
             )}
             {/* Game Objective */}
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-lg mb-2">🎯 Objective</h3>
+            <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-base mb-2">🎯 Objective</h3>
               <p className="text-accent">
                 Convert every tile on the board to a King piece by moving across them. Win when all tiles show the golden crown!
               </p>
             </div>
 
             {/* How to Move */}
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-lg mb-2">🎮 How to Move</h3>
+            <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-base mb-2">🎮 How to Move</h3>
               <ul className="space-y-2 text-accent">
                 <li>• <span className="text-primary font-semibold">Click any valid tile</span> to move your piece</li>
                 <li>• Your movement pattern changes based on the piece you land on</li>
@@ -756,8 +756,8 @@ export default function Puzzle() {
             </div>
 
             {/* Conversion Rules */}
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-lg mb-2">👑 Conversion Rules</h3>
+            <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-base mb-2">👑 Conversion Rules</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Every tile you move through converts to a King piece</li>
                 <li>• <span className="text-primary font-semibold">Exception:</span> Knights jump over tiles without converting them</li>
@@ -766,8 +766,8 @@ export default function Puzzle() {
             </div>
 
             {/* Daily Challenge */}
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-lg mb-2">📅 Daily Challenge Mode</h3>
+            <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-base mb-2">📅 Daily Challenge Mode</h3>
               <ul className="space-y-2 text-accent">
                 <li>• A new puzzle is generated each day for everyone</li>
                 <li>• Complete it to submit your score to the leaderboard</li>
@@ -778,8 +778,8 @@ export default function Puzzle() {
             </div>
 
             {/* Practice Mode */}
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-lg mb-2">🎯 Practice Mode</h3>
+            <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-base mb-2">🎯 Practice Mode</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Access all previous daily puzzles and custom levels</li>
                 <li>• Use <span className="text-primary font-semibold">Auto-Solve</span> to watch the optimal solution</li>
@@ -789,8 +789,8 @@ export default function Puzzle() {
             </div>
 
             {/* Tips */}
-            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-lg mb-2">💡 Tips</h3>
+            <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
+              <h3 className="font-bold text-primary text-base mb-2">💡 Tips</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Plan your route carefully to avoid getting stuck</li>
                 <li>• Knights can jump to hard-to-reach areas</li>

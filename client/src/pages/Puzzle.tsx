@@ -704,12 +704,12 @@ export default function Puzzle() {
           <div className="overflow-y-auto flex-1 pr-2 space-y-4">
             {/* Interactive Demo */}
             {tutorialLevel && tutorialBoard.length > 0 && (
-              <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-                <h3 className="font-bold text-primary text-base mb-1 text-center">🎮 Watch a Solution</h3>
-                <p className="text-accent text-xs mb-1 text-center">
+              <div className="bg-background/50 p-2 rounded-lg border border-primary/30">
+                <h3 className="font-bold text-primary text-sm mb-0.5 text-center">🎮 Watch a Solution</h3>
+                <p className="text-accent text-[10px] mb-0.5 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
-                <div className="flex flex-col items-center gap-0.5">
+                <div className="flex flex-col items-center gap-0">
                   <div className="inline-block scale-75 sm:scale-90 origin-center my-0">
                     <Board
                       board={tutorialBoard}

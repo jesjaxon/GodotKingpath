@@ -202,9 +202,10 @@ export default function Puzzle() {
     const result = solveBoard(newBoard, startPos);
 
     if (result) {
-      // Use date as seed for consistent generation
-      const dateNum = new Date(date).getTime();
-      const seed = Math.floor(dateNum / 86400000); // Days since epoch
+      // Create seed with date variation
+      const dateObj = new Date(date);
+      const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
+      const seed = dateObj.getFullYear() * 1000 + dayOfYear;
 
       const nameRes = await fetch('/api/levels/generate-name', {
         method: 'POST',
@@ -212,7 +213,7 @@ export default function Puzzle() {
         body: JSON.stringify({ 
           gridSize: 8, 
           optimalMoves: result.moves,
-          seed,
+          seed: seed,
           boardState: newBoard
         })
       });

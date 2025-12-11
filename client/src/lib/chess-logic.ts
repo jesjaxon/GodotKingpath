@@ -212,9 +212,9 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
   const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
   const template = templates[templateIndex % templates.length];
   
-  // Randomize corner piece strategy - sometimes use Queens/Rooks, sometimes mix it up
+  // Randomize corner piece strategy - more variation
   const cornerStrategy = Math.random();
-  const useTraditionalCorners = cornerStrategy < 0.6; // 60% traditional, 40% varied
+  const useTraditionalCorners = cornerStrategy < 0.3; // 30% traditional, 70% varied for more diversity
   
   // Strategic piece placement based on position and flow with randomization
   let pieceIndex = 0;
@@ -232,12 +232,13 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       const isEdge = r === 0 || r === size - 1 || c === 0 || c === size - 1;
       
       if (isCorner && !useTraditionalCorners) {
-        // Varied corners: use Bishops, Knights, or even Pawns occasionally
-        const cornerPieces: PieceType[] = ['B', 'N', 'Q', 'R'];
+        // Varied corners: use all piece types for maximum variety
+        const cornerPieces: PieceType[] = ['B', 'N', 'Q', 'R', 'P', 'B', 'N']; // Extra B, N for balance
         piece = cornerPieces[Math.floor(Math.random() * cornerPieces.length)];
       } else if (useTraditionalCorners && isCorner) {
-        // Traditional corners: Queens and Rooks
-        piece = Math.random() < 0.5 ? 'Q' : 'R';
+        // Traditional corners: Queens and Rooks with occasional Bishop
+        const tradPieces: PieceType[] = ['Q', 'R', 'B'];
+        piece = tradPieces[Math.floor(Math.random() * tradPieces.length)];
       } else if (isEdge && Math.random() < 0.4) {
         // Edges: mix of long-range pieces
         const edgePieces: PieceType[] = ['R', 'Q', 'B'];
@@ -433,9 +434,9 @@ export function generateBoard(size: number = 6): { board: BoardState; startPos: 
   const maxAttempts = 20;
   
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    // Add randomization to template selection to create different boards
-    const randomOffset = Math.floor(Math.random() * 1000);
-    const board = generateBoardAttempt(size, attempt + randomOffset);
+    // Add significant randomization to create very different boards
+    const randomOffset = Math.floor(Math.random() * 10000) + attempt * 137; // Prime multiplier for better distribution
+    const board = generateBoardAttempt(size, randomOffset);
     
     // Validate with solver - must find a complete solution
     const solution = solveBoard(board, startPos);

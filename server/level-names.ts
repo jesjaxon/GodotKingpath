@@ -12,14 +12,16 @@ const nouns = [
 const suffixes = [
   "of Doom", "Problem", "Squeeze", "Crux", "Traverse", "Overhang", 
   "Mantle", "Dyno", "Crimp", "Jug", "Sloper", "Pinch", "Undercling",
-  "Heel Hook", "Toe Hook", "Smear", "Arete", "Dihedral"
+  "Heel Hook", "Toe Hook", "Smear", "Arete", "Dihedral", "Gaston",
+  "Lockoff", "Campus", "Pocket", "Sidepull", "Layback", "Stemming",
+  "Chimney", "Crack", "Corner", "Slab", "Boulder", "Route", "Flash"
 ];
 
 export function generateLevelName(gridSize: number, optimalMoves: number, seed: number, boardState?: any): string {
-  // Use seed for deterministic name generation with better distribution
-  const adjIndex = seed % adjectives.length;
-  const nounIndex = Math.floor(seed / adjectives.length) % nouns.length;
-  const suffixIndex = Math.floor(seed / (adjectives.length * nouns.length)) % suffixes.length;
+  // Use seed with prime number distribution for better variety
+  const adjIndex = (seed * 31) % adjectives.length;
+  const nounIndex = (seed * 37) % nouns.length;
+  const suffixIndex = (seed * 41) % suffixes.length;
 
   const adj = adjectives[adjIndex];
   let noun = nouns[nounIndex];

@@ -212,9 +212,9 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
   const templates = CHAIN_TEMPLATES[size] || CHAIN_TEMPLATES[6];
   const template = templates[templateIndex % templates.length];
   
-  // Randomize corner piece strategy - more variation
+  // Randomize corner piece strategy - much more variation
   const cornerStrategy = Math.random();
-  const useTraditionalCorners = cornerStrategy < 0.3; // 30% traditional, 70% varied for more diversity
+  const useTraditionalCorners = cornerStrategy < 0.1; // Only 10% traditional, 90% varied
   
   // Strategic piece placement based on position and flow with randomization
   let pieceIndex = 0;
@@ -232,16 +232,16 @@ function generateBoardAttempt(size: number, templateIndex: number): BoardState {
       const isEdge = r === 0 || r === size - 1 || c === 0 || c === size - 1;
       
       if (isCorner && !useTraditionalCorners) {
-        // Varied corners: use all piece types for maximum variety
-        const cornerPieces: PieceType[] = ['B', 'N', 'Q', 'R', 'P', 'B', 'N']; // Extra B, N for balance
+        // Varied corners: heavily favor non-Queen/Rook pieces
+        const cornerPieces: PieceType[] = ['B', 'N', 'B', 'N', 'P', 'B', 'N', 'Q', 'R']; // Only 2/9 are Q/R
         piece = cornerPieces[Math.floor(Math.random() * cornerPieces.length)];
       } else if (useTraditionalCorners && isCorner) {
-        // Traditional corners: Queens and Rooks with occasional Bishop
-        const tradPieces: PieceType[] = ['Q', 'R', 'B'];
+        // Even traditional corners have variety now
+        const tradPieces: PieceType[] = ['B', 'N', 'Q', 'R'];
         piece = tradPieces[Math.floor(Math.random() * tradPieces.length)];
-      } else if (isEdge && Math.random() < 0.4) {
-        // Edges: mix of long-range pieces
-        const edgePieces: PieceType[] = ['R', 'Q', 'B'];
+      } else if (isEdge && Math.random() < 0.3) {
+        // Edges: more diverse mix
+        const edgePieces: PieceType[] = ['R', 'Q', 'B', 'N', 'P', 'B'];
         piece = edgePieces[Math.floor(Math.random() * edgePieces.length)];
       } else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0 && Math.random() < 0.5) {
         // Bishops on diagonals from start (50% chance)
@@ -513,17 +513,21 @@ function generateCreativeSolvableBoard(size: number): BoardState {
       
       // Strategically place pieces based on distance and position
       if (r === 0) {
-        // Top row: mix of Rooks and Bishops for boundary control
-        piece = c % 2 === 0 ? 'R' : 'B';
+        // Top row: diverse mix, not just Rooks and Bishops
+        const topPieces: PieceType[] = ['R', 'B', 'N', 'Q', 'B', 'N'];
+        piece = topPieces[c % topPieces.length];
       } else if (r === startRow) {
-        // Bottom row: Rooks for horizontal access, Pawns for interesting early moves
-        piece = c % 4 === 1 ? 'P' : c % 3 === 1 ? 'Q' : 'R';
+        // Bottom row: diverse piece mix
+        const bottomPieces: PieceType[] = ['P', 'N', 'B', 'R', 'Q', 'B', 'N', 'P'];
+        piece = bottomPieces[c % bottomPieces.length];
       } else if (c === 0) {
-        // Left column: Rooks for vertical access
-        piece = 'R';
+        // Left column: varied pieces
+        const leftPieces: PieceType[] = ['R', 'B', 'N', 'Q', 'P'];
+        piece = leftPieces[r % leftPieces.length];
       } else if (c === size - 1) {
-        // Right column: alternate Bishops, Rooks, and strategic Pawns
-        piece = r % 3 === 0 ? 'B' : r % 3 === 1 ? 'R' : 'P';
+        // Right column: diverse mix
+        const rightPieces: PieceType[] = ['B', 'N', 'R', 'P', 'Q', 'B'];
+        piece = rightPieces[r % rightPieces.length];
       } else if (Math.abs(r - startRow) === Math.abs(c - startCol) && c > 0) {
         // Diagonal from start: Bishops with occasional Pawns
         piece = (r + c) % 3 === 0 ? 'P' : 'B';

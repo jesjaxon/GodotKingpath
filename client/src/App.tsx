@@ -7,6 +7,8 @@ import Puzzle from '@/pages/Puzzle';
 import PuzzleCreator from '@/pages/PuzzleCreator';
 import TwoPlayer from '@/pages/TwoPlayer';
 import OnlineMultiplayer from '@/pages/OnlineMultiplayer';
+import GameMode4x4 from '@/pages/GameMode4x4';
+import GameMode6x6 from '@/pages/GameMode6x6';
 import NotFound from '@/pages/not-found';
 
 function Router() {
@@ -16,6 +18,8 @@ function Router() {
       <Route path="/puzzle-creator" component={PuzzleCreator} />
       <Route path="/two-player" component={TwoPlayer} />
       <Route path="/online-multiplayer" component={OnlineMultiplayer} />
+      <Route path="/game-mode-4x4" component={GameMode4x4} />
+      <Route path="/game-mode-6x6" component={GameMode6x6} />
       <Route component={NotFound} />
     </Switch>
   );

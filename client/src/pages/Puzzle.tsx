@@ -84,6 +84,7 @@ export default function Puzzle() {
   const [devDate, setDevDate] = useState<Date | undefined>(new Date());
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [showGameModes, setShowGameModes] = useState(false);
 
   // Tutorial demo states
   const [tutorialBoard, setTutorialBoard] = useState<BoardState>([]);
@@ -395,6 +396,25 @@ export default function Puzzle() {
             <Button 
               variant="ghost" 
               size="icon"
+              onClick={() => setShowGameModes(true)}
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="Game Modes"
+            >
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="6" y1="12" x2="10" y2="8"/>
+                <line x1="6" y1="12" x2="3" y2="15"/>
+                <line x1="6" y1="12" x2="3" y2="9"/>
+                <circle cx="18.5" cy="7.5" r="1.5"/>
+                <circle cx="18.5" cy="16.5" r="1.5"/>
+                <path d="M14 2v6h6"/>
+                <path d="M4 2v6h6"/>
+                <path d="M14 16v6h6"/>
+                <path d="M4 16v6h6"/>
+              </svg>
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
               onClick={() => setShowTutorial(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
               title="How to Play"
@@ -578,6 +598,65 @@ export default function Puzzle() {
           <DialogFooter className="sm:justify-center">
             <Button onClick={() => setShowLeaderboard(false)}>Close</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Game Modes Dialog */}
+      <Dialog open={showGameModes} onOpenChange={setShowGameModes}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="6" y1="12" x2="10" y2="8"/>
+                <line x1="6" y1="12" x2="3" y2="15"/>
+                <line x1="6" y1="12" x2="3" y2="9"/>
+                <circle cx="18.5" cy="7.5" r="1.5"/>
+                <circle cx="18.5" cy="16.5" r="1.5"/>
+                <path d="M14 2v6h6"/>
+                <path d="M4 2v6h6"/>
+                <path d="M14 16v6h6"/>
+                <path d="M4 16v6h6"/>
+              </svg>
+              Game Modes
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              Choose your game size
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-4">
+            <Button 
+              onClick={() => {
+                setShowGameModes(false);
+                setLocation('/game-mode-4x4');
+              }}
+              className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
+              variant="outline"
+            >
+              <span className="font-bold">4x4 Grid Mode</span>
+            </Button>
+
+            <Button 
+              onClick={() => {
+                setShowGameModes(false);
+                setLocation('/game-mode-6x6');
+              }}
+              className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
+              variant="outline"
+            >
+              <span className="font-bold">6x6 Grid Mode</span>
+            </Button>
+
+            <Button 
+              onClick={() => {
+                setShowGameModes(false);
+              }}
+              className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
+              variant="outline"
+            >
+              <span className="font-bold">8x8 Grid Mode (Default)</span>
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

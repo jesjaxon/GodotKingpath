@@ -561,18 +561,29 @@ export default function TwoPlayer() {
   const handleAutoMatch = () => {
     console.log('Starting auto-match...');
     setIsSearchingMatch(true);
-    setError(null); // Clear previous errors
+    setError(null);
 
     if (!gameWebSocket.isConnected()) {
+      console.log('WebSocket not connected, connecting...');
       gameWebSocket.connect();
     }
 
+    let retryCount = 0;
+    const maxRetries = 50;
+
     const tryAutoMatch = () => {
       if (gameWebSocket.isConnected()) {
-        console.log('Sending find_match request');
+        console.log('WebSocket connected, sending find_match request');
         gameWebSocket.send('find_match', {});
       } else {
-        setTimeout(tryAutoMatch, 100);
+        retryCount++;
+        if (retryCount < maxRetries) {
+          setTimeout(tryAutoMatch, 100);
+        } else {
+          console.error('Failed to connect to matchmaking server');
+          setError('Failed to connect to server. Please try again.');
+          setIsSearchingMatch(false);
+        }
       }
     };
 

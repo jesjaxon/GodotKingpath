@@ -7,6 +7,9 @@ import { gameRoomManager } from "./game-rooms";
 import { matchmakingQueue } from "./matchmaking";
 import { BotAI } from "./bot-ai";
 import { nanoid } from "nanoid";
+import { db } from './db';
+import { playerProfiles } from '../shared/schema';
+import { eq } from 'drizzle-orm';
 
 interface WebSocketMessage {
   type: string;
@@ -17,7 +20,7 @@ const app = express();
 const httpServer = createServer(app);
 
 // Create WebSocket server with proper configuration for global access
-const wss = new WebSocketServer({ 
+const wss = new WebSocketServer({
   server: httpServer,
   path: '/game-ws',
   clientTracking: true,
@@ -92,9 +95,9 @@ wss.on('connection', (ws: WebSocket, req) => {
         case 'create_room': {
           const roomId = await gameRoomManager.createRoom(ws);
           console.log('Room created:', roomId);
-          ws.send(JSON.stringify({ 
-            type: 'room_created', 
-            roomId 
+          ws.send(JSON.stringify({
+            type: 'room_created',
+            roomId
           }));
           break;
         }
@@ -110,9 +113,9 @@ wss.on('connection', (ws: WebSocket, req) => {
 
           if (!roomId) {
             console.log('ERROR: Room ID is required');
-            ws.send(JSON.stringify({ 
-              type: 'error', 
-              message: 'Room ID is required' 
+            ws.send(JSON.stringify({
+              type: 'error',
+              message: 'Room ID is required'
             }));
             return;
           }
@@ -125,9 +128,9 @@ wss.on('connection', (ws: WebSocket, req) => {
               console.log('SUCCESS: Player joined room:', roomId);
 
               // Send confirmation to guest
-              ws.send(JSON.stringify({ 
-                type: 'room_joined', 
-                roomId 
+              ws.send(JSON.stringify({
+                type: 'room_joined',
+                roomId
               }));
               console.log('Sent room_joined to guest');
 
@@ -138,16 +141,16 @@ wss.on('connection', (ws: WebSocket, req) => {
               console.log('Notified host that guest joined');
             } else {
               console.log('FAILED: Could not join room:', result.error);
-              ws.send(JSON.stringify({ 
-                type: 'error', 
-                message: result.error || 'Failed to join room' 
+              ws.send(JSON.stringify({
+                type: 'error',
+                message: result.error || 'Failed to join room'
               }));
             }
           } catch (error) {
             console.error('EXCEPTION during join_room:', error);
-            ws.send(JSON.stringify({ 
-              type: 'error', 
-              message: 'Server error during join' 
+            ws.send(JSON.stringify({
+              type: 'error',
+              message: 'Server error during join'
             }));
           }
           break;
@@ -197,16 +200,16 @@ wss.on('connection', (ws: WebSocket, req) => {
 
           if (result.success) {
             console.log('Host successfully reconnected to room:', roomId);
-            ws.send(JSON.stringify({ 
-              type: 'host_reconnected', 
+            ws.send(JSON.stringify({
+              type: 'host_reconnected',
               roomId,
               hasGuest: result.hasGuest || false
             }));
           } else {
             console.log('Host reconnection failed:', result.error);
-            ws.send(JSON.stringify({ 
-              type: 'error', 
-              message: result.error || 'Failed to reconnect' 
+            ws.send(JSON.stringify({
+              type: 'error',
+              message: result.error || 'Failed to reconnect'
             }));
           }
           break;
@@ -248,9 +251,9 @@ wss.on('connection', (ws: WebSocket, req) => {
       }
     } catch (error) {
       console.error('Error handling WebSocket message:', error);
-      ws.send(JSON.stringify({ 
-        type: 'error', 
-        message: 'Invalid message format' 
+      ws.send(JSON.stringify({
+        type: 'error',
+        message: 'Invalid message format'
       }));
     }
   });
@@ -336,6 +339,21 @@ app.use((req, res, next) => {
 
   next();
 });
+
+async function getOrCreatePlayerProfile(deviceId: string) {
+  let profile = await db.select().from(playerProfiles)
+    .where(eq(playerProfiles.deviceId, deviceId))
+    .limit(1);
+
+  if (profile.length === 0) {
+    const newProfile = await db.insert(playerProfiles)
+      .values({ deviceId, rating: 1000 })
+      .returning();
+    return newProfile[0];
+  }
+
+  return profile[0];
+}
 
 (async () => {
   await registerRoutes(httpServer, app);

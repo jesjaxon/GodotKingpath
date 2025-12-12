@@ -218,42 +218,67 @@ export default function BotGame() {
 
     let selectedMove;
 
-    if (botDifficulty > 5) {
-      const capturingMoves = availableMoves.filter(move => {
-        const key = `${move.row},${move.col}`;
-        return gameState.player1Converted.has(key);
-      });
-
-      const valuablePieces = ['Q', 'R', 'B', 'N'];
-      const valuableMoves = availableMoves.filter(move => {
-        const piece = gameState.board[move.row][move.col].type;
-        return valuablePieces.includes(piece);
-      });
-
-      if (capturingMoves.length > 0) {
-        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
-      } else if (valuableMoves.length > 0) {
-        selectedMove = valuableMoves[Math.floor(Math.random() * valuableMoves.length)];
-      } else {
-        selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+    // Score moves based on difficulty level
+    const scoredMoves = availableMoves.map(move => {
+      let score = 0;
+      const key = `${move.row},${move.col}`;
+      const piece = gameState.board[move.row][move.col].type;
+      
+      // Difficulty 1-3: Mostly random with slight preference for captures
+      if (botDifficulty <= 3) {
+        if (gameState.player1Converted.has(key)) score += 2;
+        score += Math.random() * 10;
       }
-    } else {
-      selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-    }
+      // Difficulty 4-6: Balanced strategy
+      else if (botDifficulty <= 6) {
+        if (gameState.player1Converted.has(key)) score += 8;
+        const pieceValues = { 'Q': 5, 'R': 4, 'B': 3, 'N': 3, 'P': 1, 'K': 0 };
+        score += pieceValues[piece] || 0;
+        score += Math.random() * 5;
+      }
+      // Difficulty 7-10: Strategic with lookahead
+      else {
+        if (gameState.player1Converted.has(key)) score += 12;
+        const pieceValues = { 'Q': 9, 'R': 7, 'B': 5, 'N': 5, 'P': 2, 'K': 0 };
+        score += pieceValues[piece] || 0;
+        
+        // Distance to player (closer is better for aggressive play)
+        const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) + 
+                            Math.abs(move.col - gameState.player1Pos.col);
+        score += Math.max(0, 8 - distToPlayer);
+        
+        // Center control bonus
+        const center = gridSize / 2;
+        const distToCenter = Math.abs(move.row - center) + Math.abs(move.col - center);
+        score += Math.max(0, 4 - distToCenter);
+        
+        score += Math.random() * 2; // Small randomness
+      }
+      
+      return { move, score };
+    });
+
+    scoredMoves.sort((a, b) => b.score - a.score);
+    
+    // Pick from top moves based on difficulty
+    const topCount = Math.max(1, Math.ceil(scoredMoves.length * (11 - botDifficulty) / 10));
+    const topMoves = scoredMoves.slice(0, topCount);
+    selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 
     console.log('Bot moving to:', selectedMove);
-    handleMove(selectedMove);
+    handleMove(selectedMove, 2);
   };
 
-  const handleMove = (to: Position) => {
+  const handleMove = (to: Position, forcePlayer?: Player) => {
     if (!gameState || winner) return;
 
-    // Only allow player 1 (human) to manually move
-    if (gameState.currentPlayer === 2) {
+    const currentPlayer = forcePlayer || gameState.currentPlayer;
+    
+    // Only allow player 1 (human) to manually move unless it's a bot move
+    if (!forcePlayer && currentPlayer === 2) {
       return;
     }
 
-    const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
 

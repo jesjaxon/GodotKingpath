@@ -5,7 +5,7 @@ import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
 import { generateLevelName, calculateDifficulty } from "./level-names";
 import { db } from "./db";
 import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory } from "../shared/schema";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, asc, and, sql } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -207,7 +207,7 @@ export async function registerRoutes(
     const { levelId } = req.params;
     const scores = await db.select().from(leaderboardScores)
       .where(eq(leaderboardScores.levelId, levelId))
-      .orderBy(desc(leaderboardScores.moves), desc(leaderboardScores.timeSeconds))
+      .orderBy(asc(leaderboardScores.moves), asc(leaderboardScores.timeSeconds))
       .limit(100);
 
     res.json(scores);

@@ -162,6 +162,8 @@ export default function TwoPlayer() {
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
+  const [isSearchingMatch, setIsSearchingMatch] = useState(false);
+  const [playingBot, setPlayingBot] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -362,6 +364,27 @@ export default function TwoPlayer() {
       setOpponentConnected(false);
     };
 
+    const handleMatchFound = (data: any) => {
+      console.log('Match found:', data);
+      setIsSearchingMatch(false);
+      setRoomId(data.roomId);
+      setIsHost(data.isHost);
+      setMyPlayerNumber(data.isHost ? 1 : 2);
+      setOpponentConnected(true);
+      setIsOnline(true);
+    };
+
+    const handleBotMatch = (data: any) => {
+      console.log('Playing against bot:', data);
+      setIsSearchingMatch(false);
+      setPlayingBot(true);
+      setRoomId(data.roomId);
+      setIsHost(true);
+      setMyPlayerNumber(1);
+      setOpponentConnected(true);
+      setIsOnline(true);
+    };
+
     gameWebSocket.on('connected', handleConnected);
     gameWebSocket.on('disconnected', handleDisconnected);
     gameWebSocket.on('room_created', handleRoomCreated);
@@ -371,6 +394,8 @@ export default function TwoPlayer() {
     gameWebSocket.on('game_state_sync', handleGameStateSync);
     gameWebSocket.on('guest_move', handleGuestMove);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
+    gameWebSocket.on('match_found', handleMatchFound);
+    gameWebSocket.on('bot_match', handleBotMatch);
     gameWebSocket.on('error', handleError);
 
     return () => {
@@ -383,6 +408,8 @@ export default function TwoPlayer() {
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
+      gameWebSocket.off('match_found', handleMatchFound);
+      gameWebSocket.off('bot_match', handleBotMatch);
       gameWebSocket.off('error', handleError);
     };
   }, [isOnline, isHost, roomId]); // Added roomId dependency
@@ -428,6 +455,32 @@ export default function TwoPlayer() {
 
     console.log('Host syncing state to guest');
     gameWebSocket.send('sync_state', { state: syncState });
+  };
+
+  const handleAutoMatch = () => {
+    console.log('Starting auto-match...');
+    setIsSearchingMatch(true);
+    
+    if (!gameWebSocket.isConnected()) {
+      gameWebSocket.connect();
+    }
+
+    const tryAutoMatch = () => {
+      if (gameWebSocket.isConnected()) {
+        console.log('Sending find_match request');
+        gameWebSocket.send('find_match', {});
+      } else {
+        setTimeout(tryAutoMatch, 100);
+      }
+    };
+
+    setTimeout(tryAutoMatch, 100);
+  };
+
+  const handleCancelMatch = () => {
+    console.log('Canceling match search...');
+    setIsSearchingMatch(false);
+    gameWebSocket.send('cancel_match', {});
   };
 
   const handleShowOnlineOptions = () => {
@@ -735,6 +788,33 @@ export default function TwoPlayer() {
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
+      {/* Auto-Match Dialog */}
+      <Dialog open={isSearchingMatch} onOpenChange={(open) => !open && handleCancelMatch()}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              Finding Match...
+            </DialogTitle>
+            <DialogDescription className="text-center text-accent pt-2">
+              Searching for an opponent or bot
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-6">
+            <div className="w-16 h-16 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+            <p className="text-sm text-accent">This may take a moment...</p>
+          </div>
+          <DialogFooter className="sm:justify-center">
+            <Button
+              onClick={handleCancelMatch}
+              variant="outline"
+              className="w-full"
+            >
+              Cancel Search
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Online Options Dialog */}
       <Dialog open={showOnlineDialog} onOpenChange={setShowOnlineDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -832,13 +912,23 @@ export default function TwoPlayer() {
               </Button>
             </div>
             {!isOnline && (
-              <Button 
-                onClick={handleShowOnlineOptions}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <Wifi className="w-4 h-4 mr-2" />
-                Online
-              </Button>
+              <div className="flex flex-col gap-2">
+                <Button 
+                  onClick={handleAutoMatch}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Users className="w-4 h-4 mr-2" />
+                  Auto Match
+                </Button>
+                <Button 
+                  onClick={handleShowOnlineOptions}
+                  variant="outline"
+                  className="border-primary text-primary hover:bg-primary/10"
+                >
+                  <Wifi className="w-4 h-4 mr-2" />
+                  Custom Room
+                </Button>
+              </div>
             )}
           </div>
         </div>
@@ -853,7 +943,7 @@ export default function TwoPlayer() {
               )} />
               <p className="text-center text-primary">
                 {opponentConnected 
-                  ? 'Connected - Game Ready!' 
+                  ? playingBot ? 'Playing against Bot - Game Ready!' : 'Connected - Game Ready!' 
                   : isHost 
                     ? 'Waiting for opponent to join...' 
                     : 'Connecting...'}

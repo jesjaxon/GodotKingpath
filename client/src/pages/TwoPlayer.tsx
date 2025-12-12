@@ -313,16 +313,15 @@ export default function TwoPlayer() {
       setMyPlayerNumber(data.isHost ? 1 : 2);
       setOpponentConnected(true);
 
-      // Check if opponent is a bot
+      // Silently track if opponent is a bot (for internal use only)
       if (data.opponent?.isBot) {
         setPlayingBot(true);
-        console.log(`Matched with bot: ${data.opponent.name} (${data.opponent.difficulty})`);
       }
 
       // Auto-start the game
       setIsOnline(true);
       setTimeout(() => {
-        setLocation(`/two-player?online=true&roomId=${data.roomId}&isHost=${data.isHost}&bot=${data.opponent?.isBot || false}&botDifficulty=${data.opponent?.difficulty || 'Medium'}`);
+        setLocation(`/two-player?online=true&roomId=${data.roomId}&isHost=${data.isHost}`);
       }, 500);
     };
 
@@ -796,9 +795,6 @@ export default function TwoPlayer() {
             <DialogTitle className="text-center text-2xl font-display text-primary">
               Finding Match...
             </DialogTitle>
-            <DialogDescription className="text-center text-accent pt-2">
-              Searching for an opponent or bot
-            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6">
             <div className="w-16 h-16 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -944,7 +940,7 @@ export default function TwoPlayer() {
               )} />
               <p className="text-center text-primary">
                 {opponentConnected 
-                  ? playingBot ? 'Playing against Bot - Game Ready!' : 'Connected - Game Ready!' 
+                  ? 'Connected - Game Ready!' 
                   : isHost 
                     ? 'Waiting for opponent to join...' 
                     : 'Connecting...'}

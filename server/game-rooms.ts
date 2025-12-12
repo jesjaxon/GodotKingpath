@@ -294,7 +294,7 @@ class GameRoomManager {
 
           this.localSockets.delete(roomId);
           this.disconnectedHosts.delete(roomId);
-        }, 30000); // 30 second grace period
+        }, 60000); // 60 second (1 minute) grace period
 
         this.disconnectedHosts.set(roomId, { timeout, hostId });
         sockets.hostSocket = undefined;

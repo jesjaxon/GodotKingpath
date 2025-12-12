@@ -138,8 +138,11 @@ class MatchmakingQueue {
     
     console.log(`🤖 Bot match: ${player.playerName} vs ${botName} (${botDifficulty}) in room ${roomId}`);
 
+    // Wait a bit for room to be fully set up
+    await new Promise(resolve => setTimeout(resolve, 100));
+
     if (player.socket.readyState === WebSocket.OPEN) {
-      player.socket.send(JSON.stringify({
+      const matchData = {
         type: 'match_found',
         roomId,
         isHost: true,
@@ -149,7 +152,11 @@ class MatchmakingQueue {
           isBot: true,
           difficulty: botDifficulty
         }
-      }));
+      };
+      console.log('Sending bot match data:', matchData);
+      player.socket.send(JSON.stringify(matchData));
+    } else {
+      console.error('Player socket closed before bot match could be sent');
     }
   }
 

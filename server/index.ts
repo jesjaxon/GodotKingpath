@@ -47,7 +47,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     missedPings = 0;
   });
 
-  // Send ping every 2 minutes to keep connection alive (very long interval for international connections)
+  // Send ping every 4 minutes to keep connection alive (very long interval for international connections)
   const heartbeat = setInterval(() => {
     if (!isAlive) {
       missedPings++;
@@ -62,7 +62,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
     isAlive = false;
     ws.ping();
-  }, 120000);
+  }, 240000);
 
   ws.on('message', async (data: Buffer) => {
     try {

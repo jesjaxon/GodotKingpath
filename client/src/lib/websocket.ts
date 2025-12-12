@@ -14,11 +14,11 @@ export class GameWebSocket {
     if (this.heartbeatTimeout) {
       clearTimeout(this.heartbeatTimeout);
     }
-    // If we don't receive any message in 3 minutes, assume connection is dead (very long timeout for international connections)
+    // If we don't receive any message in 5 minutes, assume connection is dead (very long timeout for international connections)
     this.heartbeatTimeout = setTimeout(() => {
       console.log('No heartbeat received, reconnecting...');
       this.ws?.close();
-    }, 180000);
+    }, 300000);
   }
 
   private setupVisibilityHandler() {
@@ -67,10 +67,10 @@ export class GameWebSocket {
       // Add connection timeout for very slow connections
       const connectionTimeout = setTimeout(() => {
         if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
-          console.error('WebSocket connection timeout after 30 seconds');
+          console.error('WebSocket connection timeout after 60 seconds');
           this.ws.close();
         }
-      }, 30000); // 30 second timeout
+      }, 60000); // 60 second timeout for slow connections
       
       this.ws.onopen = () => {
         clearTimeout(connectionTimeout);
@@ -105,12 +105,13 @@ export class GameWebSocket {
       
       // Auto-reconnect on abnormal closure with longer delay for international connections
       // Code 1006 means abnormal closure, 1005 means no status received
-      if ((event.code === 1006 || event.code === 1005) && !this.reconnectTimeout) {
-        console.log('Reconnecting in 5 seconds...');
+      // Don't reconnect if connection was manually closed (code 1000)
+      if ((event.code === 1006 || event.code === 1005) && !this.reconnectTimeout && event.code !== 1000) {
+        console.log('Reconnecting in 3 seconds...');
         this.reconnectTimeout = setTimeout(() => {
           this.reconnectTimeout = null;
           this.connect();
-        }, 5000);
+        }, 3000);
       }
     };
 

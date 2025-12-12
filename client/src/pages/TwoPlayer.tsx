@@ -314,16 +314,26 @@ export default function TwoPlayer() {
       setRoomId(data.roomId);
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);
-      setOpponentConnected(true);
       setIsOnline(true);
 
       // Silently track if opponent is a bot (for internal use only)
       if (data.opponent?.isBot) {
         setPlayingBot(true);
+        // For bot games, immediately mark as connected
+        setOpponentConnected(true);
+        console.log(`Bot game ready in room ${data.roomId}`);
+      } else {
+        // For PvP, opponent will trigger connection
+        setOpponentConnected(true);
+        console.log(`PvP game ready in room ${data.roomId}`);
       }
 
-      // Start the game immediately
-      console.log(`Starting matched game in room ${data.roomId}, isHost: ${data.isHost}`);
+      // Store room state
+      if (data.isHost) {
+        localStorage.setItem('activeRoomId', data.roomId);
+        localStorage.setItem('isRoomHost', 'true');
+        localStorage.setItem('roomCreatedAt', Date.now().toString());
+      }
     };
 
     const handleError = (data: any) => {
@@ -1029,9 +1039,9 @@ export default function TwoPlayer() {
               )} />
               <p className="text-center text-primary">
                 {opponentConnected 
-                  ? 'Connected - Game Ready!' 
+                  ? playingBot ? 'Game Ready!' : 'Both Players Connected - Game Ready!' 
                   : isHost 
-                    ? 'Waiting for opponent to join...' 
+                    ? 'Waiting for opponent...' 
                     : 'Connecting...'}
               </p>
             </div>

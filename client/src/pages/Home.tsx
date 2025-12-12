@@ -2,7 +2,7 @@ import React from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Crown, ArrowRight, MousePointerClick, Shield, Zap } from 'lucide-react';
+import { Crown, ArrowRight, MousePointerClick, Shield, Zap, Users } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 export default function Home() {
@@ -52,14 +52,21 @@ export default function Home() {
           />
         </div>
 
-        <div className="pt-8">
+        <div className="pt-8 flex flex-col md:flex-row gap-4">
           <Button
-            size="lg"
-            onClick={() => setLocation('/puzzle')}
-            className="text-lg px-8 py-6 h-auto rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-105 transition-all shadow-[0_0_20px_rgba(234,179,8,0.3)] group"
+            onClick={() => setLocation('/bot-game')}
+            className="w-full h-16 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
           >
-            Start Puzzle
-            <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            <Users className="w-6 h-6 mr-3" />
+            <span className="text-lg font-semibold">🤖 Play vs Bot</span>
+          </Button>
+
+          <Button
+            onClick={() => setLocation('/two-player')}
+            className="w-full h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
+          >
+            <Users className="w-6 h-6 mr-3" />
+            <span className="text-lg font-semibold">Two Player Mode</span>
           </Button>
         </div>
 

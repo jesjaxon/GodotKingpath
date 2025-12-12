@@ -1,0 +1,597 @@
+
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { 
+  executeMove, 
+  checkWin, 
+  BoardState, 
+  Position, 
+  PieceType,
+  isValidMove,
+  getPath
+} from '@/lib/chess-logic';
+import confetti from 'canvas-confetti';
+import { RotateCcw, Trophy, ArrowLeft } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
+import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
+import { ChessPiece } from '@/components/game/ChessPiece';
+
+type Player = 1 | 2;
+type GameMode = 'conquest';
+
+interface GameState {
+  board: BoardState;
+  player1Pos: Position;
+  player2Pos: Position;
+  player1Ability: PieceType;
+  player2Ability: PieceType;
+  currentPlayer: Player;
+  player1Moves: number;
+  player2Moves: number;
+  player1Converted: Set<string>;
+  player2Converted: Set<string>;
+  gameMode: GameMode;
+}
+
+function generateSymmetricalBoard(size: number = 8): BoardState {
+  const board: BoardState = [];
+  const pieceTypes: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
+
+  for (let r = 0; r < size; r++) {
+    const row: any[] = [];
+    for (let c = 0; c < size; c++) {
+      row.push({ row: r, col: c, type: 'K', isKing: false });
+    }
+    board.push(row);
+  }
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if ((r === 0 && c === 0) || (r === size - 1 && c === size - 1)) {
+        continue;
+      }
+
+      if (r <= c) {
+        const hash = (r * 13 + c * 17) % 5;
+        let piece = pieceTypes[hash];
+
+        if ((r === 0 || r === size - 1) && piece === 'P') {
+          piece = 'R';
+        }
+        if ((c === 0 || c === size - 1) && piece === 'P') {
+          piece = 'B';
+        }
+
+        board[r][c].type = piece;
+        if (r !== c) {
+          board[c][r].type = piece;
+        }
+      }
+    }
+  }
+
+  board[0][0] = { row: 0, col: 0, type: 'K', isKing: false };
+  board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false };
+
+  return board;
+}
+
+function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, player: Player, gridSize: number): boolean {
+  if (ability !== 'P') {
+    return isValidMove(from, to, ability);
+  }
+
+  const dr = to.row - from.row;
+  const dc = Math.abs(to.col - from.col);
+
+  if (player === 1) {
+    return dr === 1 && dc <= 1;
+  } else {
+    return dr === -1 && dc <= 1;
+  }
+}
+
+function getValidMovesForPlayer(
+  board: BoardState,
+  pos: Position,
+  ability: PieceType,
+  player: Player,
+  gridSize: number
+): Position[] {
+  const moves: Position[] = [];
+  const size = board.length;
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize)) {
+        moves.push({ row: r, col: c });
+      }
+    }
+  }
+  return moves;
+}
+
+export default function BotGame() {
+  const [, setLocation] = useLocation();
+  const [gridSize] = useState(8);
+  const [gameState, setGameState] = useState<GameState | null>(null);
+  const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
+  const [winner, setWinner] = useState<Player | null>(null);
+  const [showWinDialog, setShowWinDialog] = useState(false);
+  const [showDifficultyDialog, setShowDifficultyDialog] = useState(true);
+  const [botDifficulty, setBotDifficulty] = useState(5);
+  const [isBotThinking, setIsBotThinking] = useState(false);
+
+  const startNewGame = () => {
+    const board = generateSymmetricalBoard(gridSize);
+    const newState: GameState = {
+      board,
+      player1Pos: { row: 0, col: 0 },
+      player2Pos: { row: gridSize - 1, col: gridSize - 1 },
+      player1Ability: 'K',
+      player2Ability: 'K',
+      currentPlayer: 1,
+      player1Moves: 0,
+      player2Moves: 0,
+      player1Converted: new Set(['0,0']),
+      player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
+      gameMode: 'conquest'
+    };
+
+    setGameState(newState);
+    setWinner(null);
+    setShowWinDialog(false);
+  };
+
+  const handleStartGame = () => {
+    setShowDifficultyDialog(false);
+    startNewGame();
+  };
+
+  useEffect(() => {
+    if (!gameState || winner) {
+      setValidMoves(new Set());
+      return;
+    }
+
+    const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
+    const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+
+    const moves = getValidMovesForPlayer(
+      gameState.board,
+      currentPos,
+      currentAbility,
+      gameState.currentPlayer,
+      gridSize
+    );
+    const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
+
+    setValidMoves(moveSet);
+  }, [gameState, winner, gridSize]);
+
+  // Bot move effect - triggers when it's bot's turn
+  useEffect(() => {
+    if (!gameState || winner || isBotThinking) return;
+
+    if (gameState.currentPlayer === 2) {
+      setIsBotThinking(true);
+      const timer = setTimeout(() => {
+        makeBotMove();
+        setIsBotThinking(false);
+      }, 800);
+      return () => clearTimeout(timer);
+    }
+  }, [gameState?.currentPlayer, winner]);
+
+  const makeBotMove = () => {
+    if (!gameState || winner) return;
+
+    const botPos = gameState.player2Pos;
+    const botAbility = gameState.player2Ability;
+    const validMovesArray = getValidMovesForPlayer(
+      gameState.board,
+      botPos,
+      botAbility,
+      2,
+      gridSize
+    );
+
+    const availableMoves = validMovesArray.filter(
+      move => !(move.row === botPos.row && move.col === botPos.col)
+    );
+
+    if (availableMoves.length === 0) {
+      console.log('Bot has no valid moves');
+      return;
+    }
+
+    let selectedMove;
+
+    if (botDifficulty > 5) {
+      const capturingMoves = availableMoves.filter(move => {
+        const key = `${move.row},${move.col}`;
+        return gameState.player1Converted.has(key);
+      });
+
+      const valuablePieces = ['Q', 'R', 'B', 'N'];
+      const valuableMoves = availableMoves.filter(move => {
+        const piece = gameState.board[move.row][move.col].type;
+        return valuablePieces.includes(piece);
+      });
+
+      if (capturingMoves.length > 0) {
+        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
+      } else if (valuableMoves.length > 0) {
+        selectedMove = valuableMoves[Math.floor(Math.random() * valuableMoves.length)];
+      } else {
+        selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+      }
+    } else {
+      selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+    }
+
+    console.log('Bot moving to:', selectedMove);
+    handleMove(selectedMove);
+  };
+
+  const handleMove = (to: Position) => {
+    if (!gameState || winner) return;
+
+    // Only allow player 1 (human) to manually move
+    if (gameState.currentPlayer === 2) {
+      return;
+    }
+
+    const currentPlayer = gameState.currentPlayer;
+    const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
+    const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+
+    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+      console.log('Invalid move');
+      return;
+    }
+
+    const path = getPath(currentPos, to, currentAbility);
+    const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
+
+    const player1Converted = new Set(gameState.player1Converted);
+    const player2Converted = new Set(gameState.player2Converted);
+
+    path.forEach(pos => {
+      const key = `${pos.row},${pos.col}`;
+
+      if (currentPlayer === 1) {
+        player1Converted.add(key);
+        player2Converted.delete(key);
+      } else {
+        player2Converted.add(key);
+        player1Converted.delete(key);
+      }
+    });
+
+    const landingTile = gameState.board[to.row][to.col];
+    let newAbility: PieceType = landingTile.type;
+
+    const opponentConverted = currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
+    const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
+    const toKey = `${to.row},${to.col}`;
+
+    const wasAlreadyConverted = ownConverted.has(toKey) || opponentConverted.has(toKey);
+
+    if (wasAlreadyConverted) {
+      newAbility = 'K';
+    }
+
+    const newState: GameState = {
+      ...gameState,
+      board: newBoard,
+      currentPlayer: currentPlayer === 1 ? 2 : 1,
+      player1Converted,
+      player2Converted,
+    };
+
+    if (currentPlayer === 1) {
+      newState.player1Pos = to;
+      newState.player1Ability = newAbility;
+      newState.player1Moves = gameState.player1Moves + 1;
+    } else {
+      newState.player2Pos = to;
+      newState.player2Ability = newAbility;
+      newState.player2Moves = gameState.player2Moves + 1;
+    }
+
+    setGameState(newState);
+
+    const totalTiles = gridSize * gridSize;
+    const p1Score = newState.player1Converted.size;
+    const p2Score = newState.player2Converted.size;
+
+    let gameWinner: Player | null = null;
+
+    if (p1Score + p2Score >= totalTiles) {
+      gameWinner = p1Score > p2Score ? 1 : 2;
+    }
+
+    if (gameWinner) {
+      setWinner(gameWinner);
+      setShowWinDialog(true);
+
+      confetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+      });
+    }
+  };
+
+  if (!gameState) {
+    return (
+      <div 
+        className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
+        style={{
+          backgroundImage: `url(${generatedBg})`,
+          backgroundSize: 'cover',
+          backgroundBlendMode: 'overlay',
+        }}
+      >
+        <div className="absolute inset-0 bg-background/85 pointer-events-none" />
+        
+        <Dialog open={showDifficultyDialog} onOpenChange={setShowDifficultyDialog}>
+          <DialogContent className="sm:max-w-md bg-card border-primary/20">
+            <DialogHeader>
+              <DialogTitle className="text-center text-2xl font-display text-primary">
+                🤖 Select Bot Difficulty
+              </DialogTitle>
+              <DialogDescription className="text-center text-accent pt-2">
+                Choose difficulty level (1 = Easiest, 10 = Hardest)
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="flex justify-center">
+                <div className="text-4xl font-bold text-primary">{botDifficulty}</div>
+              </div>
+              <Slider
+                value={[botDifficulty]}
+                onValueChange={(values) => setBotDifficulty(values[0])}
+                min={1}
+                max={10}
+                step={1}
+                className="w-full"
+              />
+              <div className="flex justify-between text-xs text-accent px-1">
+                <span>Easy</span>
+                <span>Medium</span>
+                <span>Hard</span>
+                <span>Expert</span>
+              </div>
+            </div>
+            <DialogFooter className="sm:justify-center gap-2">
+              <Button
+                onClick={() => {
+                  setShowDifficultyDialog(false);
+                  setLocation('/');
+                }}
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleStartGame}
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Start Game
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  const tileSize = 40;
+  const gap = 6;
+
+  return (
+    <div 
+      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
+      style={{
+        backgroundImage: `url(${generatedBg})`,
+        backgroundSize: 'cover',
+        backgroundBlendMode: 'overlay',
+      }}
+    >
+      <div className="absolute inset-0 bg-background/85 pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-6xl">
+        <div className="flex items-center justify-between mb-4">
+          <Button
+            onClick={() => setLocation('/')}
+            variant="outline"
+            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back
+          </Button>
+          <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
+            🤖 Bot Game
+          </h1>
+          <Button 
+            variant="outline" 
+            onClick={startNewGame}
+            className="border-primary text-primary hover:bg-primary/10"
+          >
+            <RotateCcw className="w-4 h-4 mr-2" />
+            New Game
+          </Button>
+        </div>
+
+        {isBotThinking && (
+          <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
+            <p className="text-center text-primary">🤖 Bot is thinking...</p>
+          </Card>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
+            <h2 className="text-xl font-bold text-red-500 mb-2">
+              Bot (Player 2)
+            </h2>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-accent">Tiles:</span>
+                <span className="font-bold text-red-500">{gameState.player2Converted.size}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-accent">Moves:</span>
+                <span className="font-bold text-red-500">{gameState.player2Moves}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-accent">Ability:</span>
+                <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
+              </div>
+              {gameState.currentPlayer === 2 && (
+                <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
+                  <span className="font-bold text-red-500">BOT'S TURN</span>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          <div className="flex items-center justify-center">
+            <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">
+              <div 
+                className="grid w-fit bg-background/30 p-2 rounded-lg"
+                style={{ 
+                  gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
+                  gap: `${gap}px`
+                }}
+              >
+                {gameState.board.map((row, r) => (
+                  row.map((tile, c) => {
+                    const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
+                    const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
+
+                    let isValid = validMoves.has(`${r},${c}`) && !isP1 && !isP2;
+
+                    const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
+                    const isP2Converted = gameState.player2Converted.has(`${r},${c}`);
+
+                    return (
+                      <button
+                        key={`${r}-${c}`}
+                        onClick={() => isValid && handleMove({ row: r, col: c })}
+                        disabled={!isValid || gameState.currentPlayer !== 1}
+                        className={cn(
+                          "rounded-md flex items-center justify-center relative overflow-hidden",
+                          "transition-all duration-200 border-2",
+                          "bg-card border-border/30",
+
+                          isP1Converted && !isP1 && "bg-blue-500/10 border-blue-500/30",
+                          isP2Converted && !isP2 && "bg-red-500/10 border-red-500/30",
+
+                          isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
+                          isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
+
+                          isValid && gameState.currentPlayer === 1 && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
+                          !isValid && !isP1 && !isP2 && "opacity-80"
+                        )}
+                        style={{
+                          width: tileSize,
+                          height: tileSize,
+                          fontSize: '16px'
+                        }}
+                      >
+                        {isValid && gameState.currentPlayer === 1 && (
+                          <div className="absolute w-2 h-2 rounded-full bg-accent animate-pulse z-50 top-1 left-1" />
+                        )}
+                        <ChessPiece 
+                          type={tile.type} 
+                          isKing={isP1Converted || isP2Converted} 
+                          isCurrent={isP1 || isP2} 
+                        />
+                      </button>
+                    );
+                  })
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
+              You (Player 1)
+            </h2>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-accent">Tiles:</span>
+                <span className="font-bold text-blue-500">{gameState.player1Converted.size}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-accent">Moves:</span>
+                <span className="font-bold text-blue-500">{gameState.player1Moves}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-accent">Ability:</span>
+                <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
+              </div>
+              {gameState.currentPlayer === 1 && (
+                <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
+                  <span className="font-bold text-blue-500">YOUR TURN</span>
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <Trophy className="w-8 h-8" />
+              {winner === 1 ? 'You Win!' : 'Bot Wins!'}
+            </DialogTitle>
+            <DialogDescription className="text-center pt-4">
+              <div className="space-y-2">
+                <div className="text-lg">
+                  <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
+                    {winner === 1 ? 'You' : 'Bot'}
+                  </span> controlled{' '}
+                  <span className="font-bold text-primary">
+                    {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
+                  </span> tiles
+                </div>
+                <div className="text-sm text-accent">
+                  <span className="text-blue-500">You: {gameState.player1Converted.size}</span>
+                  {' - '}
+                  <span className="text-red-500">Bot: {gameState.player2Converted.size}</span>
+                </div>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="sm:justify-center gap-2">
+            <Button onClick={startNewGame} className="bg-primary text-primary-foreground">
+              Play Again
+            </Button>
+            <Button onClick={() => setLocation('/')} variant="outline">
+              Back to Menu
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

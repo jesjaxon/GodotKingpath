@@ -21,7 +21,6 @@ export default function Home() {
   const [, setLocation] = useLocation();
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
-  const [showAccountDialog, setShowAccountDialog] = useState(false); // State for account dialog
 
   return (
     <div
@@ -124,11 +123,11 @@ export default function Home() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-accent">Account</label>
+              <label className="text-sm font-medium text-primary">Account</label>
               <Button
                 onClick={() => {
                   setShowSettingsDialog(false);
-                  setShowAccountDialog(true);
+                  setLocation('/account');
                 }}
                 variant="outline"
                 className="w-full border-primary/30 text-primary hover:bg-primary/10"
@@ -155,28 +154,7 @@ export default function Home() {
         </DialogContent>
       </Dialog>
 
-      {/* Account Dialog */}
-      <Dialog open={showAccountDialog} onOpenChange={setShowAccountDialog}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-display text-primary text-center">
-              Account Settings
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <p className="text-accent">Account management options will go here.</p>
-            {/* Placeholder for account management features */}
-            <div className="flex items-center justify-between">
-              <Button
-                onClick={() => setShowAccountDialog(false)}
-                className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      
 
     </div>
   )

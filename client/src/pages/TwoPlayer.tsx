@@ -856,13 +856,31 @@ export default function TwoPlayer() {
     }
 
     // Standard win condition: all tiles converted (if not already won via king capture)
-    if (!gameWinner && p1Score + p2Score >= totalTiles) {
-      gameWinner = p1Score > p2Score ? 1 : 2;
-    }
-
-    if (gameWinner) {
+    if (p1Score + p2Score >= totalTiles) {
+      const gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
+
+      // Update player stats only if playing against bot
+      if (playingBot) {
+        const savedStats = localStorage.getItem('playerStats');
+        const stats = savedStats ? JSON.parse(savedStats) : {
+          playerName: 'Player',
+          gamesPlayed: 0,
+          gamesWon: 0,
+          rating: 1000
+        };
+
+        stats.gamesPlayed += 1;
+        if (gameWinner === 1) {
+          stats.gamesWon += 1;
+          stats.rating += 10;
+        } else {
+          stats.rating = Math.max(0, stats.rating - 5);
+        }
+
+        localStorage.setItem('playerStats', JSON.stringify(stats));
+      }
 
       confetti({
         particleCount: 150,

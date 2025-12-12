@@ -350,6 +350,7 @@ export default function BotGame() {
   const handleMove = (to: Position) => {
     if (!gameState || winner || gameState.currentPlayer !== 1) return;
 
+    const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
 
@@ -422,6 +423,25 @@ export default function BotGame() {
       const gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
+
+      // Update player stats
+      const savedStats = localStorage.getItem('playerStats');
+      const stats = savedStats ? JSON.parse(savedStats) : {
+        playerName: 'Player',
+        gamesPlayed: 0,
+        gamesWon: 0,
+        rating: 1000
+      };
+      
+      stats.gamesPlayed += 1;
+      if (gameWinner === 1) {
+        stats.gamesWon += 1;
+        stats.rating += 10;
+      } else {
+        stats.rating = Math.max(0, stats.rating - 5);
+      }
+      
+      localStorage.setItem('playerStats', JSON.stringify(stats));
 
       confetti({
         particleCount: 150,

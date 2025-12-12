@@ -136,15 +136,15 @@ export default function BotGame() {
     const board = generateSymmetricalBoard(gridSize);
     const newState: GameState = {
       board,
-      player1Pos: { row: 0, col: 0 },
-      player2Pos: { row: gridSize - 1, col: gridSize - 1 },
+      player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Blue starts bottom-right
+      player2Pos: { row: 0, col: 0 }, // Red bot starts top-left
       player1Ability: 'K',
       player2Ability: 'K',
       currentPlayer: 1,
       player1Moves: 0,
       player2Moves: 0,
-      player1Converted: new Set(['0,0']),
-      player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
+      player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Blue bottom-right
+      player2Converted: new Set(['0,0']), // Red top-left
       gameMode: 'conquest'
     };
 
@@ -532,14 +532,16 @@ export default function BotGame() {
 
       <div className="relative z-10 w-full max-w-6xl">
         <div className="flex items-center justify-between mb-4">
-          <Button
-            onClick={() => setLocation('/')}
-            variant="outline"
-            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button
+              onClick={() => setLocation('/')}
+              variant="outline"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
+            </Button>
+          </div>
           <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
             🤖 Bot Game
           </h1>
@@ -560,26 +562,26 @@ export default function BotGame() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-500 mb-2">
-              Bot (Player 2)
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
+              You (Player 1)
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-red-500">{gameState.player2Converted.size}</span>
+                <span className="font-bold text-blue-500">{gameState.player1Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-red-500">{gameState.player2Moves}</span>
+                <span className="font-bold text-blue-500">{gameState.player1Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
-                <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
+                <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 2 && (
-                <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
-                  <span className="font-bold text-red-500">BOT'S TURN</span>
+              {gameState.currentPlayer === 1 && (
+                <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
+                  <span className="font-bold text-blue-500">YOUR TURN</span>
                 </div>
               )}
             </div>
@@ -645,26 +647,26 @@ export default function BotGame() {
             </Card>
           </div>
 
-          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-500 mb-2">
-              You (Player 1)
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
+            <h2 className="text-xl font-bold text-red-500 mb-2">
+              Bot (Player 2)
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-blue-500">{gameState.player1Converted.size}</span>
+                <span className="font-bold text-red-500">{gameState.player2Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-blue-500">{gameState.player1Moves}</span>
+                <span className="font-bold text-red-500">{gameState.player2Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
-                <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
+                <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 1 && (
-                <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
-                  <span className="font-bold text-blue-500">YOUR TURN</span>
+              {gameState.currentPlayer === 2 && (
+                <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
+                  <span className="font-bold text-red-500">BOT'S TURN</span>
                 </div>
               )}
             </div>

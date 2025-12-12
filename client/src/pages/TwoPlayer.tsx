@@ -318,11 +318,8 @@ export default function TwoPlayer() {
         setPlayingBot(true);
       }
 
-      // Auto-start the game
-      setIsOnline(true);
-      setTimeout(() => {
-        setLocation(`/two-player?online=true&roomId=${data.roomId}&isHost=${data.isHost}`);
-      }, 500);
+      // The game state is already set up, just close the search dialog
+      // The game will start automatically since opponentConnected is now true
     };
 
     const handleError = (data: any) => {

@@ -451,11 +451,69 @@ export default function TwoPlayer() {
     if (gameState.currentPlayer === 2) {
       console.log('Bot\'s turn - making move...');
       const timer = setTimeout(() => {
-        makeBotMove(gameState);
+        makeBotMove();
       }, 800);
       return () => clearTimeout(timer);
     }
   }, [gameState?.currentPlayer, playingBot, winner]);
+
+  const makeBotMove = () => {
+    if (!gameState || winner) return;
+
+    // Get all valid moves for bot (player 2)
+    const botPos = gameState.player2Pos;
+    const botAbility = gameState.player2Ability;
+    const validMovesArray = getValidMovesForPlayer(
+      gameState.board,
+      botPos,
+      botAbility,
+      2,
+      gridSize
+    );
+
+    // Filter out current position
+    const availableMoves = validMovesArray.filter(
+      move => !(move.row === botPos.row && move.col === botPos.col)
+    );
+
+    if (availableMoves.length === 0) {
+      console.log('Bot has no valid moves');
+      return;
+    }
+
+    // Simple bot: pick a random valid move
+    // For harder difficulty, you could prioritize capturing player tiles
+    let selectedMove;
+
+    if (botDifficulty > 5) {
+      // Harder bot: try to capture player tiles or move to valuable pieces
+      const capturingMoves = availableMoves.filter(move => {
+        const key = `${move.row},${move.col}`;
+        return gameState.player1Converted.has(key);
+      });
+
+      const valuablePieces = ['Q', 'R', 'B', 'N'];
+      const valuableMoves = availableMoves.filter(move => {
+        const piece = gameState.board[move.row][move.col].type;
+        return valuablePieces.includes(piece);
+      });
+
+      if (capturingMoves.length > 0) {
+        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
+      } else if (valuableMoves.length > 0) {
+        selectedMove = valuableMoves[Math.floor(Math.random() * valuableMoves.length)];
+      } else {
+        selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+      }
+    } else {
+      // Easy/medium bot: just pick random move
+      selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+    }
+
+    console.log('Bot moving to:', selectedMove);
+    // Execute the bot's move
+    handleMove(selectedMove);
+  };
 
   const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);
@@ -813,60 +871,6 @@ export default function TwoPlayer() {
 
     // If playing bot and it's now bot's turn, make bot move after a short delay
     // This logic is now handled by the separate bot move useEffect
-  };
-
-  const makeBotMove = (currentState: TwoPlayerState) => {
-    if (!currentState || winner) return;
-
-    // Get all valid moves for bot (player 2)
-    const botPos = currentState.player2Pos;
-    const botAbility = currentState.player2Ability;
-    const validMovesArray = getValidMovesForPlayer(
-      currentState.board,
-      botPos,
-      botAbility,
-      2,
-      gridSize
-    );
-
-    // Filter out current position
-    const availableMoves = validMovesArray.filter(
-      move => !(move.row === botPos.row && move.col === botPos.col)
-    );
-
-    if (availableMoves.length === 0) return;
-
-    // Simple bot: pick a random valid move
-    // For harder difficulty, you could prioritize capturing player tiles
-    let selectedMove;
-
-    if (botDifficulty > 5) {
-      // Harder bot: try to capture player tiles or move to valuable pieces
-      const capturingMoves = availableMoves.filter(move => {
-        const key = `${move.row},${move.col}`;
-        return currentState.player1Converted.has(key);
-      });
-
-      const valuablePieces = ['Q', 'R', 'B', 'N'];
-      const valuableMoves = availableMoves.filter(move => {
-        const piece = currentState.board[move.row][move.col].type;
-        return valuablePieces.includes(piece);
-      });
-
-      if (capturingMoves.length > 0) {
-        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
-      } else if (valuableMoves.length > 0) {
-        selectedMove = valuableMoves[Math.floor(Math.random() * valuableMoves.length)];
-      } else {
-        selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-      }
-    } else {
-      // Easy/medium bot: just pick random move
-      selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-    }
-
-    // Execute the bot's move
-    handleMove(selectedMove);
   };
 
   if (!gameState) {

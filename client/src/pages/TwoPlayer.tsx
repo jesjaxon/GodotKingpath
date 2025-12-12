@@ -243,17 +243,21 @@ export default function TwoPlayer() {
       const cachedRoomId = localStorage.getItem('activeRoomId');
       const wasHost = localStorage.getItem('isRoomHost') === 'true';
 
-      if (cachedRoomId && wasHost && roomId === cachedRoomId) {
-        // We already have the room active, reconnect
+      if (cachedRoomId && wasHost) {
+        // Always try to reconnect as host when connection is established
         console.log('Attempting to reconnect as host to room:', cachedRoomId);
-        gameWebSocket.send('reconnect_host', { roomId: cachedRoomId });
-      } else if (cachedRoomId && wasHost && !roomId) {
-        // Fresh page load, restore room state
-        console.log('Restoring host room from cache:', cachedRoomId);
-        setRoomId(cachedRoomId);
-        setIsHost(true);
-        setMyPlayerNumber(1);
-        gameWebSocket.send('reconnect_host', { roomId: cachedRoomId });
+        
+        // Update local state if needed
+        if (!roomId) {
+          setRoomId(cachedRoomId);
+          setIsHost(true);
+          setMyPlayerNumber(1);
+        }
+        
+        // Send reconnect message to server
+        setTimeout(() => {
+          gameWebSocket.send('reconnect_host', { roomId: cachedRoomId });
+        }, 100);
       }
     };
 
@@ -305,14 +309,11 @@ export default function TwoPlayer() {
     };
 
     const handleHostReconnected = (data: any) => {
-      console.log('Host successfully reconnected to room:', data.roomId);
+      console.log('Host successfully reconnected to room:', data.roomId, 'Guest connected:', data.hasGuest);
       setRoomId(data.roomId);
       setIsHost(true);
       setMyPlayerNumber(1);
-      // Check if guest is still there
-      if (data.hasGuest) {
-        setOpponentConnected(true);
-      }
+      setOpponentConnected(data.hasGuest || false);
     };
 
     const handleGameStateSync = (data: any) => {

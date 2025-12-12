@@ -4,6 +4,7 @@ export class GameWebSocket {
   private listeners: Map<string, Set<Function>> = new Map();
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private heartbeatTimeout: NodeJS.Timeout | null = null;
+  private visibilityHandlerAdded: boolean = false;
 
   isConnected(): boolean {
     return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
@@ -20,23 +21,36 @@ export class GameWebSocket {
     }, 180000);
   }
 
+  private setupVisibilityHandler() {
+    if (this.visibilityHandlerAdded || typeof document === 'undefined') {
+      return;
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        console.log('App became visible, checking connection...');
+        // Wait a bit for the network to stabilize after app switch
+        setTimeout(() => {
+          if (!this.isConnected()) {
+            console.log('Connection lost, reconnecting...');
+            this.connect();
+          }
+        }, 500);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    this.visibilityHandlerAdded = true;
+  }
+
   connect() {
+    // Set up visibility handler once
+    this.setupVisibilityHandler();
+
     // Don't create multiple connections
     if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
       console.log('WebSocket already connected or connecting');
       return;
-    }
-
-    // Auto-reconnect when app regains focus (mobile app switching)
-    if (typeof document !== 'undefined') {
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === 'visible' && this.ws?.readyState !== WebSocket.OPEN) {
-          console.log('App became visible, reconnecting WebSocket...');
-          this.connect();
-        }
-      };
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      document.addEventListener('visibilitychange', handleVisibilityChange);
     }
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

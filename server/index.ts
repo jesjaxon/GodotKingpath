@@ -1,4 +1,3 @@
-
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -7,6 +6,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { gameRoomManager } from "./game-rooms";
 import { matchmakingQueue } from "./matchmaking";
 import { BotAI } from "./bot-ai";
+import { nanoid } from "nanoid";
 
 interface WebSocketMessage {
   type: string;
@@ -41,7 +41,7 @@ wss.on('connection', (ws: WebSocket, req) => {
   let isAlive = true;
   let missedPings = 0;
   const MAX_MISSED_PINGS = 3;
-  
+
   ws.on('pong', () => {
     isAlive = true;
     missedPings = 0;
@@ -52,7 +52,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (!isAlive) {
       missedPings++;
       console.log(`Client missed ping ${missedPings}/${MAX_MISSED_PINGS}`);
-      
+
       if (missedPings >= MAX_MISSED_PINGS) {
         console.log('Client not responding to pings, terminating connection');
         clearInterval(heartbeat);
@@ -107,7 +107,7 @@ wss.on('connection', (ws: WebSocket, req) => {
           console.log('Client IP:', clientIp);
           console.log('WebSocket ready state:', ws.readyState);
           console.log('Available rooms:', Array.from(gameRoomManager.getRooms().keys()));
-          
+
           if (!roomId) {
             console.log('ERROR: Room ID is required');
             ws.send(JSON.stringify({ 
@@ -120,10 +120,10 @@ wss.on('connection', (ws: WebSocket, req) => {
           try {
             const result = await gameRoomManager.joinRoom(roomId, ws);
             console.log('Join result:', JSON.stringify(result));
-            
+
             if (result.success) {
               console.log('SUCCESS: Player joined room:', roomId);
-              
+
               // Send confirmation to guest
               ws.send(JSON.stringify({ 
                 type: 'room_joined', 
@@ -192,9 +192,9 @@ wss.on('connection', (ws: WebSocket, req) => {
         case 'reconnect_host': {
           const { roomId } = message;
           console.log('Host attempting to reconnect to room:', roomId);
-          
+
           const result = await gameRoomManager.reconnectHost(roomId, ws);
-          
+
           if (result.success) {
             console.log('Host successfully reconnected to room:', roomId);
             ws.send(JSON.stringify({ 
@@ -208,6 +208,36 @@ wss.on('connection', (ws: WebSocket, req) => {
               type: 'error', 
               message: result.error || 'Failed to reconnect' 
             }));
+          }
+          break;
+        }
+
+        case 'find_match': {
+          console.log('🎮 [WS] Player requesting auto-match');
+
+          // Get or create player profile
+          const deviceId = message.deviceId || nanoid();
+          const playerName = message.playerName || `Player ${Math.floor(Math.random() * 1000)}`;
+
+          // For now, use a default rating of 1000
+          // In production, you'd fetch this from the database
+          const rating = 1000;
+
+          matchmakingQueue.addToQueue({
+            playerId: deviceId,
+            playerName: playerName,
+            rating: rating,
+            socket: ws,
+            queuedAt: new Date()
+          });
+          break;
+        }
+
+        case 'cancel_match': {
+          console.log('❌ [WS] Player canceling match search');
+          const deviceId = message.deviceId;
+          if (deviceId) {
+            matchmakingQueue.removeFromQueue(deviceId);
           }
           break;
         }
@@ -229,7 +259,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (heartbeat) {
       clearInterval(heartbeat);
     }
-    
+
     // Add grace period for mobile users switching apps (30 seconds)
     setTimeout(() => {
       // Only remove if still disconnected (not reconnected)

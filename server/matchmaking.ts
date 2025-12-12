@@ -102,7 +102,15 @@ class MatchmakingQueue {
     const botDifficulty = this.calculateBotDifficulty(player.rating);
     const roomId = nanoid(8).toUpperCase();
 
-    console.log(`Bot match created for ${player.playerName} (Difficulty: ${botDifficulty})`);
+    // Generate realistic bot names
+    const botNames = [
+      'Alex', 'Jordan', 'Casey', 'Morgan', 'Taylor', 'Riley', 'Quinn', 'Sam',
+      'Chris', 'Jamie', 'Skyler', 'Avery', 'Dakota', 'Sage', 'River', 'Phoenix'
+    ];
+    const botName = botNames[Math.floor(Math.random() * botNames.length)];
+    const botRating = this.getBotRating(botDifficulty);
+
+    console.log(`Bot match created for ${player.playerName} vs ${botName} (Difficulty: ${botDifficulty})`);
 
     if (player.socket.readyState === WebSocket.OPEN) {
       player.socket.send(JSON.stringify({
@@ -110,8 +118,8 @@ class MatchmakingQueue {
         roomId,
         isHost: true,
         opponent: {
-          name: `Bot (${botDifficulty})`,
-          rating: this.getBotRating(botDifficulty),
+          name: botName,
+          rating: botRating,
           isBot: true,
           difficulty: botDifficulty
         }

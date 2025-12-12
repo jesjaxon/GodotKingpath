@@ -164,6 +164,7 @@ export default function TwoPlayer() {
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [playingBot, setPlayingBot] = useState(false);
+  const [error, setError] = useState<string | null>(null); // Added error state
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -248,14 +249,14 @@ export default function TwoPlayer() {
       if (cachedRoomId && wasHost) {
         // Always try to reconnect as host when connection is established
         console.log('Attempting to reconnect as host to room:', cachedRoomId);
-        
+
         // Update local state if needed
         if (!roomId) {
           setRoomId(cachedRoomId);
           setIsHost(true);
           setMyPlayerNumber(1);
         }
-        
+
         // Send reconnect message to server
         setTimeout(() => {
           gameWebSocket.send('reconnect_host', { roomId: cachedRoomId });
@@ -300,14 +301,34 @@ export default function TwoPlayer() {
       localStorage.setItem('isRoomHost', 'false');
     };
 
-    const handleError = (data: any) => {
-      console.error('WebSocket error received:', data.message);
-      // Don't show error immediately - we have retry logic
+    const handlePlayerJoined = () => {
+      setOpponentConnected(true);
     };
 
-    const handlePlayerJoined = () => {
-      console.log('Opponent joined');
+    const handleMatchFound = (data: any) => {
+      console.log('Match found!', data);
+      setIsSearchingMatch(false);
+      setRoomId(data.roomId);
+      setIsHost(data.isHost);
+      setMyPlayerNumber(data.isHost ? 1 : 2);
       setOpponentConnected(true);
+
+      // Check if opponent is a bot
+      if (data.opponent?.isBot) {
+        setPlayingBot(true);
+        console.log(`Matched with bot: ${data.opponent.name} (${data.opponent.difficulty})`);
+      }
+
+      // Auto-start the game
+      setIsOnline(true);
+      setTimeout(() => {
+        setLocation(`/two-player?online=true&roomId=${data.roomId}&isHost=${data.isHost}&bot=${data.opponent?.isBot || false}&botDifficulty=${data.opponent?.difficulty || 'Medium'}`);
+      }, 500);
+    };
+
+    const handleError = (data: any) => {
+      setError(data.message);
+      setIsSearchingMatch(false);
     };
 
     const handleHostReconnected = (data: any) => {
@@ -360,29 +381,8 @@ export default function TwoPlayer() {
     };
 
     const handleOpponentDisconnected = () => {
-      console.log('Opponent disconnected');
+      setError('Opponent disconnected');
       setOpponentConnected(false);
-    };
-
-    const handleMatchFound = (data: any) => {
-      console.log('Match found:', data);
-      setIsSearchingMatch(false);
-      setRoomId(data.roomId);
-      setIsHost(data.isHost);
-      setMyPlayerNumber(data.isHost ? 1 : 2);
-      setOpponentConnected(true);
-      setIsOnline(true);
-    };
-
-    const handleBotMatch = (data: any) => {
-      console.log('Playing against bot:', data);
-      setIsSearchingMatch(false);
-      setPlayingBot(true);
-      setRoomId(data.roomId);
-      setIsHost(true);
-      setMyPlayerNumber(1);
-      setOpponentConnected(true);
-      setIsOnline(true);
     };
 
     gameWebSocket.on('connected', handleConnected);
@@ -390,13 +390,12 @@ export default function TwoPlayer() {
     gameWebSocket.on('room_created', handleRoomCreated);
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
-    gameWebSocket.on('host_reconnected', handleHostReconnected);
-    gameWebSocket.on('game_state_sync', handleGameStateSync);
-    gameWebSocket.on('guest_move', handleGuestMove);
-    gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
     gameWebSocket.on('match_found', handleMatchFound);
-    gameWebSocket.on('bot_match', handleBotMatch);
     gameWebSocket.on('error', handleError);
+    gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
+    gameWebSocket.on('game_state_sync', handleGameStateSync); // Changed from state_sync
+    gameWebSocket.on('guest_move', handleGuestMove); // Changed from state_sync
+    // Removed reconnect_success as it's handled by handleConnected logic
 
     return () => {
       gameWebSocket.off('connected', handleConnected);
@@ -404,13 +403,11 @@ export default function TwoPlayer() {
       gameWebSocket.off('room_created', handleRoomCreated);
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
-      gameWebSocket.off('host_reconnected', handleHostReconnected);
+      gameWebSocket.off('match_found', handleMatchFound);
+      gameWebSocket.off('error', handleError);
+      gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
-      gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
-      gameWebSocket.off('match_found', handleMatchFound);
-      gameWebSocket.off('bot_match', handleBotMatch);
-      gameWebSocket.off('error', handleError);
     };
   }, [isOnline, isHost, roomId]); // Added roomId dependency
 
@@ -460,7 +457,8 @@ export default function TwoPlayer() {
   const handleAutoMatch = () => {
     console.log('Starting auto-match...');
     setIsSearchingMatch(true);
-    
+    setError(null); // Clear previous errors
+
     if (!gameWebSocket.isConnected()) {
       gameWebSocket.connect();
     }
@@ -491,6 +489,7 @@ export default function TwoPlayer() {
     console.log('Creating room...');
     setIsOnline(true);
     setShowOnlineDialog(false);
+    setError(null); // Clear previous errors
 
     const tryCreateRoom = () => {
       if (gameWebSocket.isConnected()) {
@@ -516,6 +515,7 @@ export default function TwoPlayer() {
     console.log('Joining room:', joinCode);
     setIsOnline(true);
     setShowJoinDialog(false);
+    setError(null); // Clear previous errors
 
     if (!gameWebSocket.isConnected()) {
       gameWebSocket.connect();
@@ -532,6 +532,7 @@ export default function TwoPlayer() {
         console.error('Failed to connect to server');
         setIsOnline(false);
         setShowJoinDialog(true);
+        setError('Failed to connect to the server. Please try again.');
       }
     };
 
@@ -949,6 +950,13 @@ export default function TwoPlayer() {
                     : 'Connecting...'}
               </p>
             </div>
+          </Card>
+        )}
+
+        {/* Display error message if any */}
+        {error && (
+          <Card className="mb-4 p-4 bg-red-500/10 border-red-500/30">
+            <p className="text-center text-red-500">{error}</p>
           </Card>
         )}
 

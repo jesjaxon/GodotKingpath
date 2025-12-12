@@ -12,6 +12,7 @@ import {
   HelpCircle,
   Settings,
   User,
+  Trophy,
 } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -68,11 +69,11 @@ export default function Home() {
 
         <div className="pt-8 flex flex-col md:flex-row gap-4">
           <Button
-            onClick={() => setLocation('/bot-game')}
-            className="w-full h-16 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
+            onClick={() => setLocation('/puzzle')}
+            className="w-full h-16 bg-gradient-to-r from-primary to-yellow-500 hover:from-yellow-600 hover:to-primary text-white"
           >
-            <Users className="w-6 h-6 mr-3" />
-            <span className="text-lg font-semibold">🤖 Play vs Bot</span>
+            <Trophy className="w-6 h-6 mr-3" />
+            <span className="text-lg font-semibold">Daily Challenge</span>
           </Button>
 
           <Button
@@ -80,7 +81,7 @@ export default function Home() {
             className="w-full h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
           >
             <Users className="w-6 h-6 mr-3" />
-            <span className="text-lg font-semibold">Two Player Mode</span>
+            <span className="text-lg font-semibold">Multiplayer</span>
           </Button>
         </div>
 

@@ -1157,21 +1157,22 @@ export default function TwoPlayer() {
       <div className="relative z-10 w-full max-w-6xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
             <Button
               onClick={() => setLocation('/')}
               variant="outline"
-              className="w-full border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
             >
+              <ArrowLeft className="w-4 h-4 mr-2" />
               Back
             </Button>
             {!isOnline && !playingBot && (
               <Button
                 onClick={() => setShowBotDifficultyDialog(true)}
                 variant="outline"
-                className="w-full border-primary/50 text-primary hover:bg-primary/10"
+                className="border-primary/50 text-primary hover:bg-primary/10"
               >
-                🤖 Play Bot
+                🤖 Play vs Bot
               </Button>
             )}
           </div>

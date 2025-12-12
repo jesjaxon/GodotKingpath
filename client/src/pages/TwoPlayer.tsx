@@ -432,9 +432,9 @@ export default function TwoPlayer() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 
-  
 
-  
+
+
 
   const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);
@@ -526,7 +526,7 @@ export default function TwoPlayer() {
     gameWebSocket.send('cancel_match', {});
   };
 
-  
+
 
   const handleShowOnlineOptions = () => {
     setShowGameSetupDialog(true);
@@ -991,7 +991,7 @@ export default function TwoPlayer() {
       <div className="relative z-10 w-full max-w-6xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2">
             <Button
               onClick={() => setLocation('/')}
               variant="outline"
@@ -1006,7 +1006,7 @@ export default function TwoPlayer() {
                 variant="outline"
                 className="border-primary/50 text-primary hover:bg-primary/10"
               >
-                🤖 Play vs Bot
+                🤖
               </Button>
             )}
           </div>

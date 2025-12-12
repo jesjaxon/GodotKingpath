@@ -312,14 +312,15 @@ export default function TwoPlayer() {
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);
       setOpponentConnected(true);
+      setIsOnline(true);
 
       // Silently track if opponent is a bot (for internal use only)
       if (data.opponent?.isBot) {
         setPlayingBot(true);
       }
 
-      // The game state is already set up, just close the search dialog
-      // The game will start automatically since opponentConnected is now true
+      // Start the game immediately
+      console.log(`Starting matched game in room ${data.roomId}, isHost: ${data.isHost}`);
     };
 
     const handleError = (data: any) => {

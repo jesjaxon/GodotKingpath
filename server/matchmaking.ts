@@ -55,16 +55,21 @@ class MatchmakingQueue {
     }
   }
 
-  private createMatch(player1: QueuedPlayer, player2: QueuedPlayer) {
+  private async createMatch(player1: QueuedPlayer, player2: QueuedPlayer) {
     // Remove both from queue
     this.removeFromQueue(player1.playerId);
     this.removeFromQueue(player2.playerId);
 
-    const roomId = nanoid(8).toUpperCase();
+    console.log(`🎯 Match found: ${player1.playerName} vs ${player2.playerName}`);
 
-    console.log(`Match created: ${player1.playerName} vs ${player2.playerName} (Room: ${roomId})`);
+    // Import gameRoomManager to create actual room
+    const { gameRoomManager } = await import('./game-rooms');
 
-    // Notify both players
+    // Create room with player1 as host
+    const roomId = await gameRoomManager.createRoom(player1.socket);
+    console.log(`🏠 Created room ${roomId} for matched players`);
+
+    // Notify player1 (host)
     if (player1.socket.readyState === WebSocket.OPEN) {
       player1.socket.send(JSON.stringify({
         type: 'match_found',
@@ -77,20 +82,29 @@ class MatchmakingQueue {
       }));
     }
 
-    if (player2.socket.readyState === WebSocket.OPEN) {
-      player2.socket.send(JSON.stringify({
-        type: 'match_found',
-        roomId,
-        isHost: false,
-        opponent: {
-          name: player1.playerName,
-          rating: player1.rating
-        }
-      }));
+    // Have player2 join the room as guest
+    const joinResult = await gameRoomManager.joinRoom(roomId, player2.socket);
+    
+    if (joinResult.success) {
+      // Notify player2 (guest)
+      if (player2.socket.readyState === WebSocket.OPEN) {
+        player2.socket.send(JSON.stringify({
+          type: 'match_found',
+          roomId,
+          isHost: false,
+          opponent: {
+            name: player1.playerName,
+            rating: player1.rating
+          }
+        }));
+      }
+      console.log(`✅ Both players connected to room ${roomId}`);
+    } else {
+      console.error(`❌ Failed to join player2 to room: ${joinResult.error}`);
     }
   }
 
-  private matchWithBot(player: QueuedPlayer) {
+  private async matchWithBot(player: QueuedPlayer) {
     // Check if player is still in queue
     if (!this.queue.find(p => p.playerId === player.playerId)) {
       return; // Already matched
@@ -100,7 +114,6 @@ class MatchmakingQueue {
 
     // Determine bot difficulty based on player rating
     const botDifficulty = this.calculateBotDifficulty(player.rating);
-    const roomId = nanoid(8).toUpperCase();
 
     // Generate realistic bot names
     const botNames = [
@@ -110,7 +123,13 @@ class MatchmakingQueue {
     const botName = botNames[Math.floor(Math.random() * botNames.length)];
     const botRating = this.getBotRating(botDifficulty);
 
-    console.log(`Bot match created for ${player.playerName} vs ${botName} (Difficulty: ${botDifficulty})`);
+    // Import gameRoomManager to create actual room
+    const { gameRoomManager } = await import('./game-rooms');
+    
+    // Create room with player as host
+    const roomId = await gameRoomManager.createRoom(player.socket);
+    
+    console.log(`🤖 Bot match: ${player.playerName} vs ${botName} (${botDifficulty}) in room ${roomId}`);
 
     if (player.socket.readyState === WebSocket.OPEN) {
       player.socket.send(JSON.stringify({

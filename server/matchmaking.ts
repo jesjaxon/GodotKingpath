@@ -31,14 +31,14 @@ class MatchmakingQueue {
       // Add to queue only if no match found
       this.queue.push(player);
       
-      // Set timeout for bot match (5 seconds for faster matching)
+      // Set timeout for bot match (10 seconds to allow more time for player matching)
       setTimeout(() => {
         // Check if still in queue (not matched)
         if (this.queue.find(p => p.playerId === player.playerId)) {
           console.log(`No match found for ${player.playerName}, matching with bot`);
           this.matchWithBot(player);
         }
-      }, 5000);
+      }, 10000);
     }
   }
 

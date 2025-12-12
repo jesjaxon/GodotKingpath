@@ -348,15 +348,7 @@ export default function BotGame() {
   };
 
   const handleMove = (to: Position) => {
-    if (!gameState || winner) return;
-
-    const currentPlayer = gameState.currentPlayer;
-
-    // Only allow player 1 (human) to manually move
-    if (currentPlayer === 2) {
-      console.log('Bot\'s turn - player cannot move');
-      return;
-    }
+    if (!gameState || winner || gameState.currentPlayer !== 1) return;
 
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;

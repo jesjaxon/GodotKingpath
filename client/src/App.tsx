@@ -7,6 +7,7 @@ import Home from '@/pages/Home';
 import Puzzle from '@/pages/Puzzle';
 import TwoPlayer from '@/pages/TwoPlayer';
 import BotGame from '@/pages/BotGame';
+import OnlineBotGame from '@/pages/OnlineBotGame';
 import GameMode4x4 from '@/pages/GameMode4x4';
 import GameMode6x6 from '@/pages/GameMode6x6';
 import PuzzleCreator from '@/pages/PuzzleCreator';
@@ -37,6 +38,8 @@ function Router() {
       return <GameMode4x4 />;
     case '/mode-6x6':
       return <GameMode6x6 />;
+    case '/online-bot-game':
+      return <OnlineBotGame />;
     default:
       return <NotFound />;
   }

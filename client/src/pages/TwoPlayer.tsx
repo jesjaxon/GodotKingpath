@@ -311,6 +311,14 @@ export default function TwoPlayer() {
     const handleMatchFound = (data: any) => {
       console.log('Match found!', data);
       setIsSearchingMatch(false);
+
+      // Check if opponent is a bot
+      if (data.opponent?.isBot) {
+        console.log('Bot match detected, redirecting to OnlineBotGame');
+        setLocation('/online-bot-game');
+        return;
+      }
+
       setRoomId(data.roomId);
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);

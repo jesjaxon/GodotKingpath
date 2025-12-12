@@ -171,10 +171,8 @@ class MatchmakingQueue {
   }
 
   private calculateBotDifficulty(playerRating: number): string {
-    if (playerRating < 800) return 'Easy';
-    if (playerRating < 1200) return 'Medium';
-    if (playerRating < 1600) return 'Hard';
-    return 'Expert';
+    // Always return skill level 2 (Medium) for auto-matched bots
+    return 'Medium';
   }
 
   private getBotRating(difficulty: string): number {

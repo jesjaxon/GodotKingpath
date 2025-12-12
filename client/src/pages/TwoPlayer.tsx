@@ -494,31 +494,12 @@ export default function TwoPlayer() {
   const handleStartBotGame = () => {
     console.log('Starting bot game with difficulty:', botDifficulty);
     setShowBotDifficultyDialog(false);
-    setIsOnline(true);
     setPlayingBot(true);
-    setError(null);
-
-    if (!gameWebSocket.isConnected()) {
-      gameWebSocket.connect();
-    }
-
-    const tryStartBot = () => {
-      if (gameWebSocket.isConnected()) {
-        // Map 1-10 scale to bot difficulty levels
-        let difficulty = 'Medium';
-        if (botDifficulty <= 3) difficulty = 'Easy';
-        else if (botDifficulty <= 5) difficulty = 'Medium';
-        else if (botDifficulty <= 8) difficulty = 'Hard';
-        else difficulty = 'Expert';
-
-        console.log('Requesting bot match with difficulty:', difficulty);
-        gameWebSocket.send('find_match', { forceBot: true, botDifficulty: difficulty });
-      } else {
-        setTimeout(tryStartBot, 100);
-      }
-    };
-
-    setTimeout(tryStartBot, 100);
+    setOpponentConnected(true);
+    setMyPlayerNumber(1); // Player is always player 1 vs bot
+    
+    // Just start a new local game - bot will be simulated locally
+    startNewGame(gameMode);
   };
 
   const handleShowOnlineOptions = () => {
@@ -617,8 +598,14 @@ export default function TwoPlayer() {
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
+    // In bot mode, only allow player 1 to move
+    if (playingBot && gameState.currentPlayer === 2) {
+      console.log('Bot\'s turn - player cannot move');
+      return;
+    }
+
     // In online mode, strictly enforce that players can only move their own piece
-    if (isOnline) {
+    if (isOnline && !playingBot) {
       // Must have opponent connected
       if (!opponentConnected) {
         console.log('Waiting for opponent to connect');
@@ -790,7 +777,7 @@ export default function TwoPlayer() {
     }
 
     // In online mode, sync the move
-    if (isOnline && roomId && opponentConnected) {
+    if (isOnline && !playingBot && roomId && opponentConnected) {
       if (isHost) {
         // Host syncs full state to guest after their move
         console.log('Host syncing state after move');
@@ -809,6 +796,67 @@ export default function TwoPlayer() {
         });
       }
     }
+
+    // If playing bot and it's now bot's turn, make bot move after a short delay
+    if (playingBot && !gameWinner && newState.currentPlayer === 2) {
+      setTimeout(() => {
+        makeBotMove(newState);
+      }, 500);
+    }
+  };
+
+  const makeBotMove = (currentState: TwoPlayerState) => {
+    if (!currentState || winner) return;
+
+    // Get all valid moves for bot (player 2)
+    const botPos = currentState.player2Pos;
+    const botAbility = currentState.player2Ability;
+    const validMovesArray = getValidMovesForPlayer(
+      currentState.board,
+      botPos,
+      botAbility,
+      2,
+      gridSize
+    );
+
+    // Filter out current position
+    const availableMoves = validMovesArray.filter(
+      move => !(move.row === botPos.row && move.col === botPos.col)
+    );
+
+    if (availableMoves.length === 0) return;
+
+    // Simple bot: pick a random valid move
+    // For harder difficulty, you could prioritize capturing player tiles
+    let selectedMove;
+    
+    if (botDifficulty > 5) {
+      // Harder bot: try to capture player tiles or move to valuable pieces
+      const capturingMoves = availableMoves.filter(move => {
+        const key = `${move.row},${move.col}`;
+        return currentState.player1Converted.has(key);
+      });
+
+      const valuablePieces = ['Q', 'R', 'B', 'N'];
+      const valuableMoves = availableMoves.filter(move => {
+        const piece = currentState.board[move.row][move.col].type;
+        return valuablePieces.includes(piece);
+      });
+
+      if (capturingMoves.length > 0) {
+        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
+      } else if (valuableMoves.length > 0) {
+        selectedMove = valuableMoves[Math.floor(Math.random() * valuableMoves.length)];
+      } else {
+        selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+      }
+    } else {
+      // Easy/medium bot: just pick random move
+      selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+    }
+
+    // Execute the bot's move
+    handleMove(selectedMove);
   };
 
   if (!gameState) {
@@ -965,7 +1013,7 @@ export default function TwoPlayer() {
             >
               Back
             </Button>
-            {!isOnline && (
+            {!isOnline && !playingBot && (
               <Button
                 onClick={() => setShowBotDifficultyDialog(true)}
                 variant="outline"
@@ -1030,7 +1078,7 @@ export default function TwoPlayer() {
         </div>
 
         {/* Connection status */}
-        {isOnline && (
+        {isOnline && !playingBot && (
           <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
             <div className="flex items-center justify-center gap-2">
               <div className={cn(
@@ -1039,7 +1087,7 @@ export default function TwoPlayer() {
               )} />
               <p className="text-center text-primary">
                 {opponentConnected 
-                  ? playingBot ? 'Game Ready!' : 'Both Players Connected - Game Ready!' 
+                  ? 'Both Players Connected - Game Ready!' 
                   : isHost 
                     ? 'Waiting for opponent...' 
                     : 'Connecting...'}

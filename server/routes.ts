@@ -3,6 +3,9 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
 import { generateLevelName, calculateDifficulty } from "./level-names";
+import { db } from "./db";
+import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory } from "../shared/schema";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -201,14 +204,158 @@ export async function registerRoutes(
 
   // Get leaderboard for a level
   app.get("/api/leaderboard/:levelId", async (req, res) => {
-    try {
-      const { levelId } = req.params;
-      const scores = await storage.getLeaderboardForLevel(levelId);
-      res.json(scores);
-    } catch (error) {
-      console.error("Error fetching leaderboard:", error);
-      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    const { levelId } = req.params;
+    const scores = await db.select().from(leaderboardScores)
+      .where(eq(leaderboardScores.levelId, levelId))
+      .orderBy(desc(leaderboardScores.moves), desc(leaderboardScores.timeSeconds))
+      .limit(100);
+
+    res.json(scores);
+  });
+
+  // Get or create player profile
+  app.post("/api/player/profile", async (req, res) => {
+    const { deviceId, playerName } = req.body;
+
+    let profile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.deviceId, deviceId))
+      .limit(1);
+
+    if (profile.length === 0) {
+      // Create new profile
+      const newProfile = await db.insert(playerProfiles).values({
+        deviceId,
+        playerName: playerName || null,
+        rating: 1000,
+        gamesPlayed: 0,
+        gamesWon: 0
+      }).returning();
+      res.json(newProfile[0]);
+    } else {
+      res.json(profile[0]);
     }
+  });
+
+  // Update player name
+  app.put("/api/player/profile/:deviceId/name", async (req, res) => {
+    const { deviceId } = req.params;
+    const { playerName } = req.body;
+
+    const updated = await db.update(playerProfiles)
+      .set({
+        playerName,
+        updatedAt: sql`now()`
+      })
+      .where(eq(playerProfiles.deviceId, deviceId))
+      .returning();
+
+    res.json(updated[0]);
+  });
+
+  // Record match result
+  app.post("/api/match/result", async (req, res) => {
+    const {
+      player1Id,
+      player2Id,
+      isBot,
+      winnerId,
+      gameMode,
+      movesPlayed,
+      durationSeconds
+    } = req.body;
+
+    // Get current ratings
+    const player1Profile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.id, player1Id))
+      .limit(1);
+
+    let player2Rating = 1000;
+    if (!isBot && player2Id) {
+      const player2Profile = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.id, player2Id))
+        .limit(1);
+      player2Rating = player2Profile[0]?.rating || 1000;
+    }
+
+    const player1Rating = player1Profile[0]?.rating || 1000;
+
+    // Calculate ELO changes
+    const K = 32; // K-factor
+    const expected1 = 1 / (1 + Math.pow(10, (player2Rating - player1Rating) / 400));
+    const expected2 = 1 / (1 + Math.pow(10, (player1Rating - player2Rating) / 400));
+
+    const score1 = winnerId === player1Id ? 1 : (winnerId ? 0 : 0.5);
+    const score2 = winnerId === player2Id ? 1 : (winnerId ? 0 : 0.5);
+
+    const ratingChange1 = Math.round(K * (score1 - expected1));
+    const ratingChange2 = Math.round(K * (score2 - expected2));
+
+    // Update player 1 rating
+    await db.update(playerProfiles)
+      .set({
+        rating: Math.max(0, player1Rating + ratingChange1),
+        gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
+        gamesWon: winnerId === player1Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
+        updatedAt: sql`now()`
+      })
+      .where(eq(playerProfiles.id, player1Id));
+
+    // Update player 2 rating if not bot
+    if (!isBot && player2Id) {
+      await db.update(playerProfiles)
+        .set({
+          rating: Math.max(0, player2Rating + ratingChange2),
+          gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
+          gamesWon: winnerId === player2Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
+          updatedAt: sql`now()`
+        })
+        .where(eq(playerProfiles.id, player2Id));
+    }
+
+    // Record match
+    await db.insert(matchHistory).values({
+      player1Id,
+      player2Id: player2Id || null,
+      isBot,
+      winnerId: winnerId || null,
+      player1Rating,
+      player2Rating: isBot ? player2Rating : null,
+      player1RatingChange: ratingChange1,
+      player2RatingChange: isBot ? null : ratingChange2,
+      gameMode,
+      movesPlayed,
+      durationSeconds
+    });
+
+    res.json({
+      success: true,
+      ratingChange1,
+      ratingChange2: isBot ? null : ratingChange2
+    });
+  });
+
+  // Get player stats
+  app.get("/api/player/stats/:deviceId", async (req, res) => {
+    const { deviceId } = req.params;
+
+    const profile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.deviceId, deviceId))
+      .limit(1);
+
+    if (profile.length === 0) {
+      res.status(404).json({ message: "Profile not found" });
+      return;
+    }
+
+    const recentMatches = await db.select().from(matchHistory)
+      .where(eq(matchHistory.player1Id, profile[0].id))
+      .orderBy(desc(matchHistory.createdAt))
+      .limit(10);
+
+    res.json({
+      profile: profile[0],
+      recentMatches
+    });
   });
 
   return httpServer;

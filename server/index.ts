@@ -5,6 +5,8 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { gameRoomManager } from "./game-rooms";
+import { matchmakingQueue } from "./matchmaking";
+import { BotAI } from "./bot-ai";
 
 interface WebSocketMessage {
   type: string;
@@ -68,6 +70,25 @@ wss.on('connection', (ws: WebSocket, req) => {
       console.log('Received message:', message.type);
 
       switch (message.type) {
+        case 'join_matchmaking': {
+          const { playerId, playerName, rating } = message;
+          console.log(`Player joining matchmaking: ${playerName} (${rating})`);
+          matchmakingQueue.addToQueue({
+            playerId,
+            playerName: playerName || 'Anonymous',
+            rating: rating || 1000,
+            socket: ws,
+            queuedAt: new Date()
+          });
+          break;
+        }
+
+        case 'leave_matchmaking': {
+          const { playerId } = message;
+          matchmakingQueue.removeFromQueue(playerId);
+          break;
+        }
+
         case 'create_room': {
           const roomId = await gameRoomManager.createRoom(ws);
           console.log('Room created:', roomId);

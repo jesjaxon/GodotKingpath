@@ -30,6 +30,33 @@ export const leaderboardScores = pgTable("leaderboard_scores", {
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
+export const playerProfiles = pgTable("player_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deviceId: text("device_id").notNull().unique(), // Browser fingerprint or localStorage ID
+  playerName: text("player_name"), // Optional, can be set later
+  rating: integer("rating").notNull().default(1000), // ELO-style rating
+  gamesPlayed: integer("games_played").notNull().default(0),
+  gamesWon: integer("games_won").notNull().default(0),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+  updatedAt: text("updated_at").notNull().default(sql`now()`),
+});
+
+export const matchHistory = pgTable("match_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  player1Id: varchar("player1_id").notNull(),
+  player2Id: varchar("player2_id"), // null if bot
+  isBot: boolean("is_bot").notNull().default(false),
+  winnerId: varchar("winner_id"),
+  player1Rating: integer("player1_rating").notNull(),
+  player2Rating: integer("player2_rating"),
+  player1RatingChange: integer("player1_rating_change").notNull(),
+  player2RatingChange: integer("player2_rating_change"),
+  gameMode: text("game_mode").notNull(), // 'casual', 'conquest', 'hardcore'
+  movesPlayed: integer("moves_played").notNull(),
+  durationSeconds: integer("duration_seconds").notNull(),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
 export const levels = pgTable("levels", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull().unique(),
@@ -67,6 +94,17 @@ export const insertLeaderboardScoreSchema = createInsertSchema(leaderboardScores
   createdAt: true,
 });
 
+export const insertPlayerProfileSchema = createInsertSchema(playerProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMatchHistorySchema = createInsertSchema(matchHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
@@ -75,3 +113,7 @@ export type InsertLevel = z.infer<typeof insertLevelSchema>;
 export type Level = typeof levels.$inferSelect;
 export type InsertLeaderboardScore = z.infer<typeof insertLeaderboardScoreSchema>;
 export type LeaderboardScore = typeof leaderboardScores.$inferSelect;
+export type InsertPlayerProfile = z.infer<typeof insertPlayerProfileSchema>;
+export type PlayerProfile = typeof playerProfiles.$inferSelect;
+export type InsertMatchHistory = z.infer<typeof insertMatchHistorySchema>;
+export type MatchHistory = typeof matchHistory.$inferSelect;

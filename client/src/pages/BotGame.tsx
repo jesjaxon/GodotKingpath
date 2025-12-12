@@ -273,24 +273,20 @@ export default function BotGame() {
     const topMoves = scoredMoves.slice(0, topCount);
     selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 
-    console.log('Bot selected move:', selectedMove, 'from', botPos);
+    console.log('Bot executing move to:', selectedMove, 'from:', botPos);
     
-    // Execute bot move directly
+    // Execute bot move - actually update the board state
     const to = selectedMove;
     const from = botPos;
     const currentAbility = botAbility;
 
-    if (!isValidMoveForPlayer(from, to, currentAbility, 2, gridSize)) {
-      console.log('Invalid bot move - should not happen');
-      setIsBotThinking(false);
-      return;
-    }
-
     const path = getPath(from, to, currentAbility);
     console.log('Bot move path:', path);
     
+    // Clone the board state
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
+    // Clone converted sets
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
 
@@ -301,6 +297,7 @@ export default function BotGame() {
       player1Converted.delete(key);
     });
 
+    // Determine new ability
     const landingTile = gameState.board[to.row][to.col];
     let newAbility: PieceType = landingTile.type;
 
@@ -311,8 +308,9 @@ export default function BotGame() {
       newAbility = 'K';
     }
 
-    console.log('Bot new ability:', newAbility, 'was converted:', wasAlreadyConverted);
+    console.log('Bot new ability:', newAbility, 'tile was converted:', wasAlreadyConverted);
 
+    // Update game state
     const newState: GameState = {
       ...gameState,
       board: newBoard,
@@ -324,7 +322,7 @@ export default function BotGame() {
       player2Moves: gameState.player2Moves + 1,
     };
 
-    console.log('Bot move complete. Switching to player 1.');
+    console.log('Setting new game state after bot move');
     setGameState(newState);
 
     // Check win condition
@@ -334,7 +332,7 @@ export default function BotGame() {
 
     if (p1Score + p2Score >= totalTiles) {
       const gameWinner = p1Score > p2Score ? 1 : 2;
-      console.log('Game over! Winner:', gameWinner);
+      console.log('Game over! Winner:', gameWinner, 'P1:', p1Score, 'P2:', p2Score);
       setWinner(gameWinner);
       setShowWinDialog(true);
 

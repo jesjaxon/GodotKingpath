@@ -94,7 +94,7 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
     }
   }
 
-  // Set starting kings - Player 1 (Red) bottom-right, Player 2 (Blue) top-left
+  // Set starting kings - Player 1 (Blue) bottom-right, Player 2 (Red) top-left
   board[0][0] = { row: 0, col: 0, type: 'K', isKing: false };
   board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false };
 
@@ -523,15 +523,15 @@ export default function TwoPlayer() {
     const board = generateSymmetricalBoard(gridSize);
     const newState: TwoPlayerState = {
       board,
-      player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Red starts bottom-right
-      player2Pos: { row: 0, col: 0 }, // Blue starts top-left
+      player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Blue starts bottom-right
+      player2Pos: { row: 0, col: 0 }, // Red starts top-left
       player1Ability: 'K',
       player2Ability: 'K',
-      currentPlayer: 1, // Red (Player 1) moves first
+      currentPlayer: 1, // Blue (Player 1) moves first
       player1Moves: 0,
       player2Moves: 0,
-      player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Red bottom-right
-      player2Converted: new Set(['0,0']), // Blue top-left
+      player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Blue bottom-right
+      player2Converted: new Set(['0,0']), // Red top-left
       gameMode: selectedMode
     };
 
@@ -868,7 +868,7 @@ export default function TwoPlayer() {
         particleCount: 150,
         spread: 70,
         origin: { y: 0.6 },
-        colors: gameWinner === 1 ? ['#ef4444', '#f87171', '#fca5a5'] : ['#3b82f6', '#60a5fa', '#93c5fd']
+        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
       });
     }
 
@@ -1238,27 +1238,27 @@ export default function TwoPlayer() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Player 2 Stats */}
-          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
-            <h2 className="text-xl font-bold text-primary mb-2">
+          {/* Player 2 Stats - Red in top-left */}
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
+            <h2 className="text-xl font-bold text-red-500 mb-2">
               Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-primary">{gameState.player2Converted.size}</span>
+                <span className="font-bold text-red-500">{gameState.player2Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-primary">{gameState.player2Moves}</span>
+                <span className="font-bold text-red-500">{gameState.player2Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
               </div>
               {gameState.currentPlayer === 2 && (
-                <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
-                  <span className="font-bold text-primary">YOUR TURN</span>
+                <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
+                  <span className="font-bold text-red-500">YOUR TURN</span>
                 </div>
               )}
             </div>
@@ -1307,11 +1307,11 @@ export default function TwoPlayer() {
                           "transition-all duration-200 border-2",
                           "bg-card border-border/30",
 
-                          isP1Converted && !isP1 && "bg-red-500/10 border-red-500/30",
-                          isP2Converted && !isP2 && "bg-blue-500/10 border-blue-500/30",
+                          isP1Converted && !isP1 && "bg-blue-500/10 border-blue-500/30",
+                          isP2Converted && !isP2 && "bg-red-500/10 border-red-500/30",
 
-                          isP1 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
-                          isP2 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
+                          isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
+                          isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
 
                           isValid && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
                           !isValid && !isP1 && !isP2 && "opacity-80"
@@ -1338,27 +1338,27 @@ export default function TwoPlayer() {
             </Card>
           </div>
 
-          {/* Player 1 Stats */}
-          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-primary/50">
-            <h2 className="text-xl font-bold text-primary mb-2">
+          {/* Player 1 Stats - Blue in bottom-right */}
+          <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
               Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
-                <span className="font-bold text-primary">{gameState.player1Converted.size}</span>
+                <span className="font-bold text-blue-500">{gameState.player1Converted.size}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Moves:</span>
-                <span className="font-bold text-primary">{gameState.player1Moves}</span>
+                <span className="font-bold text-blue-500">{gameState.player1Moves}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
               </div>
               {gameState.currentPlayer === 1 && (
-                <div className="text-center mt-3 px-3 py-2 bg-primary/20 rounded-lg border border-primary/50">
-                  <span className="font-bold text-primary">YOUR TURN</span>
+                <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
+                  <span className="font-bold text-blue-500">YOUR TURN</span>
                 </div>
               )}
             </div>
@@ -1491,7 +1491,7 @@ export default function TwoPlayer() {
             <DialogDescription className="text-center pt-4">
               <div className="space-y-2">
                 <div className="text-lg">
-                  <span className={winner === 1 ? "text-red-500 font-bold" : "text-blue-500 font-bold"}>
+                  <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
                     Player {winner}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
@@ -1499,9 +1499,9 @@ export default function TwoPlayer() {
                   </span> tiles
                 </div>
                 <div className="text-sm text-accent">
-                  <span className="text-red-500">Player 1: {gameState.player1Converted.size}</span>
+                  <span className="text-blue-500">Player 1: {gameState.player1Converted.size}</span>
                   {' - '}
-                  <span className="text-blue-500">Player 2: {gameState.player2Converted.size}</span>
+                  <span className="text-red-500">Player 2: {gameState.player2Converted.size}</span>
                 </div>
               </div>
             </DialogDescription>

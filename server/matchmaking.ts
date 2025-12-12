@@ -22,16 +22,24 @@ class MatchmakingQueue {
       return;
     }
 
-    this.queue.push(player);
     console.log(`Player ${player.playerName} (${player.rating}) added to queue. Queue size: ${this.queue.length}`);
     
     // Try to find a match immediately
-    this.tryMatch(player);
+    const matchFound = this.tryMatch(player);
     
-    // Set timeout for bot match
-    setTimeout(() => {
-      this.matchWithBot(player);
-    }, this.botMatchTimeout);
+    if (!matchFound) {
+      // Add to queue only if no match found
+      this.queue.push(player);
+      
+      // Set timeout for bot match (5 seconds for faster matching)
+      setTimeout(() => {
+        // Check if still in queue (not matched)
+        if (this.queue.find(p => p.playerId === player.playerId)) {
+          console.log(`No match found for ${player.playerName}, matching with bot`);
+          this.matchWithBot(player);
+        }
+      }, 5000);
+    }
   }
 
   removeFromQueue(playerId: string) {
@@ -42,9 +50,9 @@ class MatchmakingQueue {
     }
   }
 
-  private tryMatch(newPlayer: QueuedPlayer) {
-    // Find best match based on rating (within 200 points)
-    const ratingRange = 200;
+  private tryMatch(newPlayer: QueuedPlayer): boolean {
+    // Find best match based on rating (within 500 points for faster matching)
+    const ratingRange = 500;
     const potentialMatches = this.queue.filter(p => 
       p.playerId !== newPlayer.playerId &&
       Math.abs(p.rating - newPlayer.rating) <= ratingRange
@@ -59,7 +67,9 @@ class MatchmakingQueue {
       });
 
       this.createMatch(newPlayer, opponent);
+      return true;
     }
+    return false;
   }
 
   private async createMatch(player1: QueuedPlayer, player2: QueuedPlayer) {

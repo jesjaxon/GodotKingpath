@@ -185,6 +185,7 @@ export default function BotGame() {
     if (!gameState || winner || isBotThinking) return;
 
     if (gameState.currentPlayer === 2) {
+      console.log('Bot turn detected, making move...');
       setIsBotThinking(true);
       const timer = setTimeout(() => {
         makeBotMove();
@@ -192,7 +193,7 @@ export default function BotGame() {
       }, 800);
       return () => clearTimeout(timer);
     }
-  }, [gameState?.currentPlayer, winner]);
+  }, [gameState?.currentPlayer, winner, isBotThinking]);
 
   const makeBotMove = () => {
     if (!gameState || winner) return;

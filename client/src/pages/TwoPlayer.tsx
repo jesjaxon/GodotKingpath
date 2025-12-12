@@ -562,6 +562,7 @@ export default function TwoPlayer() {
     console.log('Starting auto-match...');
     setIsSearchingMatch(true);
     setError(null);
+    setIsOnline(true);
 
     if (!gameWebSocket.isConnected()) {
       console.log('WebSocket not connected, connecting...');
@@ -574,7 +575,15 @@ export default function TwoPlayer() {
     const tryAutoMatch = () => {
       if (gameWebSocket.isConnected()) {
         console.log('WebSocket connected, sending find_match request');
-        gameWebSocket.send('find_match', {});
+        // Send player info with match request
+        const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
+        localStorage.setItem('deviceId', deviceId);
+        
+        gameWebSocket.send('find_match', {
+          deviceId,
+          playerName: `Player ${deviceId.substring(0, 4)}`,
+          rating: 1000
+        });
       } else {
         retryCount++;
         if (retryCount < maxRetries) {

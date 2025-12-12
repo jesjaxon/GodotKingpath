@@ -270,18 +270,83 @@ export default function BotGame() {
     const topMoves = scoredMoves.slice(0, topCount);
     selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 
-    console.log('Bot moving to:', selectedMove);
-    handleMove(selectedMove, 2);
+    console.log('Bot executing move to:', selectedMove);
+    
+    // Execute bot move directly - bypass the guard in handleMove
+    const to = selectedMove;
+    const from = botPos;
+    const currentAbility = botAbility;
+
+    if (!isValidMoveForPlayer(from, to, currentAbility, 2, gridSize)) {
+      console.log('Invalid bot move');
+      setIsBotThinking(false);
+      return;
+    }
+
+    const path = getPath(from, to, currentAbility);
+    const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
+
+    const player1Converted = new Set(gameState.player1Converted);
+    const player2Converted = new Set(gameState.player2Converted);
+
+    path.forEach(pos => {
+      const key = `${pos.row},${pos.col}`;
+      player2Converted.add(key);
+      player1Converted.delete(key);
+    });
+
+    const landingTile = gameState.board[to.row][to.col];
+    let newAbility: PieceType = landingTile.type;
+
+    const toKey = `${to.row},${to.col}`;
+    const wasAlreadyConverted = gameState.player2Converted.has(toKey) || gameState.player1Converted.has(toKey);
+
+    if (wasAlreadyConverted) {
+      newAbility = 'K';
+    }
+
+    const newState: GameState = {
+      ...gameState,
+      board: newBoard,
+      currentPlayer: 1,
+      player1Converted,
+      player2Converted,
+      player2Pos: to,
+      player2Ability: newAbility,
+      player2Moves: gameState.player2Moves + 1,
+    };
+
+    setGameState(newState);
+
+    // Check win condition
+    const totalTiles = gridSize * gridSize;
+    const p1Score = newState.player1Converted.size;
+    const p2Score = newState.player2Converted.size;
+
+    if (p1Score + p2Score >= totalTiles) {
+      const gameWinner = p1Score > p2Score ? 1 : 2;
+      setWinner(gameWinner);
+      setShowWinDialog(true);
+
+      confetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+      });
+    }
+
     setIsBotThinking(false);
   };
 
-  const handleMove = (to: Position, forcePlayer?: Player) => {
+  const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
-    const currentPlayer = forcePlayer || gameState.currentPlayer;
+    const currentPlayer = gameState.currentPlayer;
 
-    // Only allow player 1 (human) to manually move unless it's a bot move
-    if (!forcePlayer && currentPlayer === 2) {
+    // Only allow player 1 (human) to manually move
+    if (currentPlayer === 2) {
+      console.log('Bot\'s turn - player cannot move');
       return;
     }
 

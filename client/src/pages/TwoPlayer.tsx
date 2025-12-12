@@ -13,7 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle, X } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle, X, UserCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -578,7 +578,7 @@ export default function TwoPlayer() {
         // Send player info with match request
         const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
         localStorage.setItem('deviceId', deviceId);
-        
+
         gameWebSocket.send('find_match', {
           deviceId,
           playerName: `Player ${deviceId.substring(0, 4)}`,
@@ -910,6 +910,16 @@ export default function TwoPlayer() {
       }}
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
+
+      {/* Account Icon */}
+      <Button
+        onClick={() => setLocation('/account')} // Changed target route to '/account'
+        variant="outline"
+        size="icon"
+        className="fixed top-4 right-4 z-50 border-primary/50 hover:bg-primary/10 w-12 h-12"
+      >
+        <UserCircle className="w-6 h-6 text-primary" />
+      </Button>
 
       {/* Bot Difficulty Dialog */}
       <Dialog open={showBotDifficultyDialog} onOpenChange={setShowBotDifficultyDialog}>

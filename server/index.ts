@@ -214,7 +214,8 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         case 'find_match': {
           console.log('🎮 [WS] Player requesting auto-match');
-
+          const forceBot = message.forceBot || false;
+          const botDifficulty = message.botDifficulty || undefined;
           // Get or create player profile
           const deviceId = message.deviceId || nanoid();
           const playerName = message.playerName || `Player ${Math.floor(Math.random() * 1000)}`;
@@ -229,7 +230,7 @@ wss.on('connection', (ws: WebSocket, req) => {
             rating: rating,
             socket: ws,
             queuedAt: new Date()
-          });
+          }, forceBot, botDifficulty);
           break;
         }
 

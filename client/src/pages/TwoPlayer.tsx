@@ -23,6 +23,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { ChessPiece } from '@/components/game/ChessPiece';
 import { gameWebSocket } from '@/lib/websocket';
@@ -165,6 +166,8 @@ export default function TwoPlayer() {
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [playingBot, setPlayingBot] = useState(false);
   const [error, setError] = useState<string | null>(null); // Added error state
+  const [showBotDifficultyDialog, setShowBotDifficultyDialog] = useState(false);
+  const [botDifficulty, setBotDifficulty] = useState(5);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -478,6 +481,36 @@ export default function TwoPlayer() {
     gameWebSocket.send('cancel_match', {});
   };
 
+  const handleStartBotGame = () => {
+    console.log('Starting bot game with difficulty:', botDifficulty);
+    setShowBotDifficultyDialog(false);
+    setIsOnline(true);
+    setPlayingBot(true);
+    setError(null);
+
+    if (!gameWebSocket.isConnected()) {
+      gameWebSocket.connect();
+    }
+
+    const tryStartBot = () => {
+      if (gameWebSocket.isConnected()) {
+        // Map 1-10 scale to bot difficulty levels
+        let difficulty = 'Medium';
+        if (botDifficulty <= 3) difficulty = 'Easy';
+        else if (botDifficulty <= 5) difficulty = 'Medium';
+        else if (botDifficulty <= 8) difficulty = 'Hard';
+        else difficulty = 'Expert';
+
+        console.log('Requesting bot match with difficulty:', difficulty);
+        gameWebSocket.send('find_match', { forceBot: true, botDifficulty: difficulty });
+      } else {
+        setTimeout(tryStartBot, 100);
+      }
+    };
+
+    setTimeout(tryStartBot, 100);
+  };
+
   const handleShowOnlineOptions = () => {
     setShowOnlineDialog(true);
   };
@@ -786,6 +819,53 @@ export default function TwoPlayer() {
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
+      {/* Bot Difficulty Dialog */}
+      <Dialog open={showBotDifficultyDialog} onOpenChange={setShowBotDifficultyDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              🤖 Select Bot Difficulty
+            </DialogTitle>
+            <DialogDescription className="text-center text-accent pt-2">
+              Choose difficulty level (1 = Easiest, 10 = Hardest)
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex justify-center">
+              <div className="text-4xl font-bold text-primary">{botDifficulty}</div>
+            </div>
+            <Slider
+              value={[botDifficulty]}
+              onValueChange={(values) => setBotDifficulty(values[0])}
+              min={1}
+              max={10}
+              step={1}
+              className="w-full"
+            />
+            <div className="flex justify-between text-xs text-accent px-1">
+              <span>Easy</span>
+              <span>Medium</span>
+              <span>Hard</span>
+              <span>Expert</span>
+            </div>
+          </div>
+          <DialogFooter className="sm:justify-center gap-2">
+            <Button
+              onClick={() => setShowBotDifficultyDialog(false)}
+              variant="outline"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleStartBotGame}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Start Game
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Auto-Match Dialog */}
       <Dialog open={isSearchingMatch} onOpenChange={(open) => !open && handleCancelMatch()}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -867,13 +947,24 @@ export default function TwoPlayer() {
       <div className="relative z-10 w-full max-w-6xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <Button
+          <div className="flex flex-col gap-2">
+            <Button
               onClick={() => setLocation('/')}
               variant="outline"
               className="w-full border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
             >
               Back
             </Button>
+            {!isOnline && (
+              <Button
+                onClick={() => setShowBotDifficultyDialog(true)}
+                variant="outline"
+                className="w-full border-primary/50 text-primary hover:bg-primary/10"
+              >
+                🤖 Play Bot
+              </Button>
+            )}
+          </div>
           <div className="flex flex-col items-center gap-2">
             {isOnline && roomId && (
               <div className="flex items-center gap-2 px-4 py-2 bg-primary/20 rounded-lg border border-primary/50">

@@ -14,7 +14,14 @@ class MatchmakingQueue {
   private queue: QueuedPlayer[] = [];
   private botMatchTimeout = 10000; // 10 seconds before matching with bot
 
-  addToQueue(player: QueuedPlayer) {
+  addToQueue(player: QueuedPlayer, forceBot?: boolean, botDifficulty?: string) {
+    if (forceBot) {
+      // Immediately match with bot if forced
+      console.log(`Forcing bot match for ${player.playerName} at difficulty ${botDifficulty}`);
+      this.matchWithBot(player, botDifficulty);
+      return;
+    }
+
     this.queue.push(player);
     console.log(`Player ${player.playerName} (${player.rating}) added to queue. Queue size: ${this.queue.length}`);
     
@@ -104,16 +111,16 @@ class MatchmakingQueue {
     }
   }
 
-  private async matchWithBot(player: QueuedPlayer) {
-    // Check if player is still in queue
-    if (!this.queue.find(p => p.playerId === player.playerId)) {
+  private async matchWithBot(player: QueuedPlayer, customDifficulty?: string) {
+    // Check if player is still in queue (unless forced bot match)
+    if (!customDifficulty && !this.queue.find(p => p.playerId === player.playerId)) {
       return; // Already matched
     }
 
     this.removeFromQueue(player.playerId);
 
-    // Determine bot difficulty based on player rating
-    const botDifficulty = this.calculateBotDifficulty(player.rating);
+    // Use custom difficulty or determine based on player rating
+    const botDifficulty = customDifficulty || this.calculateBotDifficulty(player.rating);
 
     // Generate realistic bot names
     const botNames = [

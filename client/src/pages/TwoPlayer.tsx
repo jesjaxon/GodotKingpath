@@ -13,7 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle, X, UserCircle } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -62,7 +62,7 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
   // Fill upper triangle (and automatically mirror to lower triangle)
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      // Skip corners for starting kings
+      // Skip corners for starting kings (top-left and bottom-right)
       if ((r === 0 && c === 0) || (r === size - 1 && c === size - 1)) {
         continue;
       }
@@ -94,7 +94,7 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
     }
   }
 
-  // Set starting kings
+  // Set starting kings - Player 1 (Red) bottom-right, Player 2 (Blue) top-left
   board[0][0] = { row: 0, col: 0, type: 'K', isKing: false };
   board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false };
 
@@ -168,6 +168,10 @@ export default function TwoPlayer() {
   const [error, setError] = useState<string | null>(null); // Added error state
   const [showBotDifficultyDialog, setShowBotDifficultyDialog] = useState(false);
   const [botDifficulty, setBotDifficulty] = useState(5);
+  const [showGameSetupDialog, setShowGameSetupDialog] = useState(false);
+  const [setupKingPosition, setSetupKingPosition] = useState<'bottom-right' | 'bottom-left' | 'top-left'>('bottom-right');
+  const [setupBoardSize, setSetupBoardSize] = useState<4 | 6 | 8>(8);
+  const [setupGameMode, setSetupGameMode] = useState<GameMode>('conquest');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -519,15 +523,15 @@ export default function TwoPlayer() {
     const board = generateSymmetricalBoard(gridSize);
     const newState: TwoPlayerState = {
       board,
-      player1Pos: { row: 0, col: 0 },
-      player2Pos: { row: gridSize - 1, col: gridSize - 1 },
+      player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Red starts bottom-right
+      player2Pos: { row: 0, col: 0 }, // Blue starts top-left
       player1Ability: 'K',
       player2Ability: 'K',
-      currentPlayer: 1,
+      currentPlayer: 1, // Red (Player 1) moves first
       player1Moves: 0,
       player2Moves: 0,
-      player1Converted: new Set(['0,0']),
-      player2Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
+      player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Red bottom-right
+      player2Converted: new Set(['0,0']), // Blue top-left
       gameMode: selectedMode
     };
 
@@ -617,7 +621,7 @@ export default function TwoPlayer() {
   };
 
   const handleShowOnlineOptions = () => {
-    setShowOnlineDialog(true);
+    setShowGameSetupDialog(true);
   };
 
   const handleCreateRoom = () => {
@@ -864,7 +868,7 @@ export default function TwoPlayer() {
         particleCount: 150,
         spread: 70,
         origin: { y: 0.6 },
-        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        colors: gameWinner === 1 ? ['#ef4444', '#f87171', '#fca5a5'] : ['#3b82f6', '#60a5fa', '#93c5fd']
       });
     }
 
@@ -911,16 +915,6 @@ export default function TwoPlayer() {
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
-      {/* Account Icon */}
-      <Button
-        onClick={() => setLocation('/account')} // Changed target route to '/account'
-        variant="outline"
-        size="icon"
-        className="fixed top-4 right-4 z-50 border-primary/50 hover:bg-primary/10 w-12 h-12"
-      >
-        <UserCircle className="w-6 h-6 text-primary" />
-      </Button>
-
       {/* Bot Difficulty Dialog */}
       <Dialog open={showBotDifficultyDialog} onOpenChange={setShowBotDifficultyDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -963,6 +957,102 @@ export default function TwoPlayer() {
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               Start Game
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Game Setup Dialog */}
+      <Dialog open={showGameSetupDialog} onOpenChange={setShowGameSetupDialog}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              Game Setup
+            </DialogTitle>
+            <DialogDescription className="text-center text-accent pt-2">
+              Configure your online game
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm text-accent mb-2 block">Board Size</label>
+              <div className="flex gap-2">
+                {([4, 6, 8] as const).map((size) => (
+                  <Button
+                    key={size}
+                    onClick={() => setSetupBoardSize(size)}
+                    variant={setupBoardSize === size ? "default" : "outline"}
+                    className="flex-1"
+                  >
+                    {size}x{size}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm text-accent mb-2 block">King Starting Position</label>
+              <div className="space-y-2">
+                <Button
+                  onClick={() => setSetupKingPosition('bottom-right')}
+                  variant={setupKingPosition === 'bottom-right' ? "default" : "outline"}
+                  className="w-full"
+                >
+                  Bottom Right (Standard)
+                </Button>
+                <Button
+                  onClick={() => setSetupKingPosition('bottom-left')}
+                  variant={setupKingPosition === 'bottom-left' ? "default" : "outline"}
+                  className="w-full"
+                >
+                  Bottom Left
+                </Button>
+                <Button
+                  onClick={() => setSetupKingPosition('top-left')}
+                  variant={setupKingPosition === 'top-left' ? "default" : "outline"}
+                  className="w-full"
+                >
+                  Top Left (Classic)
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm text-accent mb-2 block">Game Mode</label>
+              <div className="space-y-2">
+                <Button
+                  onClick={() => setSetupGameMode('casual')}
+                  variant={setupGameMode === 'casual' ? "default" : "outline"}
+                  className="w-full"
+                >
+                  🕊️ Casual Mode
+                </Button>
+                <Button
+                  onClick={() => setSetupGameMode('conquest')}
+                  variant={setupGameMode === 'conquest' ? "default" : "outline"}
+                  className="w-full"
+                >
+                  ⚔️ Conquest Mode
+                </Button>
+                <Button
+                  onClick={() => setSetupGameMode('hardcore')}
+                  variant={setupGameMode === 'hardcore' ? "default" : "outline"}
+                  className="w-full"
+                >
+                  💀 Hardcore Mode
+                </Button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="sm:justify-center gap-2">
+            <Button
+              onClick={() => {
+                setShowGameSetupDialog(false);
+                setShowOnlineDialog(true);
+              }}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Continue
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1217,11 +1307,11 @@ export default function TwoPlayer() {
                           "transition-all duration-200 border-2",
                           "bg-card border-border/30",
 
-                          isP1Converted && !isP1 && "bg-blue-500/10 border-blue-500/30",
-                          isP2Converted && !isP2 && "bg-red-500/10 border-red-500/30",
+                          isP1Converted && !isP1 && "bg-red-500/10 border-red-500/30",
+                          isP2Converted && !isP2 && "bg-blue-500/10 border-blue-500/30",
 
-                          isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
-                          isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
+                          isP1 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
+                          isP2 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
 
                           isValid && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
                           !isValid && !isP1 && !isP2 && "opacity-80"
@@ -1401,7 +1491,7 @@ export default function TwoPlayer() {
             <DialogDescription className="text-center pt-4">
               <div className="space-y-2">
                 <div className="text-lg">
-                  <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
+                  <span className={winner === 1 ? "text-red-500 font-bold" : "text-blue-500 font-bold"}>
                     Player {winner}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
@@ -1409,9 +1499,9 @@ export default function TwoPlayer() {
                   </span> tiles
                 </div>
                 <div className="text-sm text-accent">
-                  <span className="text-blue-500">Player 1: {gameState.player1Converted.size}</span>
+                  <span className="text-red-500">Player 1: {gameState.player1Converted.size}</span>
                   {' - '}
-                  <span className="text-red-500">Player 2: {gameState.player2Converted.size}</span>
+                  <span className="text-blue-500">Player 2: {gameState.player2Converted.size}</span>
                 </div>
               </div>
             </DialogDescription>

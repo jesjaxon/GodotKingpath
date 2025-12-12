@@ -9,49 +9,11 @@ import {
   Shield,
   Zap,
   Users,
-  UserCircle,
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Input } from '@/components/ui/input';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const [showAccountDialog, setShowAccountDialog] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [editingName, setEditingName] = useState(false);
-  const [playerStats, setPlayerStats] = useState({
-    playerName: 'Player One',
-    gamesPlayed: 0,
-    gamesWon: 0,
-    rating: 1000,
-  });
-
-  // Load player stats from localStorage on component mount
-  useEffect(() => {
-    const savedStats = localStorage.getItem('playerStats');
-    if (savedStats) {
-      setPlayerStats(JSON.parse(savedStats));
-    }
-  }, []);
-
-  // Save player stats to localStorage whenever they change
-  useEffect(() => {
-    localStorage.setItem('playerStats', JSON.stringify(playerStats));
-  }, [playerStats]);
-
-  const handleNameChange = () => {
-    if (newName.trim()) {
-      setPlayerStats(prevStats => ({ ...prevStats, playerName: newName }));
-      setEditingName(false);
-    }
-  };
 
   return (
     <div
@@ -64,16 +26,6 @@ export default function Home() {
     >
       {/* Dark Overlay */}
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
-
-      {/* Account Icon */}
-      <Button
-        onClick={() => setShowAccountDialog(true)}
-        variant="outline"
-        size="icon"
-        className="fixed top-4 right-4 z-50 border-primary/50 hover:bg-primary/10 w-12 h-12"
-      >
-        <UserCircle className="w-6 h-6 text-primary" />
-      </Button>
 
       <div className="relative z-10 max-w-4xl mx-auto px-4 py-8">
 
@@ -126,72 +78,6 @@ export default function Home() {
         </div>
 
       </div>
-
-      {/* Account Dialog */}
-      <Dialog open={showAccountDialog} onOpenChange={setShowAccountDialog}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary">
-              Player Account
-            </DialogTitle>
-            <DialogDescription className="text-center text-accent pt-2">
-              Your game statistics and profile
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            {/* Player Name */}
-            <div className="space-y-2">
-              <label className="text-sm text-accent">Player Name</label>
-              {editingName ? (
-                <div className="flex gap-2">
-                  <Input
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Enter your name"
-                    className="flex-1"
-                    maxLength={20}
-                  />
-                  <Button onClick={handleNameChange} size="sm">Save</Button>
-                  <Button onClick={() => setEditingName(false)} variant="outline" size="sm">Cancel</Button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between p-3 bg-background/50 rounded-lg border border-border/50">
-                  <span className="text-lg font-bold text-primary">{playerStats.playerName}</span>
-                  <Button onClick={() => {
-                    setNewName(playerStats.playerName);
-                    setEditingName(true);
-                  }} variant="outline" size="sm">Edit</Button>
-                </div>
-              )}
-            </div>
-
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 bg-background/50 rounded-lg border border-border/50">
-                <div className="text-sm text-accent">Games Played</div>
-                <div className="text-2xl font-bold text-primary">{playerStats.gamesPlayed}</div>
-              </div>
-              <div className="p-3 bg-background/50 rounded-lg border border-border/50">
-                <div className="text-sm text-accent">Games Won</div>
-                <div className="text-2xl font-bold text-primary">{playerStats.gamesWon}</div>
-              </div>
-              <div className="p-3 bg-background/50 rounded-lg border border-border/50">
-                <div className="text-sm text-accent">Win Rate</div>
-                <div className="text-2xl font-bold text-primary">
-                  {playerStats.gamesPlayed > 0
-                    ? Math.round((playerStats.gamesWon / playerStats.gamesPlayed) * 100)
-                    : 0}%
-                </div>
-              </div>
-              <div className="p-3 bg-background/50 rounded-lg border border-border/50">
-                <div className="text-sm text-accent">Rating</div>
-                <div className="text-2xl font-bold text-primary">{playerStats.rating}</div>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

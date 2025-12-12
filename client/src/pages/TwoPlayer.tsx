@@ -964,18 +964,18 @@ export default function TwoPlayer() {
 
       {/* Game Setup Dialog */}
       <Dialog open={showGameSetupDialog} onOpenChange={setShowGameSetupDialog}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+        <DialogContent className="sm:max-w-md bg-background border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary">
               Game Setup
             </DialogTitle>
-            <DialogDescription className="text-center text-accent pt-2">
+            <DialogDescription className="text-center text-primary pt-2">
               Configure your online game
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div>
-              <label className="text-sm text-accent mb-2 block">Board Size</label>
+              <label className="text-sm text-primary mb-2 block font-semibold">Board Size</label>
               <div className="flex gap-2">
                 {([4, 6, 8] as const).map((size) => (
                   <Button
@@ -991,7 +991,7 @@ export default function TwoPlayer() {
             </div>
 
             <div>
-              <label className="text-sm text-accent mb-2 block">King Starting Position</label>
+              <label className="text-sm text-primary mb-2 block font-semibold">King Starting Position</label>
               <div className="space-y-2">
                 <Button
                   onClick={() => setSetupKingPosition('bottom-right')}
@@ -1018,7 +1018,7 @@ export default function TwoPlayer() {
             </div>
 
             <div>
-              <label className="text-sm text-accent mb-2 block">Game Mode</label>
+              <label className="text-sm text-primary mb-2 block font-semibold">Game Mode</label>
               <div className="space-y-2">
                 <Button
                   onClick={() => setSetupGameMode('casual')}

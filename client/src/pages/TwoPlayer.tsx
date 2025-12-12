@@ -243,8 +243,13 @@ export default function TwoPlayer() {
       const cachedRoomId = localStorage.getItem('activeRoomId');
       const wasHost = localStorage.getItem('isRoomHost') === 'true';
 
-      if (cachedRoomId && wasHost) {
+      if (cachedRoomId && wasHost && roomId === cachedRoomId) {
+        // We already have the room active, reconnect
         console.log('Attempting to reconnect as host to room:', cachedRoomId);
+        gameWebSocket.send('reconnect_host', { roomId: cachedRoomId });
+      } else if (cachedRoomId && wasHost && !roomId) {
+        // Fresh page load, restore room state
+        console.log('Restoring host room from cache:', cachedRoomId);
         setRoomId(cachedRoomId);
         setIsHost(true);
         setMyPlayerNumber(1);

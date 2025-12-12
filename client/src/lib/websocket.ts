@@ -27,6 +27,18 @@ export class GameWebSocket {
       return;
     }
 
+    // Auto-reconnect when app regains focus (mobile app switching)
+    if (typeof document !== 'undefined') {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible' && this.ws?.readyState !== WebSocket.OPEN) {
+          console.log('App became visible, reconnecting WebSocket...');
+          this.connect();
+        }
+      };
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
     

@@ -192,21 +192,22 @@ wss.on('connection', (ws: WebSocket, req) => {
           break;
         }
 
-        case 'reconnect_host': {
-          const { roomId } = message;
-          console.log('Host attempting to reconnect to room:', roomId);
+        case 'reconnect_player': {
+          const { roomId, isPlayer1 } = message;
+          console.log(`Player ${isPlayer1 ? '1' : '2'} attempting to reconnect to room:`, roomId);
 
-          const result = await gameRoomManager.reconnectHost(roomId, ws);
+          const result = await gameRoomManager.reconnectPlayer(roomId, ws, isPlayer1);
 
           if (result.success) {
-            console.log('Host successfully reconnected to room:', roomId);
+            console.log(`Player ${isPlayer1 ? '1' : '2'} successfully reconnected to room:`, roomId);
             ws.send(JSON.stringify({
-              type: 'host_reconnected',
+              type: 'player_reconnected',
               roomId,
-              hasGuest: result.hasGuest || false
+              isPlayer1,
+              hasOtherPlayer: result.hasOtherPlayer || false
             }));
           } else {
-            console.log('Host reconnection failed:', result.error);
+            console.log('Player reconnection failed:', result.error);
             ws.send(JSON.stringify({
               type: 'error',
               message: result.error || 'Failed to reconnect'
@@ -219,13 +220,18 @@ wss.on('connection', (ws: WebSocket, req) => {
           console.log('🎮 [WS] Player requesting auto-match');
           const forceBot = message.forceBot || false;
           const botDifficulty = message.botDifficulty || undefined;
-          // Get or create player profile
+          
+          // Get or create player profile with rating
           const deviceId = message.deviceId || nanoid();
           const playerName = message.playerName || `Player ${Math.floor(Math.random() * 1000)}`;
-
-          // For now, use a default rating of 1000
-          // In production, you'd fetch this from the database
-          const rating = 1000;
+          
+          let rating = 1000; // Default rating
+          try {
+            const profile = await getOrCreatePlayerProfile(deviceId);
+            rating = profile.rating || 1000;
+          } catch (error) {
+            console.error('Error getting player profile, using default rating:', error);
+          }
 
           matchmakingQueue.addToQueue({
             playerId: deviceId,

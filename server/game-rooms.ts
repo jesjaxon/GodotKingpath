@@ -5,9 +5,10 @@ import { createClient } from 'redis';
 
 export interface GameRoom {
   id: string;
-  hostId: string;
-  guestId?: string;
+  player1Id: string; // First player who created/joined
+  player2Id?: string; // Second player who joined
   createdAt: Date;
+  lastActivePlayer?: string; // Track which player was last active for reconnection
 }
 
 // Word list for generating memorable room codes
@@ -115,8 +116,8 @@ class GameRoomManager {
     }
   }
 
-  async reconnectHost(roomId: string, hostSocket: WebSocket): Promise<{ success: boolean; error?: string; hasGuest?: boolean }> {
-    console.log(`🔄 [Reconnect] Host attempting to reconnect to room: ${roomId}`);
+  async reconnectPlayer(roomId: string, playerSocket: WebSocket, isPlayer1: boolean): Promise<{ success: boolean; error?: string; hasOtherPlayer?: boolean }> {
+    console.log(`🔄 [Reconnect] Player ${isPlayer1 ? '1' : '2'} attempting to reconnect to room: ${roomId}`);
     
     // Check if room exists in Redis
     let room: GameRoom | null = null;
@@ -135,23 +136,28 @@ class GameRoomManager {
     // Check if there's a disconnected host for this room
     const disconnectedHost = this.disconnectedHosts.get(roomId);
     if (disconnectedHost) {
-      // Cancel the cleanup timeout
       clearTimeout(disconnectedHost.timeout);
       this.disconnectedHosts.delete(roomId);
     }
 
-    // Restore host socket
+    // Restore socket based on player number
     const sockets = this.localSockets.get(roomId) || {};
-    sockets.hostSocket = hostSocket;
+    if (isPlayer1) {
+      sockets.hostSocket = playerSocket;
+    } else {
+      sockets.guestSocket = playerSocket;
+    }
     this.localSockets.set(roomId, sockets);
 
-    const hasGuest = !!room.guestId && !!sockets.guestSocket;
+    const hasOtherPlayer = isPlayer1 
+      ? (!!room.player2Id && !!sockets.guestSocket)
+      : (!!sockets.hostSocket);
 
-    console.log(`✅ [Reconnect] Host successfully reconnected to room: ${roomId}, guest present: ${hasGuest}`);
-    return { success: true, hasGuest };
+    console.log(`✅ [Reconnect] Player ${isPlayer1 ? '1' : '2'} successfully reconnected to room: ${roomId}, other player present: ${hasOtherPlayer}`);
+    return { success: true, hasOtherPlayer };
   }
 
-  async createRoom(hostSocket: WebSocket): Promise<string> {
+  async createRoom(player1Socket: WebSocket): Promise<string> {
     let roomId: string;
     let attempts = 0;
 
@@ -167,11 +173,12 @@ class GameRoomManager {
       }
     } while (this.isRedisConnected && this.redisClient && await this.redisClient.exists(`room:${roomId}`));
 
-    const hostId = nanoid();
+    const player1Id = nanoid();
     const room: GameRoom = {
       id: roomId,
-      hostId,
-      createdAt: new Date()
+      player1Id,
+      createdAt: new Date(),
+      lastActivePlayer: player1Id
     };
 
     // Store in Redis if available
@@ -180,9 +187,9 @@ class GameRoomManager {
       console.log(`🏠 [Redis] Room created: ${roomId}`);
     }
 
-    // Store local socket reference
-    this.localSockets.set(roomId, { hostSocket });
-    console.log(`🔌 [Local] Host socket registered for room: ${roomId}`);
+    // Store local socket reference - player1 is "host" for initial setup
+    this.localSockets.set(roomId, { hostSocket: player1Socket });
+    console.log(`🔌 [Local] Player 1 socket registered for room: ${roomId}`);
 
     return roomId;
   }
@@ -212,19 +219,20 @@ class GameRoomManager {
       room = { id: roomId, hostId: nanoid(), createdAt: new Date() };
     }
 
-    if (room.guestId) {
+    if (room.player2Id) {
       console.log(`⛔ [Join] Room full: ${roomId}`);
       return { success: false, error: 'Room is full' };
     }
 
     try {
-      const guestId = nanoid();
-      room.guestId = guestId;
+      const player2Id = nanoid();
+      room.player2Id = player2Id;
+      room.lastActivePlayer = player2Id;
 
       // Update in Redis
       if (this.isRedisConnected && this.redisClient) {
         await this.redisClient.set(`room:${roomId}`, JSON.stringify(room), { EX: 3600 });
-        console.log(`💾 [Redis] Guest ${guestId} added to room ${roomId}`);
+        console.log(`💾 [Redis] Player 2 ${player2Id} added to room ${roomId}`);
       }
 
       // Store local socket reference
@@ -258,73 +266,76 @@ class GameRoomManager {
 
   async removePlayer(socket: WebSocket) {
     for (const [roomId, sockets] of this.localSockets.entries()) {
-      if (sockets.hostSocket === socket) {
-        // Host disconnected - add grace period for reconnection (30 seconds)
-        console.log(`⏳ [Disconnect] Host disconnected from room ${roomId}, grace period started`);
+      const isPlayer1 = sockets.hostSocket === socket;
+      const isPlayer2 = sockets.guestSocket === socket;
+      
+      if (isPlayer1 || isPlayer2) {
+        const playerNum = isPlayer1 ? '1' : '2';
+        console.log(`⏳ [Disconnect] Player ${playerNum} disconnected from room ${roomId}, grace period started`);
         
-        // Get room data to preserve host ID
-        let hostId = '';
+        // Get room data to preserve player ID
+        let playerId = '';
         if (this.isRedisConnected && this.redisClient) {
           const roomData = await this.redisClient.get(`room:${roomId}`);
           if (roomData) {
             const room: GameRoom = JSON.parse(roomData);
-            hostId = room.hostId;
+            playerId = isPlayer1 ? room.player1Id : (room.player2Id || '');
           }
         }
 
-        // Set grace period timeout
+        // Set grace period timeout - room persists as long as one player is connected
         const timeout = setTimeout(async () => {
-          console.log(`🚪 [Disconnect] Grace period expired, removing room: ${roomId}`);
+          console.log(`🚪 [Disconnect] Grace period expired for player ${playerNum} in room: ${roomId}`);
           
-          // Notify guest
-          if (sockets.guestSocket?.readyState === WebSocket.OPEN) {
-            sockets.guestSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+          // Check if other player is still connected
+          const otherSocket = isPlayer1 ? sockets.guestSocket : sockets.hostSocket;
+          const otherConnected = otherSocket?.readyState === WebSocket.OPEN;
+
+          if (otherConnected) {
+            // Notify other player but keep room alive
+            otherSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+            
+            if (this.isRedisConnected && this.redisClient) {
+              await this.redisClient.publish('room-messages', JSON.stringify({
+                roomId,
+                type: isPlayer1 ? 'to_guest' : 'to_host',
+                payload: { type: 'opponent_disconnected' },
+                senderId: process.env.REPL_ID || 'unknown'
+              }));
+              
+              // Update room - remove disconnected player
+              const roomData = await this.redisClient.get(`room:${roomId}`);
+              if (roomData) {
+                const room: GameRoom = JSON.parse(roomData);
+                if (isPlayer1) {
+                  room.player2Id = undefined; // Clear player 2, keep room for player 1
+                } else {
+                  room.player2Id = undefined; // Player 2 left
+                }
+                await this.redisClient.set(`room:${roomId}`, JSON.stringify(room), { EX: 3600 });
+              }
+            }
+          } else {
+            // Both players gone, delete room
+            console.log(`🗑️ [Disconnect] Both players gone, deleting room: ${roomId}`);
+            if (this.isRedisConnected && this.redisClient) {
+              await this.redisClient.del(`room:${roomId}`);
+            }
+            this.localSockets.delete(roomId);
           }
 
-          // Publish to Redis for cross-instance notification
-          if (this.isRedisConnected && this.redisClient) {
-            await this.redisClient.publish('room-messages', JSON.stringify({
-              roomId,
-              type: 'to_guest',
-              payload: { type: 'opponent_disconnected' },
-              senderId: process.env.REPL_ID || 'unknown'
-            }));
-            await this.redisClient.del(`room:${roomId}`);
-          }
-
-          this.localSockets.delete(roomId);
           this.disconnectedHosts.delete(roomId);
-        }, 60000); // 60 second (1 minute) grace period
+        }, 60000); // 60 second grace period
 
-        this.disconnectedHosts.set(roomId, { timeout, hostId });
-        sockets.hostSocket = undefined;
-        break;
-      } else if (sockets.guestSocket === socket) {
-        // Guest disconnected
-        if (sockets.hostSocket?.readyState === WebSocket.OPEN) {
-          sockets.hostSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+        this.disconnectedHosts.set(roomId, { timeout, hostId: playerId });
+        
+        if (isPlayer1) {
+          sockets.hostSocket = undefined;
+        } else {
+          sockets.guestSocket = undefined;
         }
-
-        // Publish to Redis
-        if (this.isRedisConnected && this.redisClient) {
-          await this.redisClient.publish('room-messages', JSON.stringify({
-            roomId,
-            type: 'to_host',
-            payload: { type: 'opponent_disconnected' },
-            senderId: process.env.REPL_ID || 'unknown'
-          }));
-
-          // Update room in Redis
-          const roomData = await this.redisClient.get(`room:${roomId}`);
-          if (roomData) {
-            const room: GameRoom = JSON.parse(roomData);
-            room.guestId = undefined;
-            await this.redisClient.set(`room:${roomId}`, JSON.stringify(room), { EX: 3600 });
-          }
-        }
-
-        sockets.guestSocket = undefined;
-        console.log(`🚪 [Disconnect] Guest left room: ${roomId}`);
+        
+        console.log(`🔌 [Disconnect] Player ${playerNum} socket cleared in room: ${roomId}`);
         break;
       }
     }

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -180,24 +179,28 @@ export default function BotGame() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 
-  // Bot move effect - triggers when it's bot's turn
+  // Separate effect for bot moves to avoid dependency issues
   useEffect(() => {
-    if (!gameState || winner || isBotThinking) return;
+    if (!gameState || winner) return;
 
+    // Only make bot move if it's bot's turn (player 2)
     if (gameState.currentPlayer === 2) {
-      console.log('Bot turn detected, making move...');
+      console.log('Bot\'s turn detected - making move...');
       setIsBotThinking(true);
       const timer = setTimeout(() => {
         makeBotMove();
-        setIsBotThinking(false);
       }, 800);
       return () => clearTimeout(timer);
     }
-  }, [gameState?.currentPlayer, winner, isBotThinking]);
+  }, [gameState?.currentPlayer, winner]);
 
   const makeBotMove = () => {
-    if (!gameState || winner) return;
+    if (!gameState || winner) {
+      setIsBotThinking(false);
+      return;
+    }
 
+    // Get all valid moves for bot (player 2)
     const botPos = gameState.player2Pos;
     const botAbility = gameState.player2Ability;
     const validMovesArray = getValidMovesForPlayer(
@@ -214,6 +217,7 @@ export default function BotGame() {
 
     if (availableMoves.length === 0) {
       console.log('Bot has no valid moves');
+      setIsBotThinking(false);
       return;
     }
 
@@ -224,7 +228,7 @@ export default function BotGame() {
       let score = 0;
       const key = `${move.row},${move.col}`;
       const piece = gameState.board[move.row][move.col].type;
-      
+
       // Difficulty 1-3: Mostly random with slight preference for captures
       if (botDifficulty <= 3) {
         if (gameState.player1Converted.has(key)) score += 2;
@@ -242,25 +246,25 @@ export default function BotGame() {
         if (gameState.player1Converted.has(key)) score += 12;
         const pieceValues = { 'Q': 9, 'R': 7, 'B': 5, 'N': 5, 'P': 2, 'K': 0 };
         score += pieceValues[piece] || 0;
-        
+
         // Distance to player (closer is better for aggressive play)
         const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) + 
                             Math.abs(move.col - gameState.player1Pos.col);
         score += Math.max(0, 8 - distToPlayer);
-        
+
         // Center control bonus
         const center = gridSize / 2;
         const distToCenter = Math.abs(move.row - center) + Math.abs(move.col - center);
         score += Math.max(0, 4 - distToCenter);
-        
+
         score += Math.random() * 2; // Small randomness
       }
-      
+
       return { move, score };
     });
 
     scoredMoves.sort((a, b) => b.score - a.score);
-    
+
     // Pick from top moves based on difficulty
     const topCount = Math.max(1, Math.ceil(scoredMoves.length * (11 - botDifficulty) / 10));
     const topMoves = scoredMoves.slice(0, topCount);
@@ -268,13 +272,14 @@ export default function BotGame() {
 
     console.log('Bot moving to:', selectedMove);
     handleMove(selectedMove, 2);
+    setIsBotThinking(false);
   };
 
   const handleMove = (to: Position, forcePlayer?: Player) => {
     if (!gameState || winner) return;
 
     const currentPlayer = forcePlayer || gameState.currentPlayer;
-    
+
     // Only allow player 1 (human) to manually move unless it's a bot move
     if (!forcePlayer && currentPlayer === 2) {
       return;
@@ -296,19 +301,22 @@ export default function BotGame() {
 
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
-
       if (currentPlayer === 1) {
+        // Player 1 captures this tile
         player1Converted.add(key);
         player2Converted.delete(key);
       } else {
+        // Player 2 (bot) captures this tile
         player2Converted.add(key);
         player1Converted.delete(key);
       }
     });
 
+    // Get new ability from landing tile
     const landingTile = gameState.board[to.row][to.col];
     let newAbility: PieceType = landingTile.type;
 
+    // Check if tile was already converted before this move
     const opponentConverted = currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
     const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
     const toKey = `${to.row},${to.col}`;
@@ -319,6 +327,7 @@ export default function BotGame() {
       newAbility = 'K';
     }
 
+    // Update state
     const newState: GameState = {
       ...gameState,
       board: newBoard,
@@ -339,17 +348,13 @@ export default function BotGame() {
 
     setGameState(newState);
 
+    // Check win condition
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
     const p2Score = newState.player2Converted.size;
 
-    let gameWinner: Player | null = null;
-
     if (p1Score + p2Score >= totalTiles) {
-      gameWinner = p1Score > p2Score ? 1 : 2;
-    }
-
-    if (gameWinner) {
+      const gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
 
@@ -373,7 +378,7 @@ export default function BotGame() {
         }}
       >
         <div className="absolute inset-0 bg-background/85 pointer-events-none" />
-        
+
         <Dialog open={showDifficultyDialog} onOpenChange={setShowDifficultyDialog}>
           <DialogContent className="sm:max-w-md bg-card border-primary/20">
             <DialogHeader>
@@ -518,7 +523,7 @@ export default function BotGame() {
                       <button
                         key={`${r}-${c}`}
                         onClick={() => isValid && handleMove({ row: r, col: c })}
-                        disabled={!isValid || gameState.currentPlayer !== 1}
+                        disabled={!isValid || isBotThinking || gameState.currentPlayer === 2}
                         className={cn(
                           "rounded-md flex items-center justify-center relative overflow-hidden",
                           "transition-all duration-200 border-2",

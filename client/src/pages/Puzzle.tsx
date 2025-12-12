@@ -401,15 +401,11 @@ export default function Puzzle() {
               title="Game Modes"
             >
               <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="6" y1="12" x2="10" y2="8"/>
-                <line x1="6" y1="12" x2="3" y2="15"/>
-                <line x1="6" y1="12" x2="3" y2="9"/>
-                <circle cx="18.5" cy="7.5" r="1.5"/>
-                <circle cx="18.5" cy="16.5" r="1.5"/>
-                <path d="M14 2v6h6"/>
-                <path d="M4 2v6h6"/>
-                <path d="M14 16v6h6"/>
-                <path d="M4 16v6h6"/>
+                <path d="M6 12h4"/>
+                <path d="M8 10v4"/>
+                <path d="M15 13h.01"/>
+                <path d="M18 11h.01"/>
+                <rect x="2" y="6" width="20" height="12" rx="2"/>
               </svg>
             </Button>
             <Button 
@@ -607,15 +603,11 @@ export default function Puzzle() {
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
               <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="6" y1="12" x2="10" y2="8"/>
-                <line x1="6" y1="12" x2="3" y2="15"/>
-                <line x1="6" y1="12" x2="3" y2="9"/>
-                <circle cx="18.5" cy="7.5" r="1.5"/>
-                <circle cx="18.5" cy="16.5" r="1.5"/>
-                <path d="M14 2v6h6"/>
-                <path d="M4 2v6h6"/>
-                <path d="M14 16v6h6"/>
-                <path d="M4 16v6h6"/>
+                <path d="M6 12h4"/>
+                <path d="M8 10v4"/>
+                <path d="M15 13h.01"/>
+                <path d="M18 11h.01"/>
+                <rect x="2" y="6" width="20" height="12" rx="2"/>
               </svg>
               Game Modes
             </DialogTitle>

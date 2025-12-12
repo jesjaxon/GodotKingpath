@@ -195,10 +195,13 @@ export default function BotGame() {
   }, [gameState?.currentPlayer, winner]);
 
   const makeBotMove = () => {
-    if (!gameState || winner) {
+    if (!gameState || winner || gameState.currentPlayer !== 2) {
+      console.log('Bot cannot move:', { gameState: !!gameState, winner, currentPlayer: gameState?.currentPlayer });
       setIsBotThinking(false);
       return;
     }
+
+    console.log('Bot is making a move...');
 
     // Get all valid moves for bot (player 2)
     const botPos = gameState.player2Pos;
@@ -216,7 +219,7 @@ export default function BotGame() {
     );
 
     if (availableMoves.length === 0) {
-      console.log('Bot has no valid moves');
+      console.log('Bot has no valid moves - game stuck');
       setIsBotThinking(false);
       return;
     }
@@ -270,25 +273,28 @@ export default function BotGame() {
     const topMoves = scoredMoves.slice(0, topCount);
     selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 
-    console.log('Bot executing move to:', selectedMove);
+    console.log('Bot selected move:', selectedMove, 'from', botPos);
     
-    // Execute bot move directly - bypass the guard in handleMove
+    // Execute bot move directly
     const to = selectedMove;
     const from = botPos;
     const currentAbility = botAbility;
 
     if (!isValidMoveForPlayer(from, to, currentAbility, 2, gridSize)) {
-      console.log('Invalid bot move');
+      console.log('Invalid bot move - should not happen');
       setIsBotThinking(false);
       return;
     }
 
     const path = getPath(from, to, currentAbility);
+    console.log('Bot move path:', path);
+    
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
 
+    // Convert tiles along the path for player 2
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
       player2Converted.add(key);
@@ -305,10 +311,12 @@ export default function BotGame() {
       newAbility = 'K';
     }
 
+    console.log('Bot new ability:', newAbility, 'was converted:', wasAlreadyConverted);
+
     const newState: GameState = {
       ...gameState,
       board: newBoard,
-      currentPlayer: 1,
+      currentPlayer: 1, // Switch back to player 1
       player1Converted,
       player2Converted,
       player2Pos: to,
@@ -316,6 +324,7 @@ export default function BotGame() {
       player2Moves: gameState.player2Moves + 1,
     };
 
+    console.log('Bot move complete. Switching to player 1.');
     setGameState(newState);
 
     // Check win condition
@@ -325,6 +334,7 @@ export default function BotGame() {
 
     if (p1Score + p2Score >= totalTiles) {
       const gameWinner = p1Score > p2Score ? 1 : 2;
+      console.log('Game over! Winner:', gameWinner);
       setWinner(gameWinner);
       setShowWinDialog(true);
 

@@ -23,7 +23,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { ChessPiece } from '@/components/game/ChessPiece';
 import { gameWebSocket } from '@/lib/websocket';
@@ -164,10 +163,7 @@ export default function TwoPlayer() {
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
-  const [playingBot, setPlayingBot] = useState(false);
-  const [error, setError] = useState<string | null>(null); // Added error state
-  const [showBotDifficultyDialog, setShowBotDifficultyDialog] = useState(false);
-  const [botDifficulty, setBotDifficulty] = useState(5);
+  const [error, setError] = useState<string | null>(null);
   const [showGameSetupDialog, setShowGameSetupDialog] = useState(false);
   const [setupKingPosition, setSetupKingPosition] = useState<'bottom-right' | 'bottom-left' | 'top-left'>('bottom-right');
   const [setupBoardSize, setSetupBoardSize] = useState<4 | 6 | 8>(8);
@@ -319,18 +315,7 @@ export default function TwoPlayer() {
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);
       setIsOnline(true);
-
-      // Silently track if opponent is a bot (for internal use only)
-      if (data.opponent?.isBot) {
-        setPlayingBot(true);
-        // For bot games, immediately mark as connected
-        setOpponentConnected(true);
-        console.log(`Bot game ready in room ${data.roomId}`);
-      } else {
-        // For PvP, opponent will trigger connection
-        setOpponentConnected(true);
-        console.log(`PvP game ready in room ${data.roomId}`);
-      }
+      setOpponentConnected(true);
 
       // Store room state
       if (data.isHost) {
@@ -447,77 +432,9 @@ export default function TwoPlayer() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 
-  // Separate effect for bot moves to avoid dependency issues
-  useEffect(() => {
-    if (!gameState || winner || !playingBot) return;
+  
 
-    // Only make bot move if it's bot's turn (player 2)
-    if (gameState.currentPlayer === 2) {
-      console.log('Bot\'s turn - making move...');
-      const timer = setTimeout(() => {
-        makeBotMove();
-      }, 800);
-      return () => clearTimeout(timer);
-    }
-  }, [gameState?.currentPlayer, playingBot, winner]);
-
-  const makeBotMove = () => {
-    if (!gameState || winner) return;
-
-    // Get all valid moves for bot (player 2)
-    const botPos = gameState.player2Pos;
-    const botAbility = gameState.player2Ability;
-    const validMovesArray = getValidMovesForPlayer(
-      gameState.board,
-      botPos,
-      botAbility,
-      2,
-      gridSize
-    );
-
-    // Filter out current position
-    const availableMoves = validMovesArray.filter(
-      move => !(move.row === botPos.row && move.col === botPos.col)
-    );
-
-    if (availableMoves.length === 0) {
-      console.log('Bot has no valid moves');
-      return;
-    }
-
-    // Simple bot: pick a random valid move
-    // For harder difficulty, you could prioritize capturing player tiles
-    let selectedMove;
-
-    if (botDifficulty > 5) {
-      // Harder bot: try to capture player tiles or move to valuable pieces
-      const capturingMoves = availableMoves.filter(move => {
-        const key = `${move.row},${move.col}`;
-        return gameState.player1Converted.has(key);
-      });
-
-      const valuablePieces = ['Q', 'R', 'B', 'N'];
-      const valuableMoves = availableMoves.filter(move => {
-        const piece = gameState.board[move.row][move.col].type;
-        return valuablePieces.includes(piece);
-      });
-
-      if (capturingMoves.length > 0) {
-        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
-      } else if (valuableMoves.length > 0) {
-        selectedMove = valuableMoves[Math.floor(Math.random() * valuableMoves.length)];
-      } else {
-        selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-      }
-    } else {
-      // Easy/medium bot: just pick random move
-      selectedMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-    }
-
-    console.log('Bot moving to:', selectedMove);
-    // Execute the bot's move
-    handleMove(selectedMove);
-  };
+  
 
   const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);
@@ -609,16 +526,7 @@ export default function TwoPlayer() {
     gameWebSocket.send('cancel_match', {});
   };
 
-  const handleStartBotGame = () => {
-    console.log('Starting bot game with difficulty:', botDifficulty);
-    setShowBotDifficultyDialog(false);
-    setPlayingBot(true);
-    setOpponentConnected(true);
-    setMyPlayerNumber(1); // Player is always player 1 vs bot
-
-    // Just start a new local game - bot will be simulated locally
-    startNewGame(gameMode);
-  };
+  
 
   const handleShowOnlineOptions = () => {
     setShowGameSetupDialog(true);
@@ -694,14 +602,8 @@ export default function TwoPlayer() {
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
-    // In bot mode, only allow player 1 to move
-    if (playingBot && gameState.currentPlayer === 2) {
-      console.log('Bot\'s turn - player cannot move');
-      return;
-    }
-
     // In online mode, strictly enforce that players can only move their own piece
-    if (isOnline && !playingBot) {
+    if (isOnline) {
       // Must have opponent connected
       if (!opponentConnected) {
         console.log('Waiting for opponent to connect');
@@ -861,27 +763,6 @@ export default function TwoPlayer() {
       setWinner(gameWinner);
       setShowWinDialog(true);
 
-      // Update player stats only if playing against bot
-      if (playingBot) {
-        const savedStats = localStorage.getItem('playerStats');
-        const stats = savedStats ? JSON.parse(savedStats) : {
-          playerName: 'Player',
-          gamesPlayed: 0,
-          gamesWon: 0,
-          rating: 1000
-        };
-
-        stats.gamesPlayed += 1;
-        if (gameWinner === 1) {
-          stats.gamesWon += 1;
-          stats.rating += 10;
-        } else {
-          stats.rating = Math.max(0, stats.rating - 5);
-        }
-
-        localStorage.setItem('playerStats', JSON.stringify(stats));
-      }
-
       confetti({
         particleCount: 150,
         spread: 70,
@@ -891,7 +772,7 @@ export default function TwoPlayer() {
     }
 
     // In online mode, sync the move
-    if (isOnline && !playingBot && roomId && opponentConnected) {
+    if (isOnline && roomId && opponentConnected) {
       if (isHost) {
         // Host syncs full state to guest after their move
         console.log('Host syncing state after move');
@@ -932,53 +813,6 @@ export default function TwoPlayer() {
       }}
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
-
-      {/* Bot Difficulty Dialog */}
-      <Dialog open={showBotDifficultyDialog} onOpenChange={setShowBotDifficultyDialog}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary">
-              🤖 Select Bot Difficulty
-            </DialogTitle>
-            <DialogDescription className="text-center text-accent pt-2">
-              Choose difficulty level (1 = Easiest, 10 = Hardest)
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="flex justify-center">
-              <div className="text-4xl font-bold text-primary">{botDifficulty}</div>
-            </div>
-            <Slider
-              value={[botDifficulty]}
-              onValueChange={(values) => setBotDifficulty(values[0])}
-              min={1}
-              max={10}
-              step={1}
-              className="w-full"
-            />
-            <div className="flex justify-between text-xs text-accent px-1">
-              <span>Easy</span>
-              <span>Medium</span>
-              <span>Hard</span>
-              <span>Expert</span>
-            </div>
-          </div>
-          <DialogFooter className="sm:justify-center gap-2">
-            <Button
-              onClick={() => setShowBotDifficultyDialog(false)}
-              variant="outline"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleStartBotGame}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              Start Game
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Game Setup Dialog */}
       <Dialog open={showGameSetupDialog} onOpenChange={setShowGameSetupDialog}>
@@ -1166,9 +1000,9 @@ export default function TwoPlayer() {
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back
             </Button>
-            {!isOnline && !playingBot && (
+            {!isOnline && (
               <Button
-                onClick={() => setShowBotDifficultyDialog(true)}
+                onClick={() => setLocation('/bot-game')}
                 variant="outline"
                 className="border-primary/50 text-primary hover:bg-primary/10"
               >
@@ -1231,7 +1065,7 @@ export default function TwoPlayer() {
         </div>
 
         {/* Connection status */}
-        {isOnline && !playingBot && (
+        {isOnline && (
           <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
             <div className="flex items-center justify-center gap-2">
               <div className={cn(

@@ -421,6 +421,42 @@ export default function TwoPlayer() {
     };
   }, [isOnline, isHost, roomId]); // Added roomId dependency
 
+  useEffect(() => {
+    if (!gameState || winner) {
+      setValidMoves(new Set());
+      return;
+    }
+
+    const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
+    const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
+
+    const moves = getValidMovesForPlayer(
+      gameState.board,
+      currentPos,
+      currentAbility,
+      gameState.currentPlayer,
+      gridSize
+    );
+    const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
+
+    setValidMoves(moveSet);
+  }, [gameState, winner, gridSize]);
+
+  // Separate effect for bot moves to avoid dependency issues
+  useEffect(() => {
+    if (!gameState || winner || !playingBot) return;
+
+    // Only make bot move if it's bot's turn (player 2)
+    if (gameState.currentPlayer === 2) {
+      console.log('Bot\'s turn - making move...');
+      const timer = setTimeout(() => {
+        makeBotMove(gameState);
+      }, 800);
+      return () => clearTimeout(timer);
+    }
+  }, [gameState?.currentPlayer, playingBot, winner]);
+
   const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);
     const newState: TwoPlayerState = {
@@ -497,7 +533,7 @@ export default function TwoPlayer() {
     setPlayingBot(true);
     setOpponentConnected(true);
     setMyPlayerNumber(1); // Player is always player 1 vs bot
-    
+
     // Just start a new local game - bot will be simulated locally
     startNewGame(gameMode);
   };
@@ -572,28 +608,6 @@ export default function TwoPlayer() {
       navigator.clipboard.writeText(shareableLink);
     }
   };
-
-  useEffect(() => {
-    if (!gameState || winner) {
-      setValidMoves(new Set());
-      return;
-    }
-
-    const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
-    const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
-    const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
-
-    const moves = getValidMovesForPlayer(
-      gameState.board,
-      currentPos,
-      currentAbility,
-      gameState.currentPlayer,
-      gridSize
-    );
-    const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
-
-    setValidMoves(moveSet);
-  }, [gameState, winner, gridSize]);
 
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
@@ -798,11 +812,7 @@ export default function TwoPlayer() {
     }
 
     // If playing bot and it's now bot's turn, make bot move after a short delay
-    if (playingBot && !gameWinner && newState.currentPlayer === 2) {
-      setTimeout(() => {
-        makeBotMove(newState);
-      }, 500);
-    }
+    // This logic is now handled by the separate bot move useEffect
   };
 
   const makeBotMove = (currentState: TwoPlayerState) => {
@@ -829,7 +839,7 @@ export default function TwoPlayer() {
     // Simple bot: pick a random valid move
     // For harder difficulty, you could prioritize capturing player tiles
     let selectedMove;
-    
+
     if (botDifficulty > 5) {
       // Harder bot: try to capture player tiles or move to valuable pieces
       const capturingMoves = availableMoves.filter(move => {

@@ -14,11 +14,11 @@ class MatchmakingQueue {
   private queue: QueuedPlayer[] = [];
   private botMatchTimeout = 10000; // 10 seconds before matching with bot
 
-  addToQueue(player: QueuedPlayer, forceBot?: boolean, botDifficulty?: string) {
+  addToQueue(player: QueuedPlayer, forceBot?: boolean, botDifficulty?: string, gameSettings?: any) {
     if (forceBot) {
       // Immediately match with bot if forced
       console.log(`Forcing bot match for ${player.playerName} at difficulty ${botDifficulty}`);
-      this.matchWithBot(player, botDifficulty);
+      this.matchWithBot(player, botDifficulty, gameSettings);
       return;
     }
 
@@ -36,7 +36,7 @@ class MatchmakingQueue {
         // Check if still in queue (not matched)
         if (this.queue.find(p => p.playerId === player.playerId)) {
           console.log(`No match found for ${player.playerName}, matching with bot`);
-          this.matchWithBot(player);
+          this.matchWithBot(player, undefined, gameSettings);
         }
       }, 10000);
     }
@@ -121,7 +121,7 @@ class MatchmakingQueue {
     }
   }
 
-  private async matchWithBot(player: QueuedPlayer, customDifficulty?: string) {
+  private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {
     // Check if player is still in queue (unless forced bot match)
     if (!customDifficulty && !this.queue.find(p => p.playerId === player.playerId)) {
       return; // Already matched
@@ -146,7 +146,7 @@ class MatchmakingQueue {
     // Create room with player as host
     const roomId = await gameRoomManager.createRoom(player.socket);
     
-    console.log(`🤖 Bot match: ${player.playerName} vs ${botName} (${botDifficulty}) in room ${roomId}`);
+    console.log(`🤖 Bot match: ${player.playerName} vs ${botName} (${botDifficulty}, mode: ${gameSettings?.gameMode || 'conquest'}) in room ${roomId}`);
 
     // Wait a bit for room to be fully set up
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -161,9 +161,10 @@ class MatchmakingQueue {
           rating: botRating,
           isBot: true,
           difficulty: botDifficulty
-        }
+        },
+        gameSettings: gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
       };
-      console.log('Sending bot match data:', matchData);
+      console.log('Sending bot match data with game settings:', matchData);
       player.socket.send(JSON.stringify(matchData));
     } else {
       console.error('Player socket closed before bot match could be sent');

@@ -211,6 +211,7 @@ wss.on('connection', (ws: WebSocket, req) => {
           console.log('🎮 [WS] Player requesting auto-match');
           const forceBot = message.forceBot || false;
           const botDifficulty = message.botDifficulty || undefined;
+          const gameSettings = message.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' };
           
           // Get or create player profile with rating
           const deviceId = message.deviceId || nanoid();
@@ -230,7 +231,7 @@ wss.on('connection', (ws: WebSocket, req) => {
             rating: rating,
             socket: ws,
             queuedAt: new Date()
-          }, forceBot, botDifficulty);
+          }, forceBot, botDifficulty, gameSettings);
           break;
         }
 

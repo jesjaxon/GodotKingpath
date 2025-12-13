@@ -214,7 +214,8 @@ export default function TwoPlayer() {
             } else {
               attempts++;
               if (attempts >= maxAttempts) {
-                console.error('Failed to connect to server for auto-join after 2 minutes');
+                console.log('Failed to connect to server for auto-join after 2 minutes');
+                setError('Failed to connect to server. Please try again.');
                 clearInterval(autoJoinInterval);
               }
             }
@@ -373,6 +374,7 @@ export default function TwoPlayer() {
     };
 
     const handleGameStateSync = (data: any) => {
+      console.log('Guest received game state sync from host');
       const { gameState: receivedState, winner: receivedWinner } = data;
 
       // Convert arrays back to Sets
@@ -382,18 +384,16 @@ export default function TwoPlayer() {
         player2Converted: new Set(receivedState.player2Converted),
       };
 
-      // Use startTransition to batch state updates
-      React.startTransition(() => {
-        setGameState(convertedState);
-      });
+      setGameState(convertedState);
 
       // Handle winner state (including hardcore mode instant wins)
       if (receivedWinner && !winner) {
+        console.log('Host declared winner:', receivedWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
         setWinner(receivedWinner);
         setShowWinDialog(true);
 
         confetti({
-          particleCount: 100,
+          particleCount: 150,
           spread: 70,
           origin: { y: 0.6 },
           colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
@@ -402,7 +402,8 @@ export default function TwoPlayer() {
     };
 
     const handleGuestMove = (data: any) => {
-      const { newState: receivedState } = data;
+      console.log('Host received guest move:', data);
+      const { newState: receivedState, isHardcoreWin } = data;
 
       // Convert arrays back to Sets
       const convertedState = {
@@ -411,37 +412,32 @@ export default function TwoPlayer() {
         player2Converted: new Set(receivedState.player2Converted),
       };
 
-      // Use startTransition to batch state updates
-      React.startTransition(() => {
-        setGameState(convertedState);
-      });
+      setGameState(convertedState);
 
-      // If guest sent a winner, process it (including hardcore mode wins)
-      if (receivedState.winner) {
-        setWinner(receivedState.winner);
+      // Check if this was a hardcore mode king capture win
+      let gameWinner = receivedState.winner;
+
+      if (isHardcoreWin && receivedState.gameMode === 'hardcore') {
+        console.log('🎯 HARDCORE MODE WIN detected from guest move!');
+        gameWinner = receivedState.currentPlayer === 1 ? 2 : 1; // Winner is the player who just moved
+      }
+
+      // If guest sent a winner or we detected hardcore win, process it
+      if (gameWinner) {
+        console.log('Winner declared:', gameWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
+        setWinner(gameWinner);
         setShowWinDialog(true);
 
         confetti({
-          particleCount: 100,
+          particleCount: 150,
           spread: 70,
           origin: { y: 0.6 },
-          colors: receivedState.winner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+          colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
         });
       }
 
       // Sync state to guest with winner info
-      syncGameState(convertedState, receivedState.winner);
-    };
-
-    const handleOpponentDisconnected = () => {
-      console.log('Opponent disconnected');
-      setOpponentConnected(false);
-      // If the game was active, start reconnection timer
-      if (gameState && !winner && roomId) {
-        setOpponentTemporarilyDisconnected(true);
-        setReconnectionTimer(30); // 30 seconds for reconnection
-        startReconnectionTimer();
-      }
+      syncGameState(convertedState, gameWinner);
     };
 
     gameWebSocket.on('connected', handleConnected);
@@ -917,15 +913,16 @@ export default function TwoPlayer() {
         syncGameState(newState, gameWinner || undefined);
       } else {
         // Guest sends their move to host
-        console.log('Guest sending move to host');
-        gameWebSocket.send('guest_move', { 
-          to,
+        console.log('Guest (player 2) sending move to host');
+        gameWebSocket.send('guest_move', {
+          roomId,
           newState: {
             ...newState,
             player1Converted: Array.from(newState.player1Converted),
             player2Converted: Array.from(newState.player2Converted),
             winner: gameWinner || undefined
-          }
+          },
+          isHardcoreWin: isDirectKingCapture || capturedOpponentKingInPath
         });
       }
     }

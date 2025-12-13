@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -129,9 +128,8 @@ export default function OnlineBotGame() {
   const [winner, setWinner] = useState<Player | null>(null);
   const [showWinDialog, setShowWinDialog] = useState(false);
   const [isBotThinking, setIsBotThinking] = useState(false);
-  const [botName] = useState(() => {
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    return `Anonymous${randomNum}`;
+  const [opponentName] = useState(() => {
+    return `Anonymous`;
   });
   const [isConnected] = useState(true);
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
@@ -140,7 +138,7 @@ export default function OnlineBotGame() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const settingsStr = params.get('settings') || localStorage.getItem('matchGameSettings');
-    
+
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);
@@ -288,7 +286,7 @@ export default function OnlineBotGame() {
     });
 
     scoredMoves.sort((a, b) => b.score - a.score);
-    
+
     // Pick the best move (top 15% of moves for slight variety)
     const topCount = Math.max(1, Math.ceil(scoredMoves.length * 0.15));
     const topMoves = scoredMoves.slice(0, topCount);
@@ -528,7 +526,7 @@ export default function OnlineBotGame() {
             </div>
             <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
               <Users className="w-6 h-6" />
-              You vs {botName}
+              You vs {opponentName}
             </h1>
           </div>
           <Button 
@@ -543,14 +541,14 @@ export default function OnlineBotGame() {
 
         {isBotThinking && (
           <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
-            <p className="text-center text-primary">{botName} is thinking...</p>
+            <p className="text-center text-primary">{opponentName} is thinking...</p>
           </Card>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
             <h2 className="text-xl font-bold text-red-500 mb-2">
-              {botName}
+              {opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -673,13 +671,13 @@ export default function OnlineBotGame() {
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
               <Trophy className="w-8 h-8" />
-              {winner === 1 ? 'You Win!' : `${botName} Wins!`}
+              {winner === 1 ? 'You Win!' : `${opponentName} Wins!`}
             </DialogTitle>
             <DialogDescription className="text-center pt-4">
               <div className="space-y-2">
                 <div className="text-lg">
                   <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
-                    {winner === 1 ? 'You' : botName}
+                    {winner === 1 ? 'You' : opponentName}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
                     {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
@@ -688,7 +686,7 @@ export default function OnlineBotGame() {
                 <div className="text-sm text-accent">
                   <span className="text-blue-500">You: {gameState.player1Converted.size}</span>
                   {' - '}
-                  <span className="text-red-500">{botName}: {gameState.player2Converted.size}</span>
+                  <span className="text-red-500">{opponentName}: {gameState.player2Converted.size}</span>
                 </div>
               </div>
             </DialogDescription>

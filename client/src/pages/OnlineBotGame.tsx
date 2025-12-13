@@ -238,22 +238,59 @@ export default function OnlineBotGame() {
       return;
     }
 
-    // Skill level 2 bot logic - basic strategy
+    // Advanced bot logic - prioritize capturing opponent tiles and maximizing conversions
     const scoredMoves = availableMoves.map(move => {
       let score = 0;
       const key = `${move.row},${move.col}`;
       const piece = gameState.board[move.row][move.col].type;
 
-      if (gameState.player1Converted.has(key)) score += 4;
-      const pieceValues = { 'Q': 3, 'R': 2, 'B': 2, 'N': 2, 'P': 1, 'K': 0 };
-      score += pieceValues[piece] || 0;
-      score += Math.random() * 6;
+      // Calculate path to see how many tiles we convert
+      const path = getPath(botPos, move, botAbility);
+      let conversionCount = 0;
+      path.forEach(pos => {
+        const pathKey = `${pos.row},${pos.col}`;
+        if (gameState.player1Converted.has(pathKey)) {
+          conversionCount++; // Capturing opponent tile
+        } else if (!gameState.player2Converted.has(pathKey)) {
+          conversionCount++; // Capturing neutral tile
+        }
+      });
+
+      // High priority: capturing opponent tiles (15 points per tile)
+      const opponentTilesInPath = path.filter(pos => 
+        gameState.player1Converted.has(`${pos.row},${pos.col}`)
+      ).length;
+      score += opponentTilesInPath * 15;
+
+      // Medium priority: total conversion count (5 points per tile)
+      score += conversionCount * 5;
+
+      // High priority: acquiring powerful abilities (much higher values)
+      const pieceValues = { 'Q': 12, 'R': 10, 'B': 9, 'N': 8, 'P': 3, 'K': 0 };
+      if (!gameState.player2Converted.has(key) && !gameState.player1Converted.has(key)) {
+        score += pieceValues[piece] || 0;
+      }
+
+      // Bonus for moves that get us closer to player's position (aggressive)
+      const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) + 
+                          Math.abs(move.col - gameState.player1Pos.col);
+      score += Math.max(0, 10 - distToPlayer);
+
+      // Bonus for center control
+      const center = gridSize / 2;
+      const distToCenter = Math.abs(move.row - center) + Math.abs(move.col - center);
+      score += Math.max(0, 5 - distToCenter);
+
+      // Small randomness to avoid predictability (only 1 point variance)
+      score += Math.random();
 
       return { move, score };
     });
 
     scoredMoves.sort((a, b) => b.score - a.score);
-    const topCount = Math.max(1, Math.ceil(scoredMoves.length * 0.4));
+    
+    // Pick the best move (top 15% of moves for slight variety)
+    const topCount = Math.max(1, Math.ceil(scoredMoves.length * 0.15));
     const topMoves = scoredMoves.slice(0, topCount);
     const selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 

@@ -226,41 +226,63 @@ export default function BotGame() {
 
     let selectedMove;
 
-    // Score moves based on difficulty level
+    // Score moves based on difficulty level with improved strategy
     const scoredMoves = availableMoves.map(move => {
       let score = 0;
       const key = `${move.row},${move.col}`;
       const piece = gameState.board[move.row][move.col].type;
 
-      // Difficulty 1-3: Mostly random with slight preference for captures
+      // Calculate path to see how many tiles we convert
+      const path = getPath(botPos, move, botAbility);
+      let conversionCount = 0;
+      let opponentTilesInPath = 0;
+      path.forEach(pos => {
+        const pathKey = `${pos.row},${pos.col}`;
+        if (gameState.player1Converted.has(pathKey)) {
+          opponentTilesInPath++;
+          conversionCount++;
+        } else if (!gameState.player2Converted.has(pathKey)) {
+          conversionCount++;
+        }
+      });
+
+      // Difficulty 1-3: Basic strategy with focus on conversions
       if (botDifficulty <= 3) {
-        if (gameState.player1Converted.has(key)) score += 2;
-        score += Math.random() * 10;
+        score += opponentTilesInPath * 5;
+        score += conversionCount * 2;
+        if (gameState.player1Converted.has(key)) score += 3;
+        score += Math.random() * 8;
       }
-      // Difficulty 4-6: Balanced strategy
+      // Difficulty 4-6: Balanced strategy with path awareness
       else if (botDifficulty <= 6) {
+        score += opponentTilesInPath * 10;
+        score += conversionCount * 4;
         if (gameState.player1Converted.has(key)) score += 8;
-        const pieceValues = { 'Q': 5, 'R': 4, 'B': 3, 'N': 3, 'P': 1, 'K': 0 };
+        const pieceValues = { 'Q': 8, 'R': 6, 'B': 5, 'N': 5, 'P': 2, 'K': 0 };
         score += pieceValues[piece] || 0;
-        score += Math.random() * 5;
+        score += Math.random() * 4;
       }
-      // Difficulty 7-10: Strategic with lookahead
+      // Difficulty 7-10: Strategic with maximum efficiency
       else {
+        score += opponentTilesInPath * 15;
+        score += conversionCount * 6;
         if (gameState.player1Converted.has(key)) score += 12;
-        const pieceValues = { 'Q': 9, 'R': 7, 'B': 5, 'N': 5, 'P': 2, 'K': 0 };
-        score += pieceValues[piece] || 0;
+        const pieceValues = { 'Q': 12, 'R': 10, 'B': 9, 'N': 8, 'P': 3, 'K': 0 };
+        if (!gameState.player2Converted.has(key) && !gameState.player1Converted.has(key)) {
+          score += pieceValues[piece] || 0;
+        }
 
         // Distance to player (closer is better for aggressive play)
         const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) + 
                             Math.abs(move.col - gameState.player1Pos.col);
-        score += Math.max(0, 8 - distToPlayer);
+        score += Math.max(0, 10 - distToPlayer);
 
         // Center control bonus
         const center = gridSize / 2;
         const distToCenter = Math.abs(move.row - center) + Math.abs(move.col - center);
-        score += Math.max(0, 4 - distToCenter);
+        score += Math.max(0, 5 - distToCenter);
 
-        score += Math.random() * 2; // Small randomness
+        score += Math.random(); // Minimal randomness for top difficulty
       }
 
       return { move, score };
@@ -268,8 +290,9 @@ export default function BotGame() {
 
     scoredMoves.sort((a, b) => b.score - a.score);
 
-    // Pick from top moves based on difficulty
-    const topCount = Math.max(1, Math.ceil(scoredMoves.length * (11 - botDifficulty) / 10));
+    // Pick from top moves based on difficulty (better players = more focused)
+    const topPercentage = botDifficulty <= 3 ? 0.5 : botDifficulty <= 6 ? 0.3 : 0.15;
+    const topCount = Math.max(1, Math.ceil(scoredMoves.length * topPercentage));
     const topMoves = scoredMoves.slice(0, topCount);
     selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 

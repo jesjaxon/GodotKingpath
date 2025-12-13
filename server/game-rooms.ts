@@ -362,6 +362,9 @@ class GameRoomManager {
     const localSockets = this.localSockets.get(roomId);
     const msg = JSON.stringify(message);
 
+    // Check if both players are on this instance
+    const bothPlayersLocal = localSockets?.hostSocket && localSockets?.guestSocket;
+
     // Send to local sockets
     if (localSockets) {
       if (localSockets.hostSocket !== excludeSocket && localSockets.hostSocket?.readyState === WebSocket.OPEN) {
@@ -372,8 +375,8 @@ class GameRoomManager {
       }
     }
 
-    // Broadcast via Redis for cross-instance delivery
-    if (this.isRedisConnected && this.redisClient) {
+    // Only use Redis if players are on different instances
+    if (this.isRedisConnected && this.redisClient && !bothPlayersLocal) {
       await this.redisClient.publish('room-messages', JSON.stringify({
         roomId,
         type: excludeSocket === localSockets?.hostSocket ? 'to_guest' : 'to_host',

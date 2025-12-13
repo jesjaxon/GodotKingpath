@@ -70,7 +70,6 @@ wss.on('connection', (ws: WebSocket, req) => {
   ws.on('message', async (data: Buffer) => {
     try {
       const message: WebSocketMessage = JSON.parse(data.toString());
-      console.log('Received message:', message.type);
 
       switch (message.type) {
         case 'join_matchmaking': {
@@ -161,15 +160,11 @@ wss.on('connection', (ws: WebSocket, req) => {
           const room = Array.from(gameRoomManager.getRooms().values())
             .find((r: any) => r.hostSocket === ws);
 
-          if (room) {
-            console.log('Host syncing state to guest');
-            // Send to guest only
-            if (room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
-              room.guestSocket.send(JSON.stringify({
-                type: 'game_state_sync',
-                state: message.state
-              }));
-            }
+          if (room && room.guestSocket && room.guestSocket.readyState === WebSocket.OPEN) {
+            room.guestSocket.send(JSON.stringify({
+              type: 'game_state_sync',
+              state: message.state
+            }));
           }
           break;
         }
@@ -179,15 +174,11 @@ wss.on('connection', (ws: WebSocket, req) => {
           const room = Array.from(gameRoomManager.getRooms().values())
             .find((r: any) => r.guestSocket === ws);
 
-          if (room) {
-            console.log('Forwarding guest move to host');
-            // Send to host
-            if (room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-              room.hostSocket.send(JSON.stringify({
-                type: 'guest_move',
-                newState: message.newState
-              }));
-            }
+          if (room && room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
+            room.hostSocket.send(JSON.stringify({
+              type: 'guest_move',
+              newState: message.newState
+            }));
           }
           break;
         }

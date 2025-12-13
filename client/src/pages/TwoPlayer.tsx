@@ -372,7 +372,6 @@ export default function TwoPlayer() {
     };
 
     const handleGameStateSync = (data: any) => {
-      console.log('Guest received game state sync from host');
       const { gameState: receivedState, winner: receivedWinner } = data;
 
       // Convert arrays back to Sets
@@ -382,16 +381,18 @@ export default function TwoPlayer() {
         player2Converted: new Set(receivedState.player2Converted),
       };
 
-      setGameState(convertedState);
+      // Use startTransition to batch state updates
+      React.startTransition(() => {
+        setGameState(convertedState);
+      });
 
       // Handle winner state (including hardcore mode instant wins)
       if (receivedWinner && !winner) {
-        console.log('Host declared winner:', receivedWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
         setWinner(receivedWinner);
         setShowWinDialog(true);
 
         confetti({
-          particleCount: 150,
+          particleCount: 100,
           spread: 70,
           origin: { y: 0.6 },
           colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
@@ -400,7 +401,6 @@ export default function TwoPlayer() {
     };
 
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move:', data);
       const { newState: receivedState } = data;
 
       // Convert arrays back to Sets
@@ -410,16 +410,18 @@ export default function TwoPlayer() {
         player2Converted: new Set(receivedState.player2Converted),
       };
 
-      setGameState(convertedState);
+      // Use startTransition to batch state updates
+      React.startTransition(() => {
+        setGameState(convertedState);
+      });
 
       // If guest sent a winner, process it (including hardcore mode wins)
       if (receivedState.winner) {
-        console.log('Guest declared winner:', receivedState.winner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
         setWinner(receivedState.winner);
         setShowWinDialog(true);
 
         confetti({
-          particleCount: 150,
+          particleCount: 100,
           spread: 70,
           origin: { y: 0.6 },
           colors: receivedState.winner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
@@ -559,7 +561,11 @@ export default function TwoPlayer() {
     }
   };
 
-  const syncGameState = (state: TwoPlayerState, winnerPlayer?: Player) => {
+  // Debounced state sync to prevent network spam
+  const pendingSyncRef = React.useRef<NodeJS.Timeout | null>(null);
+  const lastSyncedStateRef = React.useRef<string | null>(null);
+
+  const syncGameState = React.useCallback((state: TwoPlayerState, winnerPlayer?: Player) => {
     if (!isHost || !roomId) return;
 
     // Convert Sets to arrays for JSON
@@ -570,9 +576,24 @@ export default function TwoPlayer() {
       winner: winnerPlayer
     };
 
-    console.log('Host syncing state to guest');
-    gameWebSocket.send('sync_state', { state: syncState });
-  };
+    // Create a hash of the state to check if it changed
+    const stateHash = JSON.stringify(syncState);
+    if (stateHash === lastSyncedStateRef.current && !winnerPlayer) {
+      return; // Skip if state hasn't changed
+    }
+
+    // Clear any pending sync
+    if (pendingSyncRef.current) {
+      clearTimeout(pendingSyncRef.current);
+    }
+
+    // Debounce: batch rapid updates into 50ms intervals
+    pendingSyncRef.current = setTimeout(() => {
+      lastSyncedStateRef.current = stateHash;
+      gameWebSocket.send('sync_state', { state: syncState });
+      pendingSyncRef.current = null;
+    }, winnerPlayer ? 0 : 50); // Immediate sync for win condition
+  }, [isHost, roomId]);
 
   const handleAutoMatch = () => {
     // Show rules dialog to select game mode
@@ -880,7 +901,7 @@ export default function TwoPlayer() {
       setShowWinDialog(true);
 
       confetti({
-        particleCount: 150,
+        particleCount: 100,
         spread: 70,
         origin: { y: 0.6 },
         colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']

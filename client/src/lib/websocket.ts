@@ -92,7 +92,6 @@ export class GameWebSocket {
       this.resetHeartbeat(); // Reset heartbeat on any message
       try {
         const message = JSON.parse(event.data);
-        console.log('WebSocket received:', message.type);
         this.emit(message.type, message);
       } catch (error) {
         console.error('Failed to parse WebSocket message:', error);

@@ -123,7 +123,7 @@ function getValidMovesForPlayer(
 
 export default function OnlineBotGame() {
   const [, setLocation] = useLocation();
-  const [gridSize] = useState(8);
+  const [gridSize, setGridSize] = useState(8);
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
   const [winner, setWinner] = useState<Player | null>(null);
@@ -134,6 +134,25 @@ export default function OnlineBotGame() {
     return names[Math.floor(Math.random() * names.length)];
   });
   const [isConnected] = useState(true);
+  const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
+
+  // Get game settings from URL params or localStorage
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const settingsStr = params.get('settings') || localStorage.getItem('matchGameSettings');
+    
+    if (settingsStr) {
+      try {
+        const settings = JSON.parse(settingsStr);
+        if (settings.boardSize) setGridSize(settings.boardSize);
+        if (settings.gameMode) setCurrentGameMode(settings.gameMode);
+        // Clear from localStorage after reading
+        localStorage.removeItem('matchGameSettings');
+      } catch (e) {
+        console.error('Failed to parse game settings:', e);
+      }
+    }
+  }, []);
 
   const startNewGame = () => {
     const board = generateSymmetricalBoard(gridSize);
@@ -148,7 +167,7 @@ export default function OnlineBotGame() {
       player2Moves: 0,
       player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
       player2Converted: new Set(['0,0']),
-      gameMode: 'conquest'
+      gameMode: currentGameMode
     };
 
     setGameState(newState);

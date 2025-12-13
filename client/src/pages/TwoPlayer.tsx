@@ -168,6 +168,7 @@ export default function TwoPlayer() {
   const [setupKingPosition, setSetupKingPosition] = useState<'bottom-right' | 'bottom-left' | 'top-left'>('bottom-right');
   const [setupBoardSize, setSetupBoardSize] = useState<4 | 6 | 8>(8);
   const [setupGameMode, setSetupGameMode] = useState<GameMode>('conquest');
+  const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -315,6 +316,12 @@ export default function TwoPlayer() {
       // Check if opponent is a bot
       if (data.opponent?.isBot) {
         console.log('Bot match detected, redirecting to OnlineBotGame');
+        // Store game settings for bot game
+        localStorage.setItem('matchGameSettings', JSON.stringify({
+          boardSize: setupBoardSize,
+          gameMode: setupGameMode,
+          kingPosition: setupKingPosition
+        }));
         setLocation('/online-bot-game');
         return;
       }
@@ -488,7 +495,20 @@ export default function TwoPlayer() {
   };
 
   const handleAutoMatch = () => {
-    console.log('Starting auto-match...');
+    // Show game setup dialog first
+    setPendingAutoMatch(true);
+    setShowGameSetupDialog(true);
+  };
+
+  const handleConfirmAutoMatch = () => {
+    console.log('Starting auto-match with settings:', {
+      boardSize: setupBoardSize,
+      gameMode: setupGameMode,
+      kingPosition: setupKingPosition
+    });
+    
+    setShowGameSetupDialog(false);
+    setPendingAutoMatch(false);
     setIsSearchingMatch(true);
     setError(null);
     setIsOnline(true);
@@ -504,14 +524,18 @@ export default function TwoPlayer() {
     const tryAutoMatch = () => {
       if (gameWebSocket.isConnected()) {
         console.log('WebSocket connected, sending find_match request');
-        // Send player info with match request
         const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
         localStorage.setItem('deviceId', deviceId);
 
         gameWebSocket.send('find_match', {
           deviceId,
           playerName: `Player ${deviceId.substring(0, 4)}`,
-          rating: 1000
+          rating: 1000,
+          gameSettings: {
+            boardSize: setupBoardSize,
+            gameMode: setupGameMode,
+            kingPosition: setupKingPosition
+          }
         });
       } else {
         retryCount++;
@@ -823,14 +847,17 @@ export default function TwoPlayer() {
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
       {/* Game Setup Dialog */}
-      <Dialog open={showGameSetupDialog} onOpenChange={setShowGameSetupDialog}>
+      <Dialog open={showGameSetupDialog} onOpenChange={(open) => {
+        setShowGameSetupDialog(open);
+        if (!open) setPendingAutoMatch(false);
+      }}>
         <DialogContent className="sm:max-w-md bg-background border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary">
               Game Setup
             </DialogTitle>
             <DialogDescription className="text-center text-primary pt-2">
-              Configure your online game
+              {pendingAutoMatch ? 'Configure your match settings' : 'Configure your online game'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -907,12 +934,16 @@ export default function TwoPlayer() {
           <DialogFooter className="sm:justify-center gap-2">
             <Button
               onClick={() => {
-                setShowGameSetupDialog(false);
-                setShowOnlineDialog(true);
+                if (pendingAutoMatch) {
+                  handleConfirmAutoMatch();
+                } else {
+                  setShowGameSetupDialog(false);
+                  setShowOnlineDialog(true);
+                }
               }}
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              Continue
+              {pendingAutoMatch ? 'Start Matchmaking' : 'Continue'}
             </Button>
           </DialogFooter>
         </DialogContent>

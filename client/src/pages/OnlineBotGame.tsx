@@ -144,7 +144,8 @@ export default function OnlineBotGame() {
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);
-        if (settings.boardSize) setGridSize(settings.boardSize);
+        // Always use 8x8 grid for online bot games
+        setGridSize(8);
         if (settings.gameMode) setCurrentGameMode(settings.gameMode);
         // Clear from localStorage after reading
         localStorage.removeItem('matchGameSettings');

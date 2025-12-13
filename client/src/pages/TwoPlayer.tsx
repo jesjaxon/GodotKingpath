@@ -164,10 +164,6 @@ export default function TwoPlayer() {
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showGameSetupDialog, setShowGameSetupDialog] = useState(false);
-  const [setupKingPosition, setSetupKingPosition] = useState<'bottom-right' | 'bottom-left' | 'top-left'>('bottom-right');
-  const [setupBoardSize, setSetupBoardSize] = useState<4 | 6 | 8>(8);
-  const [setupGameMode, setSetupGameMode] = useState<GameMode>('conquest');
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
 
   useEffect(() => {
@@ -316,11 +312,11 @@ export default function TwoPlayer() {
       // Check if opponent is a bot
       if (data.opponent?.isBot) {
         console.log('Bot match detected, redirecting to OnlineBotGame');
-        // Store game settings for bot game
+        // Store game mode for bot game (always 8x8)
         localStorage.setItem('matchGameSettings', JSON.stringify({
-          boardSize: setupBoardSize,
-          gameMode: setupGameMode,
-          kingPosition: setupKingPosition
+          boardSize: 8,
+          gameMode: gameMode,
+          kingPosition: 'bottom-right'
         }));
         setLocation('/online-bot-game');
         return;
@@ -495,19 +491,15 @@ export default function TwoPlayer() {
   };
 
   const handleAutoMatch = () => {
-    // Show game setup dialog first
+    // Show rules dialog to select game mode
     setPendingAutoMatch(true);
-    setShowGameSetupDialog(true);
+    setShowRulesDialog(true);
   };
 
-  const handleConfirmAutoMatch = () => {
-    console.log('Starting auto-match with settings:', {
-      boardSize: setupBoardSize,
-      gameMode: setupGameMode,
-      kingPosition: setupKingPosition
-    });
+  const handleConfirmAutoMatch = (selectedMode: GameMode) => {
+    console.log('Starting auto-match with mode:', selectedMode);
     
-    setShowGameSetupDialog(false);
+    setShowRulesDialog(false);
     setPendingAutoMatch(false);
     setIsSearchingMatch(true);
     setError(null);
@@ -532,9 +524,9 @@ export default function TwoPlayer() {
           playerName: `Player ${deviceId.substring(0, 4)}`,
           rating: 1000,
           gameSettings: {
-            boardSize: setupBoardSize,
-            gameMode: setupGameMode,
-            kingPosition: setupKingPosition
+            boardSize: 8,
+            gameMode: selectedMode,
+            kingPosition: 'bottom-right'
           }
         });
       } else {
@@ -561,7 +553,7 @@ export default function TwoPlayer() {
 
 
   const handleShowOnlineOptions = () => {
-    setShowGameSetupDialog(true);
+    setShowOnlineDialog(true);
   };
 
   const handleCreateRoom = () => {
@@ -845,109 +837,6 @@ export default function TwoPlayer() {
       }}
     >
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
-
-      {/* Game Setup Dialog */}
-      <Dialog open={showGameSetupDialog} onOpenChange={(open) => {
-        setShowGameSetupDialog(open);
-        if (!open) setPendingAutoMatch(false);
-      }}>
-        <DialogContent className="sm:max-w-md bg-background border-primary/20">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary">
-              Game Setup
-            </DialogTitle>
-            <DialogDescription className="text-center text-primary pt-2">
-              {pendingAutoMatch ? 'Configure your match settings' : 'Configure your online game'}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div>
-              <label className="text-sm text-primary mb-2 block font-semibold">Board Size</label>
-              <div className="flex gap-2">
-                {([4, 6, 8] as const).map((size) => (
-                  <Button
-                    key={size}
-                    onClick={() => setSetupBoardSize(size)}
-                    variant={setupBoardSize === size ? "default" : "outline"}
-                    className="flex-1"
-                  >
-                    {size}x{size}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="text-sm text-primary mb-2 block font-semibold">King Starting Position</label>
-              <div className="space-y-2">
-                <Button
-                  onClick={() => setSetupKingPosition('bottom-right')}
-                  variant={setupKingPosition === 'bottom-right' ? "default" : "outline"}
-                  className="w-full"
-                >
-                  Bottom Right (Standard)
-                </Button>
-                <Button
-                  onClick={() => setSetupKingPosition('bottom-left')}
-                  variant={setupKingPosition === 'bottom-left' ? "default" : "outline"}
-                  className="w-full"
-                >
-                  Bottom Left
-                </Button>
-                <Button
-                  onClick={() => setSetupKingPosition('top-left')}
-                  variant={setupKingPosition === 'top-left' ? "default" : "outline"}
-                  className="w-full"
-                >
-                  Top Left (Classic)
-                </Button>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-sm text-primary mb-2 block font-semibold">Game Mode</label>
-              <div className="space-y-2">
-                <Button
-                  onClick={() => setSetupGameMode('casual')}
-                  variant={setupGameMode === 'casual' ? "default" : "outline"}
-                  className="w-full"
-                >
-                  🕊️ Casual Mode
-                </Button>
-                <Button
-                  onClick={() => setSetupGameMode('conquest')}
-                  variant={setupGameMode === 'conquest' ? "default" : "outline"}
-                  className="w-full"
-                >
-                  ⚔️ Conquest Mode
-                </Button>
-                <Button
-                  onClick={() => setSetupGameMode('hardcore')}
-                  variant={setupGameMode === 'hardcore' ? "default" : "outline"}
-                  className="w-full"
-                >
-                  💀 Hardcore Mode
-                </Button>
-              </div>
-            </div>
-          </div>
-          <DialogFooter className="sm:justify-center gap-2">
-            <Button
-              onClick={() => {
-                if (pendingAutoMatch) {
-                  handleConfirmAutoMatch();
-                } else {
-                  setShowGameSetupDialog(false);
-                  setShowOnlineDialog(true);
-                }
-              }}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {pendingAutoMatch ? 'Start Matchmaking' : 'Continue'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Auto-Match Dialog */}
       <Dialog open={isSearchingMatch} onOpenChange={(open) => !open && handleCancelMatch()}>
@@ -1259,11 +1148,14 @@ export default function TwoPlayer() {
       </div>
 
       {/* Rules Dialog - New Game Mode Selection */}
-      <Dialog open={showRulesDialog} onOpenChange={setShowRulesDialog}>
+      <Dialog open={showRulesDialog} onOpenChange={(open) => {
+        setShowRulesDialog(open);
+        if (!open) setPendingAutoMatch(false);
+      }}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary">
-              Start New Game
+              {pendingAutoMatch ? 'Select Match Mode' : 'Start New Game'}
             </DialogTitle>
             <DialogDescription className="text-center text-accent pt-2">
               Choose your game mode
@@ -1271,7 +1163,7 @@ export default function TwoPlayer() {
           </DialogHeader>
           <div className="space-y-3 py-4">
             <button
-              onClick={() => startNewGame('casual')}
+              onClick={() => pendingAutoMatch ? handleConfirmAutoMatch('casual') : startNewGame('casual')}
               className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">🕊️ Casual Mode</div>
@@ -1281,7 +1173,7 @@ export default function TwoPlayer() {
             </button>
 
             <button
-              onClick={() => startNewGame('conquest')}
+              onClick={() => pendingAutoMatch ? handleConfirmAutoMatch('conquest') : startNewGame('conquest')}
               className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">⚔️ Conquest Mode</div>
@@ -1291,7 +1183,7 @@ export default function TwoPlayer() {
             </button>
 
             <button
-              onClick={() => startNewGame('hardcore')}
+              onClick={() => pendingAutoMatch ? handleConfirmAutoMatch('hardcore') : startNewGame('hardcore')}
               className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">💀 Hardcore Mode</div>

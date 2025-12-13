@@ -372,44 +372,62 @@ export default function TwoPlayer() {
     };
 
     const handleGameStateSync = (data: any) => {
-      console.log('Received game state from host');
-      if (data.state) {
-        // Convert Sets from arrays
-        const state = {
-          ...data.state,
-          player1Converted: new Set(data.state.player1Converted),
-          player2Converted: new Set(data.state.player2Converted)
-        };
-        setGameState(state);
+      console.log('Guest received game state sync from host');
+      const { gameState: receivedState, winner: receivedWinner } = data;
 
-        // Check for winner
-        if (data.state.winner) {
-          setWinner(data.state.winner);
-          setShowWinDialog(true);
-        }
+      // Convert arrays back to Sets
+      const convertedState = {
+        ...receivedState,
+        player1Converted: new Set(receivedState.player1Converted),
+        player2Converted: new Set(receivedState.player2Converted),
+      };
+
+      setGameState(convertedState);
+
+      // Handle winner state (including hardcore mode instant wins)
+      if (receivedWinner && !winner) {
+        console.log('Host declared winner:', receivedWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
+        setWinner(receivedWinner);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
       }
     };
 
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move from player 2');
-      if (data.newState && isHost) {
-        // Convert Sets from arrays
-        const state = {
-          ...data.newState,
-          player1Converted: new Set(data.newState.player1Converted),
-          player2Converted: new Set(data.newState.player2Converted)
-        };
-        setGameState(state);
+      console.log('Host received guest move:', data);
+      const { newState: receivedState } = data;
 
-        // Check for winner
-        if (data.newState.winner) {
-          setWinner(data.newState.winner);
-          setShowWinDialog(true);
-        }
+      // Convert arrays back to Sets
+      const convertedState = {
+        ...receivedState,
+        player1Converted: new Set(receivedState.player1Converted),
+        player2Converted: new Set(receivedState.player2Converted),
+      };
 
-        // Sync confirmed state back to guest
-        syncGameState(state, data.newState.winner);
+      setGameState(convertedState);
+
+      // If guest sent a winner, process it (including hardcore mode wins)
+      if (receivedState.winner) {
+        console.log('Guest declared winner:', receivedState.winner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
+        setWinner(receivedState.winner);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: receivedState.winner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
       }
+
+      // Sync state to guest with winner info
+      syncGameState(convertedState, receivedState.winner);
     };
 
     const handleOpponentDisconnected = () => {

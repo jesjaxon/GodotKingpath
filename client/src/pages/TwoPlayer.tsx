@@ -367,6 +367,13 @@ export default function TwoPlayer() {
       }
     };
 
+    const handleOpponentDisconnected = () => {
+      setError('Opponent disconnected');
+      setOpponentConnected(false);
+      setOpponentTemporarilyDisconnected(true);
+      startReconnectionTimer();
+    };
+
     const handleError = (data: any) => {
       setError(data.message);
       setIsSearchingMatch(false);

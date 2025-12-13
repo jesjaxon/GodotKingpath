@@ -111,13 +111,13 @@ function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, 
   const dc = Math.abs(to.col - from.col);
 
   if (player === 1) {
-    // Player 1 starts at top-left (0,0), moves toward bottom-right
-    // So pawns move down (increasing row) and can move diagonally
-    return dr === 1 && dc <= 1;
-  } else {
-    // Player 2 starts at bottom-right, moves toward top-left
+    // Player 1 (Blue) starts at bottom-right (7,7), moves toward top-left (0,0)
     // So pawns move up (decreasing row) and can move diagonally
     return dr === -1 && dc <= 1;
+  } else {
+    // Player 2 (Red) starts at top-left (0,0), moves toward bottom-right (7,7)
+    // So pawns move down (increasing row) and can move diagonally
+    return dr === 1 && dc <= 1;
   }
 }
 

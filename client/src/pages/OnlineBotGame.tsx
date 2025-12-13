@@ -26,7 +26,7 @@ import generatedBg from '@assets/generated_images/subtle_dark_royal_background_p
 import { ChessPiece } from '@/components/game/ChessPiece';
 
 type Player = 1 | 2;
-type GameMode = 'conquest';
+type GameMode = 'conquest' | 'hardcore';
 
 interface GameState {
   board: BoardState;
@@ -85,7 +85,25 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
   return board;
 }
 
-function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, player: Player, gridSize: number): boolean {
+function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, player: Player, gridSize: number, gameState?: GameState, opponentPos?: Position): boolean {
+  // In hardcore mode, allow moving to opponent's king position (instant win)
+  if (gameState && opponentPos && gameState.gameMode === 'hardcore') {
+    if (to.row === opponentPos.row && to.col === opponentPos.col) {
+      // Check if the move would be valid to reach that position
+      if (ability !== 'P') {
+        return isValidMove(from, to, ability);
+      }
+      // For pawns, check direction
+      const dr = to.row - from.row;
+      const dc = Math.abs(to.col - from.col);
+      if (player === 1) {
+        return dr === 1 && dc <= 1;
+      } else {
+        return dr === -1 && dc <= 1;
+      }
+    }
+  }
+
   if (ability !== 'P') {
     return isValidMove(from, to, ability);
   }
@@ -105,14 +123,16 @@ function getValidMovesForPlayer(
   pos: Position,
   ability: PieceType,
   player: Player,
-  gridSize: number
+  gridSize: number,
+  gameState?: GameState,
+  opponentPos?: Position
 ): Position[] {
   const moves: Position[] = [];
   const size = board.length;
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize)) {
+      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState, opponentPos)) {
         moves.push({ row: r, col: c });
       }
     }
@@ -186,13 +206,16 @@ export default function OnlineBotGame() {
 
     const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
     const moves = getValidMovesForPlayer(
       gameState.board,
       currentPos,
       currentAbility,
       gameState.currentPlayer,
-      gridSize
+      gridSize,
+      gameState,
+      opponentPos
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
@@ -219,12 +242,15 @@ export default function OnlineBotGame() {
 
     const botPos = gameState.player2Pos;
     const botAbility = gameState.player2Ability;
+    const opponentPos = gameState.player1Pos;
     const validMovesArray = getValidMovesForPlayer(
       gameState.board,
       botPos,
       botAbility,
       2,
-      gridSize
+      gridSize,
+      gameState,
+      opponentPos
     );
 
     const availableMoves = validMovesArray.filter(
@@ -589,7 +615,17 @@ export default function OnlineBotGame() {
                     const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
 
-                    let isValid = validMoves.has(`${r},${c}`) && !isP1 && !isP2;
+                    let isValid = validMoves.has(`${r},${c}`);
+                    
+                    // In hardcore mode, allow clicking opponent's king
+                    const isHardcoreMode = gameState.gameMode === 'hardcore';
+                    if (!isHardcoreMode) {
+                      isValid = isValid && !isP1 && !isP2;
+                    } else {
+                      // In hardcore, exclude own position but allow opponent king
+                      const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
+                      isValid = isValid && !isOwnPosition;
+                    }
 
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);

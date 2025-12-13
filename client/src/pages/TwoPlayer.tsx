@@ -101,25 +101,36 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
 }
 
 // Check if move is valid for specific player (handles pawn direction)
-function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, player: Player, gridSize: number): boolean {
-  if (ability !== 'P') {
-    return isValidMove(from, to, ability);
-  }
+const isValidMoveForPlayer = (from: Position, to: Position, ability: PieceType, player: Player, size: number, gameState: TwoPlayerState): boolean => {
+    // In hardcore mode, allow moving to opponent's king position (instant win)
+    const opponentPos = player === 1 ? gameState.player2Pos : gameState.player1Pos;
+    const isHardcoreMode = gameState.gameMode === 'hardcore';
 
-  // Pawn movement adjusted for each player - always move toward opponent
-  const dr = to.row - from.row;
-  const dc = Math.abs(to.col - from.col);
+    if (to.row === opponentPos.row && to.col === opponentPos.col) {
+      // Allow in hardcore mode, block in other modes
+      if (!isHardcoreMode) {
+        return false;
+      }
+    }
 
-  if (player === 1) {
-    // Player 1 (Blue) starts at bottom-right (7,7), moves toward top-left (0,0)
-    // So pawns move up (decreasing row) and can move diagonally
-    return dr === -1 && dc <= 1;
-  } else {
-    // Player 2 (Red) starts at top-left (0,0), moves toward bottom-right (7,7)
-    // So pawns move down (increasing row) and can move diagonally
-    return dr === 1 && dc <= 1;
-  }
-}
+    if (ability !== 'P') {
+      return isValidMove(from, to, ability);
+    }
+
+    // Pawn movement adjusted for each player - always move toward opponent
+    const dr = to.row - from.row;
+    const dc = Math.abs(to.col - from.col);
+
+    if (player === 1) {
+      // Player 1 (Blue) starts at bottom-right (7,7), moves toward top-left (0,0)
+      // So pawns move up (decreasing row) and can move diagonally
+      return dr === -1 && dc <= 1;
+    } else {
+      // Player 2 (Red) starts at top-left (0,0), moves toward bottom-right (7,7)
+      // So pawns move down (increasing row) and can move diagonally
+      return dr === 1 && dc <= 1;
+    }
+};
 
 // Get valid moves for a player
 function getValidMovesForPlayer(
@@ -127,14 +138,15 @@ function getValidMovesForPlayer(
   pos: Position,
   ability: PieceType,
   player: Player,
-  gridSize: number
+  gridSize: number,
+  gameState: TwoPlayerState
 ): Position[] {
   const moves: Position[] = [];
   const size = board.length;
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize)) {
+      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState)) {
         moves.push({ row: r, col: c });
       }
     }
@@ -515,7 +527,8 @@ export default function TwoPlayer() {
       currentPos,
       currentAbility,
       gameState.currentPlayer,
-      gridSize
+      gridSize,
+      gameState // Pass gameState to isValidMoveForPlayer
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
@@ -773,7 +786,7 @@ export default function TwoPlayer() {
 
     // Validate move (but allow direct king capture in hardcore mode)
     if (!isDirectKingCapture) {
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState)) {
         console.log('Invalid move');
         return;
       }

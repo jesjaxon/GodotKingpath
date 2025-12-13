@@ -321,7 +321,6 @@ export default function OnlineBotGame() {
     const to = selectedMove;
     const from = botPos;
     const currentAbility = botAbility;
-    const opponentPos = gameState.player1Pos;
 
     // HARDCORE MODE: Check if bot is capturing player's king
     const isHardcoreMode = gameState.gameMode === 'hardcore';

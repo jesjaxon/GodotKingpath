@@ -749,23 +749,21 @@ export default function TwoPlayer() {
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    // HARDCORE MODE: Separate validation path for direct opponent king capture
+    // HARDCORE MODE: Check if clicking on opponent's king position OR if move will pass through it
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move
-    if (isDirectKingCapture) {
-      // In hardcore mode, clicking opponent's king is ALWAYS valid - instant win
-      console.log('HARDCORE MODE: Direct opponent king capture at', opponentPos, '- instant win!');
-    } else {
-      // Normal move validation for all other moves
+    // Validate move (but allow direct king capture in hardcore mode)
+    if (!isDirectKingCapture) {
       if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
         console.log('Invalid move');
         return;
       }
+    } else {
+      console.log('HARDCORE MODE: Direct opponent king capture at', opponentPos, '- instant win!');
     }
 
-    // Get path based on whether this is a direct king capture
+    // Get path - for direct king capture, path is just the king position
     const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
 
     // Check if opponent king is in the path (for non-direct hardcore captures)
@@ -872,8 +870,12 @@ export default function TwoPlayer() {
     }
 
     // Standard win condition: all tiles converted (if not already won via king capture)
-    if (p1Score + p2Score >= totalTiles) {
-      const gameWinner = p1Score > p2Score ? 1 : 2;
+    if (!gameWinner && p1Score + p2Score >= totalTiles) {
+      gameWinner = p1Score > p2Score ? 1 : 2;
+    }
+
+    // Trigger win if we have a winner
+    if (gameWinner) {
       setWinner(gameWinner);
       setShowWinDialog(true);
 

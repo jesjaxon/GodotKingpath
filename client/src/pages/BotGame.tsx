@@ -27,7 +27,7 @@ import generatedBg from '@assets/generated_images/subtle_dark_royal_background_p
 import { ChessPiece } from '@/components/game/ChessPiece';
 
 type Player = 1 | 2;
-type GameMode = 'conquest';
+type GameMode = 'conquest' | 'casual' | 'hardcore';
 
 interface GameState {
   board: BoardState;
@@ -132,7 +132,7 @@ export default function BotGame() {
   const [botDifficulty, setBotDifficulty] = useState(5);
   const [isBotThinking, setIsBotThinking] = useState(false);
 
-  const startNewGame = () => {
+  const startNewGame = (mode: GameMode = 'conquest') => {
     const board = generateSymmetricalBoard(gridSize);
     const newState: GameState = {
       board,
@@ -145,7 +145,7 @@ export default function BotGame() {
       player2Moves: 0,
       player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Blue bottom-right
       player2Converted: new Set(['0,0']), // Red top-left
-      gameMode: 'conquest'
+      gameMode: mode
     };
 
     setGameState(newState);
@@ -153,9 +153,9 @@ export default function BotGame() {
     setShowWinDialog(false);
   };
 
-  const handleStartGame = () => {
+  const handleStartGame = (mode: GameMode) => {
     setShowDifficultyDialog(false);
-    startNewGame();
+    startNewGame(mode);
   };
 
   useEffect(() => {
@@ -297,7 +297,7 @@ export default function BotGame() {
     selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)].move;
 
     console.log('Bot executing move to:', selectedMove, 'from:', botPos);
-    
+
     // Execute bot move - actually update the board state
     const to = selectedMove;
     const from = botPos;
@@ -305,7 +305,7 @@ export default function BotGame() {
 
     const path = getPath(from, to, currentAbility);
     console.log('Bot move path:', path);
-    
+
     // Clone the board state
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
@@ -376,28 +376,68 @@ export default function BotGame() {
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-      console.log('Invalid move');
-      return;
+    // HARDCORE MODE: Check if clicking on opponent's king position
+    const isHardcoreMode = gameState.gameMode === 'hardcore';
+    const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
+
+    // Validate move
+    if (isDirectKingCapture) {
+      // In hardcore mode, clicking opponent's king is ALWAYS valid - instant win
+      console.log('HARDCORE MODE: Direct opponent king capture - instant win!');
+    } else {
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+        console.log('Invalid move');
+        return;
+      }
     }
 
-    const path = getPath(currentPos, to, currentAbility);
+    const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
 
+    // Get current game mode from state
+    const currentGameMode = gameState.gameMode || 'conquest';
+
+    // Check if opponent king is in the path (for non-direct hardcore captures)
+    let capturedOpponentKingInPath = false;
+    if (isHardcoreMode && !isDirectKingCapture) {
+      for (const pos of path) {
+        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+          capturedOpponentKingInPath = true;
+          console.log('HARDCORE MODE: Opponent king captured in path');
+          break;
+        }
+      }
+    }
+
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
       if (currentPlayer === 1) {
-        // Player 1 captures this tile
-        player1Converted.add(key);
-        player2Converted.delete(key);
+        // In casual mode, only add if not already owned by opponent
+        if (currentGameMode === 'casual') {
+          if (!player2Converted.has(key)) {
+            player1Converted.add(key);
+          }
+        } else {
+          // Player 1 captures this tile in conquest/hardcore
+          player1Converted.add(key);
+          player2Converted.delete(key);
+        }
       } else {
-        // Player 2 (bot) captures this tile
-        player2Converted.add(key);
-        player1Converted.delete(key);
+        // In casual mode, only add if not already owned by opponent
+        if (currentGameMode === 'casual') {
+          if (!player1Converted.has(key)) {
+            player2Converted.add(key);
+          }
+        } else {
+          // Player 2 (bot) captures this tile in conquest/hardcore
+          player2Converted.add(key);
+          player1Converted.delete(key);
+        }
       }
     });
 
@@ -435,36 +475,42 @@ export default function BotGame() {
       newState.player2Moves = gameState.player2Moves + 1;
     }
 
-    setGameState(newState);
-
     // Check win condition
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
     const p2Score = newState.player2Converted.size;
 
-    if (p1Score + p2Score >= totalTiles) {
-      const gameWinner = p1Score > p2Score ? 1 : 2;
+    // Handle win conditions based on game mode
+    let gameWinner: Player | null = null;
+    if (isDirectKingCapture) {
+      gameWinner = currentPlayer; // Immediate win for the player who captured the king
+    } else if (isHardcoreMode && capturedOpponentKingInPath) {
+      gameWinner = currentPlayer; // Win if king captured within path in hardcore mode
+    } else if (p1Score + p2Score >= totalTiles) {
+      // Standard win condition (all tiles converted)
+      gameWinner = p1Score > p2Score ? 1 : 2;
+    }
+
+    if (gameWinner !== null) {
       setWinner(gameWinner);
       setShowWinDialog(true);
 
-      // Update player stats
-      const savedStats = localStorage.getItem('playerStats');
-      const stats = savedStats ? JSON.parse(savedStats) : {
-        playerName: 'Player',
-        gamesPlayed: 0,
-        gamesWon: 0,
-        rating: 1000
-      };
-      
-      stats.gamesPlayed += 1;
+      // Update player stats (only for player 1)
       if (gameWinner === 1) {
+        const savedStats = localStorage.getItem('playerStats');
+        const stats = savedStats ? JSON.parse(savedStats) : {
+          playerName: 'Player',
+          gamesPlayed: 0,
+          gamesWon: 0,
+          rating: 1000
+        };
+
+        stats.gamesPlayed += 1;
         stats.gamesWon += 1;
         stats.rating += 10;
-      } else {
-        stats.rating = Math.max(0, stats.rating - 5);
+
+        localStorage.setItem('playerStats', JSON.stringify(stats));
       }
-      
-      localStorage.setItem('playerStats', JSON.stringify(stats));
 
       confetti({
         particleCount: 150,
@@ -472,6 +518,8 @@ export default function BotGame() {
         origin: { y: 0.6 },
         colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
       });
+    } else {
+      setGameState(newState); // Only update state if no win condition met
     }
   };
 
@@ -491,13 +539,28 @@ export default function BotGame() {
           <DialogContent className="sm:max-w-md bg-card border-primary/20">
             <DialogHeader>
               <DialogTitle className="text-center text-2xl font-display text-primary">
-                🤖 Select Bot Difficulty
+                🤖 Select Game Mode & Difficulty
               </DialogTitle>
               <DialogDescription className="text-center text-accent pt-2">
-                Choose difficulty level (1 = Easiest, 10 = Hardest)
+                Choose your game mode and bot difficulty
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
+              <div className="flex items-center justify-center gap-4">
+                <label className="text-primary font-semibold">Game Mode:</label>
+                <select
+                  onChange={(e) => {
+                    const selectedMode = e.target.value as GameMode;
+                    // Update internal state or pass to handleStartGame
+                    // For now, we'll assume handleStartGame will receive it
+                  }}
+                  className="p-2 rounded-md border border-primary/30 bg-card text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
+                >
+                  <option value="conquest">Conquest</option>
+                  <option value="casual">Casual</option>
+                  <option value="hardcore">Hardcore</option>
+                </select>
+              </div>
               <div className="flex justify-center">
                 <div className="text-4xl font-bold text-primary">{botDifficulty}</div>
               </div>
@@ -527,7 +590,10 @@ export default function BotGame() {
                 Cancel
               </Button>
               <Button
-                onClick={handleStartGame}
+                onClick={() => {
+                  const modeSelect = document.querySelector('select') as HTMLSelectElement;
+                  handleStartGame(modeSelect.value as GameMode);
+                }}
                 className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 Start Game
@@ -566,11 +632,13 @@ export default function BotGame() {
             </Button>
           </div>
           <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-            🤖 Bot Game
+            {gameState.gameMode === 'hardcore' && '🔥 Hardcore Mode'}
+            {gameState.gameMode === 'casual' && ' eSports Mode'}
+            {gameState.gameMode === 'conquest' && '🤖 Bot Game'}
           </h1>
           <Button 
             variant="outline" 
-            onClick={startNewGame}
+            onClick={() => startNewGame(gameState.gameMode)}
             className="border-primary text-primary hover:bg-primary/10"
           >
             <RotateCcw className="w-4 h-4 mr-2" />
@@ -724,7 +792,7 @@ export default function BotGame() {
           </DialogHeader>
 
           <DialogFooter className="sm:justify-center gap-2">
-            <Button onClick={startNewGame} className="bg-primary text-primary-foreground">
+            <Button onClick={() => startNewGame(gameState.gameMode)} className="bg-primary text-primary-foreground">
               Play Again
             </Button>
             <Button onClick={() => setLocation('/')} variant="outline">

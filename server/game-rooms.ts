@@ -153,6 +153,23 @@ class GameRoomManager {
       ? (!!room.player2Id && !!sockets.guestSocket)
       : (!!sockets.hostSocket);
 
+    // Notify other player that opponent reconnected
+    const otherSocket = isPlayer1 ? sockets.guestSocket : sockets.hostSocket;
+    if (otherSocket?.readyState === WebSocket.OPEN) {
+      otherSocket.send(JSON.stringify({ type: 'opponent_reconnected' }));
+      console.log(`📢 [Reconnect] Notified other player that opponent reconnected`);
+    }
+
+    // Also notify via Redis for cross-instance
+    if (this.isRedisConnected && this.redisClient) {
+      await this.redisClient.publish('room-messages', JSON.stringify({
+        roomId,
+        type: isPlayer1 ? 'to_guest' : 'to_host',
+        payload: { type: 'opponent_reconnected' },
+        senderId: process.env.REPL_ID || 'unknown'
+      }));
+    }
+
     console.log(`✅ [Reconnect] Player ${isPlayer1 ? '1' : '2'} successfully reconnected to room: ${roomId}, other player present: ${hasOtherPlayer}`);
     return { success: true, hasOtherPlayer };
   }
@@ -283,7 +300,7 @@ class GameRoomManager {
           }
         }
 
-        // Set grace period timeout - room persists as long as one player is connected
+        // Set grace period timeout - 30 seconds for reconnection
         const timeout = setTimeout(async () => {
           console.log(`🚪 [Disconnect] Grace period expired for player ${playerNum} in room: ${roomId}`);
           
@@ -292,25 +309,25 @@ class GameRoomManager {
           const otherConnected = otherSocket?.readyState === WebSocket.OPEN;
 
           if (otherConnected) {
-            // Notify other player but keep room alive
-            otherSocket.send(JSON.stringify({ type: 'opponent_disconnected' }));
+            // Notify other player that opponent permanently disconnected
+            otherSocket.send(JSON.stringify({ type: 'opponent_left_permanently' }));
             
             if (this.isRedisConnected && this.redisClient) {
               await this.redisClient.publish('room-messages', JSON.stringify({
                 roomId,
                 type: isPlayer1 ? 'to_guest' : 'to_host',
-                payload: { type: 'opponent_disconnected' },
+                payload: { type: 'opponent_left_permanently' },
                 senderId: process.env.REPL_ID || 'unknown'
               }));
               
-              // Update room - remove disconnected player
+              // Update room - remove disconnected player but keep room alive
               const roomData = await this.redisClient.get(`room:${roomId}`);
               if (roomData) {
                 const room: GameRoom = JSON.parse(roomData);
                 if (isPlayer1) {
-                  room.player2Id = undefined; // Clear player 2, keep room for player 1
+                  room.player2Id = undefined;
                 } else {
-                  room.player2Id = undefined; // Player 2 left
+                  room.player2Id = undefined;
                 }
                 await this.redisClient.set(`room:${roomId}`, JSON.stringify(room), { EX: 3600 });
               }
@@ -325,7 +342,7 @@ class GameRoomManager {
           }
 
           this.disconnectedHosts.delete(roomId);
-        }, 60000); // 60 second grace period
+        }, 30000); // 30 second grace period for reconnection
 
         this.disconnectedHosts.set(roomId, { timeout, hostId: playerId });
         

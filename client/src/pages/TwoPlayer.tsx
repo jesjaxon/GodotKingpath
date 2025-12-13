@@ -13,7 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, Copy, CheckCircle, X } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, WifiOff, Copy, CheckCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -166,6 +166,12 @@ export default function TwoPlayer() {
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
 
+  // Reconnection state
+  const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
+  const [reconnectionTimer, setReconnectionTimer] = useState(0);
+  const reconnectionIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
+  const reconnectionTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const onlineParam = params.get('online');
@@ -267,6 +273,12 @@ export default function TwoPlayer() {
     const handleDisconnected = () => {
       console.log('WebSocket disconnected');
       setOpponentConnected(false);
+      // If the game was active, assume opponent disconnected temporarily
+      if (gameState && !winner && roomId) {
+        setOpponentTemporarilyDisconnected(true);
+        setReconnectionTimer(30); // 30 seconds for reconnection
+        startReconnectionTimer();
+      }
     };
 
     const handleRoomCreated = (data: any) => {
@@ -303,6 +315,11 @@ export default function TwoPlayer() {
 
     const handlePlayerJoined = () => {
       setOpponentConnected(true);
+      // If opponent rejoins, clear reconnection state
+      if (opponentTemporarilyDisconnected) {
+        setOpponentTemporarilyDisconnected(false);
+        stopReconnectionTimer();
+      }
     };
 
     const handleMatchFound = (data: any) => {
@@ -347,6 +364,11 @@ export default function TwoPlayer() {
       setIsHost(true);
       setMyPlayerNumber(1);
       setOpponentConnected(data.hasGuest || false);
+      // If host reconnected and opponent was disconnected, clear reconnection state
+      if (opponentTemporarilyDisconnected && data.hasGuest) {
+        setOpponentTemporarilyDisconnected(false);
+        stopReconnectionTimer();
+      }
     };
 
     const handleGameStateSync = (data: any) => {
@@ -391,8 +413,14 @@ export default function TwoPlayer() {
     };
 
     const handleOpponentDisconnected = () => {
-      setError('Opponent disconnected');
+      console.log('Opponent disconnected');
       setOpponentConnected(false);
+      // If the game was active, start reconnection timer
+      if (gameState && !winner && roomId) {
+        setOpponentTemporarilyDisconnected(true);
+        setReconnectionTimer(30); // 30 seconds for reconnection
+        startReconnectionTimer();
+      }
     };
 
     gameWebSocket.on('connected', handleConnected);
@@ -418,8 +446,42 @@ export default function TwoPlayer() {
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
+      stopReconnectionTimer(); // Clean up timer on unmount
     };
-  }, [isOnline, isHost, roomId]); // Added roomId dependency
+  }, [isOnline, isHost, roomId, gameState, winner, opponentTemporarilyDisconnected]); // Added dependencies
+
+  // Reconnection timer logic
+  const startReconnectionTimer = () => {
+    stopReconnectionTimer(); // Clear any existing timer
+    reconnectionIntervalRef.current = setInterval(() => {
+      setReconnectionTimer((prevTimer) => {
+        if (prevTimer <= 1) {
+          stopReconnectionTimer();
+          setError('Opponent took too long to reconnect. Game timed out.');
+          setOpponentTemporarilyDisconnected(false);
+          // Optionally, send a game timeout message to server
+          return 0;
+        }
+        return prevTimer - 1;
+      });
+    }, 1000);
+  };
+
+  const stopReconnectionTimer = () => {
+    if (reconnectionIntervalRef.current) {
+      clearInterval(reconnectionIntervalRef.current);
+      reconnectionIntervalRef.current = null;
+    }
+    if (reconnectionTimeoutRef.current) {
+      clearTimeout(reconnectionTimeoutRef.current);
+      reconnectionTimeoutRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    // Cleanup timer on unmount
+    return () => stopReconnectionTimer();
+  }, []);
 
   useEffect(() => {
     if (!gameState || winner) {
@@ -469,6 +531,10 @@ export default function TwoPlayer() {
     setShowWinDialog(false);
     setShowRulesDialog(false);
 
+    // Reset reconnection state
+    setOpponentTemporarilyDisconnected(false);
+    stopReconnectionTimer();
+
     // If online and host, sync to guest
     if (isOnline && isHost && roomId && opponentConnected) {
       syncGameState(newState);
@@ -498,7 +564,7 @@ export default function TwoPlayer() {
 
   const handleConfirmAutoMatch = (selectedMode: GameMode) => {
     console.log('Starting auto-match with mode:', selectedMode);
-    
+
     setShowRulesDialog(false);
     setPendingAutoMatch(false);
     setIsSearchingMatch(true);
@@ -626,6 +692,12 @@ export default function TwoPlayer() {
   const handleMove = (to: Position) => {
     if (!gameState || winner) return;
 
+    // If opponent is temporarily disconnected, block moves until they reconnect or timeout
+    if (opponentTemporarilyDisconnected) {
+      console.log('Opponent is disconnected. Cannot make a move.');
+      return;
+    }
+
     // In online mode, strictly enforce that players can only move their own piece
     if (isOnline) {
       // Must have opponent connected
@@ -641,7 +713,7 @@ export default function TwoPlayer() {
         return;
       }
 
-      // Extra validation: Host (Player 1) cannot move when it's Player 2's turn
+      // Host (Player 1) cannot move when it's Player 2's turn
       if (isHost && gameState.currentPlayer === 2) {
         console.log('Host cannot move for Player 2');
         return;
@@ -829,7 +901,7 @@ export default function TwoPlayer() {
 
   return (
     <div 
-      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
+      className="min-h-screen w-full flex flex-col items-center justify-center p-4 relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
         backgroundSize: 'cover',
@@ -992,31 +1064,39 @@ export default function TwoPlayer() {
           </div>
         </div>
 
-        {/* Connection status */}
-        {isOnline && (
-          <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
-            <div className="flex items-center justify-center gap-2">
-              <div className={cn(
-                "w-2 h-2 rounded-full",
-                opponentConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500 animate-pulse"
-              )} />
-              <p className="text-center text-primary">
-                {opponentConnected 
-                  ? 'Both Players Connected - Game Ready!' 
-                  : isHost 
-                    ? 'Waiting for opponent...' 
-                    : 'Connecting...'}
-              </p>
-            </div>
-          </Card>
+        {/* Connection status & Error messages */}
+        <Card className="mb-4 p-4 bg-card/50 backdrop-blur-sm border border-border/50">
+          <div className="flex items-center justify-center gap-2">
+            <div className={cn(
+              "w-2 h-2 rounded-full",
+              opponentConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500 animate-pulse"
+            )} />
+            <p className="text-center text-primary">
+              {opponentConnected 
+                ? 'Both Players Connected - Game Ready!' 
+                : isHost 
+                  ? 'Waiting for opponent...' 
+                  : 'Connecting...'}
+            </p>
+          </div>
+        </Card>
+
+        {error && !opponentTemporarilyDisconnected && (
+          <div className="mb-4 p-3 bg-primary/10 border border-primary/30 rounded-lg text-primary text-sm">
+            {error}
+          </div>
         )}
 
-        {/* Display error message if any */}
-        {error && (
-          <Card className="mb-4 p-4 bg-red-500/10 border-red-500/30">
-            <p className="text-center text-red-500">{error}</p>
-          </Card>
+        {opponentTemporarilyDisconnected && (
+          <div className="mb-4 p-3 bg-yellow-500/20 border border-yellow-500/50 rounded-lg text-yellow-200 text-sm flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <WifiOff className="w-4 h-4" />
+              <span>Opponent disconnected. Waiting for reconnection...</span>
+            </div>
+            <div className="font-mono font-bold">{reconnectionTimer}s</div>
+          </div>
         )}
+
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 2 Stats - Red in top-left */}

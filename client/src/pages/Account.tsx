@@ -7,45 +7,103 @@ import { Input } from '@/components/ui/input';
 import { ArrowLeft, User, Trophy, Target, TrendingUp } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
-interface PlayerStats {
-  playerName: string;
+interface PlayerProfile {
+  id: string;
+  deviceId: string;
+  playerName: string | null;
+  rating: number;
   gamesPlayed: number;
   gamesWon: number;
-  rating: number;
+}
+
+function getDeviceId(): string {
+  let deviceId = localStorage.getItem('deviceId');
+  if (!deviceId) {
+    deviceId = `device_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    localStorage.setItem('deviceId', deviceId);
+  }
+  return deviceId;
+}
+
+function generateAnonymousName(): string {
+  const randomNum = Math.floor(1000 + Math.random() * 9000);
+  return `Anonymous${randomNum}`;
 }
 
 export default function Account() {
   const [, setLocation] = useLocation();
   const [playerName, setPlayerName] = useState('');
   const [isEditing, setIsEditing] = useState(false);
-  const [stats, setStats] = useState<PlayerStats>({
-    playerName: 'Player',
-    gamesPlayed: 0,
-    gamesWon: 0,
-    rating: 1000
-  });
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Load stats from localStorage
-    const savedStats = localStorage.getItem('playerStats');
-    if (savedStats) {
-      const parsed = JSON.parse(savedStats);
-      setStats(parsed);
-      setPlayerName(parsed.playerName);
-    }
+    loadProfile();
   }, []);
 
-  const handleSaveName = () => {
-    if (playerName.trim()) {
-      const newStats = { ...stats, playerName: playerName.trim() };
-      setStats(newStats);
-      localStorage.setItem('playerStats', JSON.stringify(newStats));
-      setIsEditing(false);
+  const loadProfile = async () => {
+    try {
+      const deviceId = getDeviceId();
+      const response = await fetch('/api/player/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId })
+      });
+      
+      const data = await response.json();
+      
+      // If no player name, generate anonymous name
+      if (!data.playerName) {
+        const anonymousName = generateAnonymousName();
+        await updatePlayerName(deviceId, anonymousName);
+        data.playerName = anonymousName;
+      }
+      
+      setProfile(data);
+      setPlayerName(data.playerName || '');
+    } catch (error) {
+      console.error('Error loading profile:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const winRate = stats.gamesPlayed > 0 
-    ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) 
+  const updatePlayerName = async (deviceId: string, name: string) => {
+    await fetch(`/api/player/profile/${deviceId}/name`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerName: name })
+    });
+  };
+
+  const handleSaveName = async () => {
+    if (playerName.trim() && profile) {
+      try {
+        const response = await fetch(`/api/player/profile/${profile.deviceId}/name`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ playerName: playerName.trim() })
+        });
+        
+        const updated = await response.json();
+        setProfile(updated);
+        setIsEditing(false);
+      } catch (error) {
+        console.error('Error saving name:', error);
+      }
+    }
+  };
+
+  if (isLoading || !profile) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center">
+        <div className="text-primary">Loading...</div>
+      </div>
+    );
+  }
+
+  const winRate = profile.gamesPlayed > 0 
+    ? Math.round((profile.gamesWon / profile.gamesPlayed) * 100) 
     : 0;
 
   return (
@@ -92,13 +150,16 @@ export default function Account() {
                 <Button onClick={handleSaveName} className="bg-primary text-primary-foreground">
                   Save
                 </Button>
-                <Button onClick={() => setIsEditing(false)} variant="outline">
+                <Button onClick={() => {
+                  setIsEditing(false);
+                  setPlayerName(profile.playerName || '');
+                }} variant="outline">
                   Cancel
                 </Button>
               </div>
             ) : (
               <div className="flex items-center justify-between">
-                <span className="text-2xl font-bold text-primary">{stats.playerName}</span>
+                <span className="text-2xl font-bold text-primary">{profile.playerName}</span>
                 <Button onClick={() => setIsEditing(true)} variant="outline">
                   Edit
                 </Button>
@@ -113,7 +174,7 @@ export default function Account() {
                 <Target className="w-5 h-5 text-primary" />
                 <span className="text-sm text-accent">Games Played</span>
               </div>
-              <div className="text-3xl font-bold text-primary">{stats.gamesPlayed}</div>
+              <div className="text-3xl font-bold text-primary">{profile.gamesPlayed}</div>
             </Card>
 
             <Card className="p-4 bg-background/50 border-primary/30">
@@ -121,7 +182,7 @@ export default function Account() {
                 <Trophy className="w-5 h-5 text-primary" />
                 <span className="text-sm text-accent">Games Won</span>
               </div>
-              <div className="text-3xl font-bold text-primary">{stats.gamesWon}</div>
+              <div className="text-3xl font-bold text-primary">{profile.gamesWon}</div>
             </Card>
 
             <Card className="p-4 bg-background/50 border-primary/30">
@@ -137,7 +198,7 @@ export default function Account() {
                 <Trophy className="w-5 h-5 text-primary" />
                 <span className="text-sm text-accent">Rating</span>
               </div>
-              <div className="text-3xl font-bold text-primary">{stats.rating}</div>
+              <div className="text-3xl font-bold text-primary">{profile.rating}</div>
             </Card>
           </div>
 
@@ -145,7 +206,7 @@ export default function Account() {
           <div className="text-center text-accent">
             <span className="text-sm">Losses: </span>
             <span className="text-lg font-bold text-primary">
-              {stats.gamesPlayed - stats.gamesWon}
+              {profile.gamesPlayed - profile.gamesWon}
             </span>
           </div>
         </Card>

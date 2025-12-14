@@ -464,7 +464,9 @@ export default function TwoPlayer() {
       }
 
       // Sync state to guest with winner info
-      syncGameState(convertedState, gameWinner);
+      if (convertedState) {
+        syncGameState(convertedState, gameWinner || undefined);
+      }
     };
 
     gameWebSocket.on('connected', handleConnected);

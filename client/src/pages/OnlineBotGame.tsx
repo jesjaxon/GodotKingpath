@@ -356,6 +356,7 @@ export default function OnlineBotGame() {
 
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
+    // Convert tiles along path - capturing opponent's tiles based on game mode
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
 
@@ -375,7 +376,19 @@ export default function OnlineBotGame() {
       newAbility = 'K';
     }
 
-    // Check for winner BEFORE updating state
+    // Create new state FIRST
+    const newState: GameState = {
+      ...gameState,
+      board: newBoard,
+      currentPlayer: 1,
+      player1Converted,
+      player2Converted,
+      player2Pos: to,
+      player2Ability: newAbility,
+      player2Moves: gameState.player2Moves + 1,
+    };
+
+    // Check for winner AFTER creating state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if bot captured player's king
@@ -395,7 +408,6 @@ export default function OnlineBotGame() {
       }
     }
 
-    // Set game state
     setGameState(newState);
 
     // Trigger win if we have a winner

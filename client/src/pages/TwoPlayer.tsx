@@ -547,10 +547,12 @@ export default function TwoPlayer() {
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
-    // In hardcore mode, ALWAYS add opponent king position if it's reachable
+    // In hardcore mode, ALWAYS add opponent king position if reachable (regardless of ability)
     if (gameState.gameMode === 'hardcore') {
-      if (isValidMoveForPlayer(currentPos, opponentPos, currentAbility, gameState.currentPlayer, gridSize, gameState, opponentPos)) {
+      // Check if opponent king is reachable with current ability
+      if (isValidMove(currentPos, opponentPos, currentAbility)) {
         moveSet.add(`${opponentPos.row},${opponentPos.col}`);
+        console.log('Hardcore: Added opponent king position to valid moves:', opponentPos);
       }
     }
 
@@ -1220,11 +1222,11 @@ export default function TwoPlayer() {
                     // Start with validMoves check
                     let isValid = validMoves.has(`${r},${c}`);
 
-                    // In hardcore mode, ALWAYS allow clicking opponent's king if it's in valid moves
+                    // In hardcore mode, opponent king is capturable
                     if (gameState.gameMode === 'hardcore') {
                       if (isOpponentKing) {
-                        // Opponent king is always clickable in hardcore mode
-                        isValid = true;
+                        // Opponent king is valid if in validMoves set
+                        isValid = validMoves.has(`${r},${c}`);
                       } else if (isOwnKing) {
                         // Never allow clicking your own king
                         isValid = false;

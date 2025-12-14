@@ -810,18 +810,13 @@ export default function TwoPlayer() {
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move - in hardcore mode, allow direct king capture if reachable
-    if (!isDirectKingCapture) {
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
-        console.log('Invalid move');
-        return;
-      }
-    } else {
-      // Verify the king capture is actually reachable with current ability
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
-        console.log('Invalid move - cannot reach opponent king');
-        return;
-      }
+    // Validate move
+    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+      console.log('Invalid move');
+      return;
+    }
+
+    if (isDirectKingCapture) {
       console.log('🎯 HARDCORE MODE: Direct opponent king capture - instant win!');
     }
 
@@ -829,7 +824,7 @@ export default function TwoPlayer() {
 
     // Check if opponent king is in the path
     let capturedOpponentKingInPath = false;
-    if (isHardcoreMode) {
+    if (isHardcoreMode && !isDirectKingCapture) {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           capturedOpponentKingInPath = true;
@@ -892,26 +887,6 @@ export default function TwoPlayer() {
       newAbility = 'K';
     }
 
-    // Check win condition BEFORE updating state
-    let gameWinner: Player | null = null;
-
-    // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
-    if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
-      gameWinner = currentPlayer;
-      console.log('🎯 HARDCORE MODE WIN: Player', currentPlayer, 'captured opponent king!');
-    }
-
-    // Standard win condition: all tiles converted (if not already won via king capture)
-    if (!gameWinner) {
-      const totalTiles = gridSize * gridSize;
-      const p1Score = player1Converted.size;
-      const p2Score = player2Converted.size;
-
-      if (p1Score + p2Score >= totalTiles) {
-        gameWinner = p1Score > p2Score ? 1 : 2;
-      }
-    }
-
     // Update state
     const newState: TwoPlayerState = {
       ...gameState,
@@ -932,6 +907,24 @@ export default function TwoPlayer() {
     }
 
     setGameState(newState);
+
+    // Check win condition AFTER updating state
+    let gameWinner: Player | null = null;
+
+    // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
+    if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
+      gameWinner = currentPlayer;
+      console.log('🎯 HARDCORE MODE WIN: Player', currentPlayer, 'captured opponent king!');
+    } else {
+      // Standard win condition: all tiles converted
+      const totalTiles = gridSize * gridSize;
+      const p1Score = player1Converted.size;
+      const p2Score = player2Converted.size;
+
+      if (p1Score + p2Score >= totalTiles) {
+        gameWinner = p1Score > p2Score ? 1 : 2;
+      }
+    }
 
     // Trigger win if we have a winner
     if (gameWinner) {

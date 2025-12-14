@@ -445,13 +445,14 @@ export default function OnlineBotGame() {
     }
 
     const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
+
     // Check if opponent king is in the path (for non-direct hardcore captures)
     let capturedOpponentKingInPath = false;
     if (isHardcoreMode && !isDirectKingCapture) {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           capturedOpponentKingInPath = true;
-          console.log('🎯 HARDCORE MODE: Opponent king captured in path - instant win!');
+          console.log('🎯 HARDCORE MODE: Bot king captured in path - instant win!');
           break;
         }
       }
@@ -492,7 +493,7 @@ export default function OnlineBotGame() {
     // Check for winner BEFORE setting game state
     let gameWinner: Player | null = null;
 
-    // HARDCORE MODE: Instant win if opponent king was captured
+    // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
     if (isHardcoreMode && (isDirectKingCapture || capturedOpponentKingInPath)) {
       gameWinner = 1; // Player wins
       console.log('🎯 HARDCORE MODE WIN: Player captured bot king!');
@@ -631,10 +632,10 @@ export default function OnlineBotGame() {
                     // Check if this is opponent's king position
                     const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
                     const isOwnKing = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
-                    
+
                     // Start with validMoves check
                     let isValid = validMoves.has(`${r},${c}`);
-                    
+
                     // In hardcore mode, ALWAYS allow clicking opponent's king if it's in valid moves
                     if (gameState.gameMode === 'hardcore') {
                       if (isOpponentKing) {

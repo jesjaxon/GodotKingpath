@@ -1219,10 +1219,10 @@ export default function TwoPlayer() {
                     // Check if this is opponent's king position
                     const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
                     const isOwnKing = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
-                    
+
                     // Start with validMoves check
                     let isValid = validMoves.has(`${r},${c}`);
-                    
+
                     // In hardcore mode, ALWAYS allow clicking opponent's king if it's in valid moves
                     if (gameState.gameMode === 'hardcore') {
                       if (isOpponentKing) {

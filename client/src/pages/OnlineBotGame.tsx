@@ -435,20 +435,24 @@ export default function OnlineBotGame() {
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move (but allow direct king capture in hardcore mode)
-    if (!isDirectKingCapture && !isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
-      return;
-    }
-
-    if (isDirectKingCapture) {
+    // Validate move - in hardcore mode, allow direct king capture if reachable
+    if (!isDirectKingCapture) {
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+        return;
+      }
+    } else {
+      // Verify the king capture is actually reachable with current ability
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+        return;
+      }
       console.log('🎯 HARDCORE MODE: Direct opponent king capture - instant win!');
     }
 
-    const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
+    const path = getPath(currentPos, to, currentAbility);
 
-    // Check if opponent king is in the path (for non-direct hardcore captures)
+    // Check if opponent king is in the path
     let capturedOpponentKingInPath = false;
-    if (isHardcoreMode && !isDirectKingCapture) {
+    if (isHardcoreMode) {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           capturedOpponentKingInPath = true;
@@ -479,17 +483,6 @@ export default function OnlineBotGame() {
       newAbility = 'K';
     }
 
-    const newState: GameState = {
-      ...gameState,
-      board: newBoard,
-      currentPlayer: 2,
-      player1Converted,
-      player2Converted,
-      player1Pos: to,
-      player1Ability: newAbility,
-      player1Moves: gameState.player1Moves + 1,
-    };
-
     // Check for winner BEFORE setting game state
     let gameWinner: Player | null = null;
 
@@ -502,15 +495,26 @@ export default function OnlineBotGame() {
     // Standard win condition: all tiles converted (if not already won via king capture)
     if (!gameWinner) {
       const totalTiles = gridSize * gridSize;
-      const p1Score = newState.player1Converted.size;
-      const p2Score = newState.player2Converted.size;
+      const p1Score = player1Converted.size;
+      const p2Score = player2Converted.size;
 
       if (p1Score + p2Score >= totalTiles) {
         gameWinner = p1Score > p2Score ? 1 : 2;
       }
     }
 
-    // Set game state
+    // Update state
+    const newState: GameState = {
+      ...gameState,
+      board: newBoard,
+      currentPlayer: 2,
+      player1Converted,
+      player2Converted,
+      player1Pos: to,
+      player1Ability: newAbility,
+      player1Moves: gameState.player1Moves + 1,
+    };
+
     setGameState(newState);
 
     // Trigger win if we have a winner

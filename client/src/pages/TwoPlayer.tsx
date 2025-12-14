@@ -806,26 +806,30 @@ export default function TwoPlayer() {
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move
-    if (isDirectKingCapture) {
-      // In hardcore mode, clicking opponent's king is ALWAYS valid - instant win
-      console.log('HARDCORE MODE: Direct opponent king capture - instant win!');
-    } else {
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+    // Validate move - in hardcore mode, allow direct king capture if reachable
+    if (!isDirectKingCapture) {
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
         console.log('Invalid move');
         return;
       }
+    } else {
+      // Verify the king capture is actually reachable with current ability
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+        console.log('Invalid move - cannot reach opponent king');
+        return;
+      }
+      console.log('🎯 HARDCORE MODE: Direct opponent king capture - instant win!');
     }
 
-    const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
+    const path = getPath(currentPos, to, currentAbility);
 
-    // Check if opponent king is in the path (for non-direct hardcore captures)
+    // Check if opponent king is in the path
     let capturedOpponentKingInPath = false;
-    if (isHardcoreMode && !isDirectKingCapture) {
+    if (isHardcoreMode) {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           capturedOpponentKingInPath = true;
-          console.log('🎯 HARDCORE MODE: Opponent king captured in path!');
+          console.log('🎯 HARDCORE MODE: Opponent king captured in path - instant win!');
           break;
         }
       }
@@ -847,27 +851,23 @@ export default function TwoPlayer() {
       if (currentPlayer === 1) {
         // In casual mode, only add if not already owned by opponent
         if (currentGameMode === 'casual') {
-          // Don't capture opponent tiles in casual mode
           if (!player2Converted.has(key)) {
             player1Converted.add(key);
           }
         } else {
           // Player 1 captures this tile in conquest/hardcore
           player1Converted.add(key);
-          // Remove from opponent in Conquest and Hardcore modes
           player2Converted.delete(key);
         }
       } else {
         // In casual mode, only add if not already owned by opponent
         if (currentGameMode === 'casual') {
-          // Don't capture opponent tiles in casual mode
           if (!player1Converted.has(key)) {
             player2Converted.add(key);
           }
         } else {
           // Player 2 captures this tile in conquest/hardcore
           player2Converted.add(key);
-          // Remove from opponent in Conquest and Hardcore modes
           player1Converted.delete(key);
         }
       }

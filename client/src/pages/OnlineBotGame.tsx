@@ -155,23 +155,46 @@ export default function OnlineBotGame() {
   const [isConnected] = useState(true);
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
 
-  // Get game settings from URL params or localStorage
+  // Get game settings from URL params or localStorage and start game with correct mode
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const settingsStr = params.get('settings') || localStorage.getItem('matchGameSettings');
+
+    let initialMode: GameMode = 'conquest';
 
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);
         // Always use 8x8 grid for online bot games
         setGridSize(8);
-        if (settings.gameMode) setCurrentGameMode(settings.gameMode);
+        if (settings.gameMode) {
+          initialMode = settings.gameMode;
+          setCurrentGameMode(settings.gameMode);
+        }
         // Clear from localStorage after reading
         localStorage.removeItem('matchGameSettings');
       } catch (e) {
         console.error('Failed to parse game settings:', e);
       }
     }
+
+    // Start game with the correct mode
+    const board = generateSymmetricalBoard(8);
+    const newState: GameState = {
+      board,
+      player1Pos: { row: 7, col: 7 },
+      player2Pos: { row: 0, col: 0 },
+      player1Ability: 'K',
+      player2Ability: 'K',
+      currentPlayer: 1,
+      player1Moves: 0,
+      player2Moves: 0,
+      player1Converted: new Set(['7,7']),
+      player2Converted: new Set(['0,0']),
+      gameMode: initialMode
+    };
+
+    setGameState(newState);
   }, []);
 
   const startNewGame = () => {
@@ -194,10 +217,6 @@ export default function OnlineBotGame() {
     setWinner(null);
     setShowWinDialog(false);
   };
-
-  useEffect(() => {
-    startNewGame();
-  }, []);
 
   useEffect(() => {
     if (!gameState || winner) {

@@ -906,9 +906,7 @@ export default function TwoPlayer() {
       newState.player2Moves = gameState.player2Moves + 1;
     }
 
-    setGameState(newState);
-
-    // Check win condition AFTER updating state
+    // Check win condition BEFORE updating state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
@@ -926,17 +924,21 @@ export default function TwoPlayer() {
       }
     }
 
-    // Trigger win if we have a winner
-    if (gameWinner) {
-      setWinner(gameWinner);
-      setShowWinDialog(true);
+    setGameState(newState);
 
-      confetti({
-        particleCount: 100,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-      });
+    // Trigger win immediately if we have a winner
+    if (gameWinner) {
+      setTimeout(() => {
+        setWinner(gameWinner);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
+      }, 100);
     }
 
     // In online mode, sync the move with winner info

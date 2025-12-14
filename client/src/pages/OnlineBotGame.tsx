@@ -388,9 +388,7 @@ export default function OnlineBotGame() {
       player2Moves: gameState.player2Moves + 1,
     };
 
-    setGameState(newState);
-
-    // Check for winner AFTER setting state
+    // Check for winner BEFORE setting state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if bot captured player's king
@@ -408,17 +406,21 @@ export default function OnlineBotGame() {
       }
     }
 
-    // Trigger win if we have a winner
-    if (gameWinner) {
-      setWinner(gameWinner);
-      setShowWinDialog(true);
+    setGameState(newState);
 
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-      });
+    // Trigger win immediately if we have a winner
+    if (gameWinner) {
+      setTimeout(() => {
+        setWinner(gameWinner);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
+      }, 100);
     }
 
     setIsBotThinking(false);
@@ -492,9 +494,7 @@ export default function OnlineBotGame() {
       player1Moves: gameState.player1Moves + 1,
     };
 
-    setGameState(newState);
-
-    // Check for winner AFTER updating state
+    // Check for winner BEFORE updating state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
@@ -512,17 +512,21 @@ export default function OnlineBotGame() {
       }
     }
 
-    // Trigger win if we have a winner
-    if (gameWinner) {
-      setWinner(gameWinner);
-      setShowWinDialog(true);
+    setGameState(newState);
 
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-      });
+    // Trigger win immediately if we have a winner
+    if (gameWinner) {
+      setTimeout(() => {
+        setWinner(gameWinner);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
+      }, 100);
     }
   };
 

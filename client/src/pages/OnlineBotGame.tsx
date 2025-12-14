@@ -220,6 +220,13 @@ export default function OnlineBotGame() {
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
+    // In hardcore mode, ALWAYS add opponent king position if it's reachable
+    if (gameState.gameMode === 'hardcore') {
+      if (isValidMoveForPlayer(currentPos, opponentPos, currentAbility, gameState.currentPlayer, gridSize, gameState, opponentPos)) {
+        moveSet.add(`${opponentPos.row},${opponentPos.col}`);
+      }
+    }
+
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize]);
 

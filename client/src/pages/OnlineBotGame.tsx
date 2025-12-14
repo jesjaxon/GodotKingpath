@@ -376,7 +376,39 @@ export default function OnlineBotGame() {
       newAbility = 'K';
     }
 
-    // Create new state FIRST
+    // HARDCORE MODE: Instant win if bot landed on player king
+    if (isHardcoreMode && (isDirectKingCapture || capturedOpponentKingInPath)) {
+      console.log('🎯 HARDCORE MODE WIN: Bot captured player king at position:', to);
+      
+      // Set winner immediately
+      setWinner(2);
+      setShowWinDialog(true);
+      
+      // Update state for visual purposes
+      const newState: GameState = {
+        ...gameState,
+        board: newBoard,
+        currentPlayer: 1,
+        player1Converted,
+        player2Converted,
+        player2Pos: to,
+        player2Ability: newAbility,
+        player2Moves: gameState.player2Moves + 1,
+      };
+      setGameState(newState);
+
+      confetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#ef4444', '#f87171', '#fca5a5']
+      });
+      
+      setIsBotThinking(false);
+      return;
+    }
+
+    // Create new state
     const newState: GameState = {
       ...gameState,
       board: newBoard,
@@ -388,26 +420,13 @@ export default function OnlineBotGame() {
       player2Moves: gameState.player2Moves + 1,
     };
 
-    // Check for winner BEFORE setting state
-    let gameWinner: Player | null = null;
+    // Standard win condition: all tiles converted
+    const totalTiles = gridSize * gridSize;
+    const p1Score = newState.player1Converted.size;
+    const p2Score = newState.player2Converted.size;
 
-    // HARDCORE MODE: Instant win if bot captured player's king
-    if (isHardcoreMode && (isDirectKingCapture || capturedOpponentKingInPath)) {
-      gameWinner = 2; // Bot wins
-      console.log('🎯 HARDCORE MODE WIN: Bot captured player king!');
-    } else {
-      // Standard win condition: all tiles converted
-      const totalTiles = gridSize * gridSize;
-      const p1Score = newState.player1Converted.size;
-      const p2Score = newState.player2Converted.size;
-
-      if (p1Score + p2Score >= totalTiles) {
-        gameWinner = p1Score > p2Score ? 1 : 2;
-      }
-    }
-
-    // Trigger win BEFORE updating state if we have a winner
-    if (gameWinner) {
+    if (p1Score + p2Score >= totalTiles) {
+      const gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
       setGameState(newState);
@@ -437,9 +456,14 @@ export default function OnlineBotGame() {
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move - in hardcore mode, clicking opponent's king is ALWAYS valid
+    // Validate move - in hardcore mode, clicking opponent's king is ALWAYS valid if reachable
     if (isDirectKingCapture) {
       console.log('🎯 HARDCORE MODE: Direct opponent king capture - instant win!');
+      // Just verify it's a valid move distance-wise
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+        console.log('Invalid move - cannot reach opponent king');
+        return;
+      }
     } else {
       if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
         console.log('Invalid move');
@@ -482,6 +506,36 @@ export default function OnlineBotGame() {
       newAbility = 'K';
     }
 
+    // HARDCORE MODE: Instant win if landed on opponent king
+    if (isHardcoreMode && (isDirectKingCapture || capturedOpponentKingInPath)) {
+      console.log('🎯 HARDCORE MODE WIN: Player captured bot king at position:', to);
+      
+      // Set winner immediately
+      setWinner(1);
+      setShowWinDialog(true);
+      
+      // Update state for visual purposes
+      const newState: GameState = {
+        ...gameState,
+        board: newBoard,
+        currentPlayer: 2,
+        player1Converted,
+        player2Converted,
+        player1Pos: to,
+        player1Ability: newAbility,
+        player1Moves: gameState.player1Moves + 1,
+      };
+      setGameState(newState);
+
+      confetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#3b82f6', '#60a5fa', '#93c5fd']
+      });
+      return;
+    }
+
     // Update state
     const newState: GameState = {
       ...gameState,
@@ -494,26 +548,13 @@ export default function OnlineBotGame() {
       player1Moves: gameState.player1Moves + 1,
     };
 
-    // Check for winner BEFORE updating state
-    let gameWinner: Player | null = null;
+    // Standard win condition: all tiles converted
+    const totalTiles = gridSize * gridSize;
+    const p1Score = player1Converted.size;
+    const p2Score = player2Converted.size;
 
-    // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
-    if (isHardcoreMode && (isDirectKingCapture || capturedOpponentKingInPath)) {
-      gameWinner = 1; // Player wins
-      console.log('🎯 HARDCORE MODE WIN: Player captured bot king!');
-    } else {
-      // Standard win condition: all tiles converted
-      const totalTiles = gridSize * gridSize;
-      const p1Score = player1Converted.size;
-      const p2Score = player2Converted.size;
-
-      if (p1Score + p2Score >= totalTiles) {
-        gameWinner = p1Score > p2Score ? 1 : 2;
-      }
-    }
-
-    // Trigger win BEFORE updating state if we have a winner
-    if (gameWinner) {
+    if (p1Score + p2Score >= totalTiles) {
+      const gameWinner = p1Score > p2Score ? 1 : 2;
       setWinner(gameWinner);
       setShowWinDialog(true);
       setGameState(newState);

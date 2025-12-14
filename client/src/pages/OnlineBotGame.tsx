@@ -375,18 +375,7 @@ export default function OnlineBotGame() {
       newAbility = 'K';
     }
 
-    const newState: GameState = {
-      ...gameState,
-      board: newBoard,
-      currentPlayer: 1,
-      player1Converted,
-      player2Converted,
-      player2Pos: to,
-      player2Ability: newAbility,
-      player2Moves: gameState.player2Moves + 1,
-    };
-
-    // Check for winner BEFORE setting game state
+    // Check for winner BEFORE updating state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if bot captured player's king
@@ -475,17 +464,7 @@ export default function OnlineBotGame() {
       player2Converted.delete(key);
     });
 
-    const landingTile = gameState.board[to.row][to.col];
-    let newAbility: PieceType = landingTile.type;
-
-    const toKey = `${to.row},${to.col}`;
-    const wasAlreadyConverted = gameState.player1Converted.has(toKey) || gameState.player2Converted.has(toKey);
-
-    if (wasAlreadyConverted) {
-      newAbility = 'K';
-    }
-
-    // Check for winner BEFORE setting game state
+    // Check for winner BEFORE updating state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
@@ -503,6 +482,16 @@ export default function OnlineBotGame() {
       if (p1Score + p2Score >= totalTiles) {
         gameWinner = p1Score > p2Score ? 1 : 2;
       }
+    }
+
+    const landingTile = gameState.board[to.row][to.col];
+    let newAbility: PieceType = landingTile.type;
+
+    const toKey = `${to.row},${to.col}`;
+    const wasAlreadyConverted = gameState.player1Converted.has(toKey) || gameState.player2Converted.has(toKey);
+
+    if (wasAlreadyConverted) {
+      newAbility = 'K';
     }
 
     // Update state

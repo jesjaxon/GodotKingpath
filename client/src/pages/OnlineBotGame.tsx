@@ -376,9 +376,7 @@ export default function OnlineBotGame() {
       player2Moves: gameState.player2Moves + 1,
     };
 
-    setGameState(newState);
-
-    // Check for winner
+    // Check for winner BEFORE setting game state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if bot captured player's king
@@ -388,13 +386,18 @@ export default function OnlineBotGame() {
     }
 
     // Standard win condition: all tiles converted (if not already won via king capture)
-    const totalTiles = gridSize * gridSize;
-    const p1Score = newState.player1Converted.size;
-    const p2Score = newState.player2Converted.size;
+    if (!gameWinner) {
+      const totalTiles = gridSize * gridSize;
+      const p1Score = newState.player1Converted.size;
+      const p2Score = newState.player2Converted.size;
 
-    if (!gameWinner && p1Score + p2Score >= totalTiles) {
-      gameWinner = p1Score > p2Score ? 1 : 2;
+      if (p1Score + p2Score >= totalTiles) {
+        gameWinner = p1Score > p2Score ? 1 : 2;
+      }
     }
+
+    // Set game state
+    setGameState(newState);
 
     // Trigger win if we have a winner
     if (gameWinner) {
@@ -478,9 +481,7 @@ export default function OnlineBotGame() {
       player1Moves: gameState.player1Moves + 1,
     };
 
-    setGameState(newState);
-
-    // Check for winner
+    // Check for winner BEFORE setting game state
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if opponent king was captured
@@ -490,13 +491,18 @@ export default function OnlineBotGame() {
     }
 
     // Standard win condition: all tiles converted (if not already won via king capture)
-    const totalTiles = gridSize * gridSize;
-    const p1Score = newState.player1Converted.size;
-    const p2Score = newState.player2Converted.size;
+    if (!gameWinner) {
+      const totalTiles = gridSize * gridSize;
+      const p1Score = newState.player1Converted.size;
+      const p2Score = newState.player2Converted.size;
 
-    if (!gameWinner && p1Score + p2Score >= totalTiles) {
-      gameWinner = p1Score > p2Score ? 1 : 2;
+      if (p1Score + p2Score >= totalTiles) {
+        gameWinner = p1Score > p2Score ? 1 : 2;
+      }
     }
+
+    // Set game state
+    setGameState(newState);
 
     // Trigger win if we have a winner
     if (gameWinner) {

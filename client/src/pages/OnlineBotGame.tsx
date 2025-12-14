@@ -341,21 +341,46 @@ export default function OnlineBotGame() {
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     
-    // Get the path of this move
-    const path = getPath(from, to, currentAbility);
-
-    // HARDCORE MODE: Check if player king is in the path
+    // HARDCORE MODE: Check if moving directly to opponent king position or if path crosses it
     let kingCaptured = false;
     if (isHardcoreMode) {
-      for (const pos of path) {
-        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          kingCaptured = true;
-          console.log('💀 GAME OVER - BOT WINS! Player king captured at', pos);
-          break;
+      // Check if landing on opponent king
+      if (to.row === opponentPos.row && to.col === opponentPos.col) {
+        kingCaptured = true;
+        console.log('💀 HARDCORE MODE: Bot landed on player king!');
+      } else {
+        // Check if path crosses opponent king
+        const path = getPath(from, to, currentAbility);
+        for (const pos of path) {
+          if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+            kingCaptured = true;
+            console.log('💀 HARDCORE MODE: Bot path crossed player king at', pos);
+            break;
+          }
         }
       }
     }
 
+    // HARDCORE MODE: Bot wins immediately if it captured player king
+    if (kingCaptured) {
+      console.log('💀 GAME OVER - BOT WINS! Player king captured!');
+      
+      setWinner(2);
+      setShowWinDialog(true);
+
+      confetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#ef4444', '#f87171', '#fca5a5']
+      });
+      
+      setIsBotThinking(false);
+      return;
+    }
+
+    // Get the path of this move for normal tile conversion
+    const path = getPath(from, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
     // Convert tiles along path - capturing opponent's tiles based on game mode
@@ -376,38 +401,6 @@ export default function OnlineBotGame() {
 
     if (wasAlreadyConverted) {
       newAbility = 'K';
-    }
-
-    // HARDCORE MODE: Bot wins if it captured player king
-    if (kingCaptured) {
-      console.log('💀 GAME OVER - BOT WINS! Player king captured!');
-      
-      // Update board state first
-      const loseState: GameState = {
-        ...gameState,
-        board: newBoard,
-        currentPlayer: 1,
-        player1Converted,
-        player2Converted,
-        player2Pos: to,
-        player2Ability: newAbility,
-        player2Moves: gameState.player2Moves + 1,
-      };
-      setGameState(loseState);
-
-      // Then trigger loss
-      setWinner(2);
-      setShowWinDialog(true);
-
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#ef4444', '#f87171', '#fca5a5']
-      });
-      
-      setIsBotThinking(false);
-      return;
     }
 
     // Create new state
@@ -456,27 +449,55 @@ export default function OnlineBotGame() {
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
 
-    // Validate the move first
-    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-      console.log('Invalid move');
-      return;
-    }
-
-    // Get the path of this move
-    const path = getPath(currentPos, to, currentAbility);
-
-    // HARDCORE MODE: Check if the king is in the path
+    // HARDCORE MODE: Check if moving directly to opponent king position or if path crosses it
     let kingCaptured = false;
     if (isHardcoreMode) {
-      for (const pos of path) {
-        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          kingCaptured = true;
-          console.log('🎯 HARDCORE MODE WIN: Player captured bot king at', pos);
-          break;
+      // Check if landing on opponent king
+      if (to.row === opponentPos.row && to.col === opponentPos.col) {
+        kingCaptured = true;
+        console.log('🎯 HARDCORE MODE: Player landed on bot king!');
+      } else {
+        // Validate the move first for non-king captures
+        if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+          console.log('Invalid move');
+          return;
         }
+        // Check if path crosses opponent king
+        const path = getPath(currentPos, to, currentAbility);
+        for (const pos of path) {
+          if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+            kingCaptured = true;
+            console.log('🎯 HARDCORE MODE: Player path crossed bot king at', pos);
+            break;
+          }
+        }
+      }
+    } else {
+      // Normal mode - validate move
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+        console.log('Invalid move');
+        return;
       }
     }
 
+    // HARDCORE MODE: Instant win if king was captured
+    if (kingCaptured) {
+      console.log('🏆 GAME OVER - PLAYER WINS! King captured!');
+      
+      setWinner(1);
+      setShowWinDialog(true);
+
+      confetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#3b82f6', '#60a5fa', '#93c5fd']
+      });
+      return;
+    }
+
+    // Get the path of this move for normal tile conversion
+    const path = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
     const player1Converted = new Set(gameState.player1Converted);
@@ -496,36 +517,6 @@ export default function OnlineBotGame() {
 
     if (wasAlreadyConverted) {
       newAbility = 'K';
-    }
-
-    // HARDCORE MODE: Instant win if king was captured
-    if (kingCaptured) {
-      console.log('🏆 GAME OVER - PLAYER WINS! King captured!');
-      
-      // Update board state first
-      const winState: GameState = {
-        ...gameState,
-        board: newBoard,
-        currentPlayer: 2,
-        player1Converted,
-        player2Converted,
-        player1Pos: to,
-        player1Ability: newAbility,
-        player1Moves: gameState.player1Moves + 1,
-      };
-      setGameState(winState);
-
-      // Then trigger win
-      setWinner(1);
-      setShowWinDialog(true);
-
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#3b82f6', '#60a5fa', '#93c5fd']
-      });
-      return;
     }
 
     // Update state

@@ -341,13 +341,13 @@ export default function OnlineBotGame() {
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     
-    // HARDCORE MODE: Completely separate logic - check king capture and end immediately
+    // HARDCORE MODE: Check king capture and end immediately
     if (isHardcoreMode) {
       // Check if landing directly on opponent king
       const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
       
       if (isDirectKingCapture) {
-        console.log('💀 HARDCORE MODE: Bot landed on player king - instant win!');
+        console.log('💀 HARDCORE MODE: Bot landed on player king - INSTANT WIN!');
         
         setGameState({
           ...gameState,
@@ -373,7 +373,7 @@ export default function OnlineBotGame() {
       const path = getPath(from, to, currentAbility);
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          console.log('💀 HARDCORE MODE: Bot path crossed player king - instant win!');
+          console.log('💀 HARDCORE MODE: Bot path crossed player king - INSTANT WIN!');
           
           setGameState({
             ...gameState,
@@ -395,8 +395,6 @@ export default function OnlineBotGame() {
           return;
         }
       }
-      
-      // No king capture in hardcore mode - continue with normal tile conversion
     }
 
     // NORMAL GAME FLOW: Process tile conversion (for all modes if no king was captured)
@@ -470,14 +468,19 @@ export default function OnlineBotGame() {
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
 
-    // HARDCORE MODE: Completely separate logic - check king capture and end immediately
+    // Validate move first (for all modes)
+    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+      console.log('Invalid move');
+      return;
+    }
+
+    // HARDCORE MODE: Check king capture and end immediately
     if (isHardcoreMode) {
       // Check if landing directly on opponent king
       const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
       
       if (isDirectKingCapture) {
-        // Direct capture - instant win, no validation needed
-        console.log('🎯 HARDCORE MODE: Player landed on bot king - instant win!');
+        console.log('💀 HARDCORE MODE: Player landed on bot king - INSTANT WIN!');
         
         setGameState({
           ...gameState,
@@ -497,17 +500,11 @@ export default function OnlineBotGame() {
         return;
       }
 
-      // Not a direct king capture - validate move first
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-        console.log('Invalid move');
-        return;
-      }
-
       // Check if path crosses opponent king
       const path = getPath(currentPos, to, currentAbility);
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          console.log('🎯 HARDCORE MODE: Player path crossed bot king - instant win!');
+          console.log('💀 HARDCORE MODE: Player path crossed bot king - INSTANT WIN!');
           
           setGameState({
             ...gameState,
@@ -526,14 +523,6 @@ export default function OnlineBotGame() {
           });
           return;
         }
-      }
-
-      // No king capture - continue with normal tile conversion for hardcore mode
-    } else {
-      // Non-hardcore modes - validate move
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-        console.log('Invalid move');
-        return;
       }
     }
 
@@ -635,6 +624,11 @@ export default function OnlineBotGame() {
               <Users className="w-6 h-6" />
               You vs {opponentName}
             </h1>
+            {gameState && (
+              <div className="text-sm text-accent px-3 py-1 bg-background/50 rounded-lg border border-border/30">
+                Mode: {gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'}
+              </div>
+            )}
           </div>
           <Button 
             variant="outline" 

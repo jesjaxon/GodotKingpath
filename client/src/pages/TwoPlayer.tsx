@@ -101,14 +101,11 @@ function generateSymmetricalBoard(size: number = 8): BoardState {
 }
 
 // Check if move is valid for specific player (handles pawn direction)
-const isValidMoveForPlayer = (from: Position, to: Position, ability: PieceType, player: Player, size: number, gameState: TwoPlayerState): boolean => {
+const isValidMoveForPlayer = (from: Position, to: Position, ability: PieceType, player: Player, size: number, gameState?: TwoPlayerState, opponentPos?: Position): boolean => {
     // In hardcore mode, allow moving to opponent's king position (instant win)
-    const opponentPos = player === 1 ? gameState.player2Pos : gameState.player1Pos;
-    const isHardcoreMode = gameState.gameMode === 'hardcore';
-
-    if (to.row === opponentPos.row && to.col === opponentPos.col) {
-      // In hardcore mode, check if we can reach opponent's position with current ability
-      if (isHardcoreMode) {
+    if (gameState && opponentPos && gameState.gameMode === 'hardcore') {
+      if (to.row === opponentPos.row && to.col === opponentPos.col) {
+        // Check if the move would be valid to reach that position
         if (ability !== 'P') {
           return isValidMove(from, to, ability);
         }
@@ -121,8 +118,6 @@ const isValidMoveForPlayer = (from: Position, to: Position, ability: PieceType, 
           return dr === 1 && dc <= 1;
         }
       }
-      // Block in other modes
-      return false;
     }
 
     if (ability !== 'P') {
@@ -151,14 +146,15 @@ function getValidMovesForPlayer(
   ability: PieceType,
   player: Player,
   gridSize: number,
-  gameState: TwoPlayerState
+  gameState: TwoPlayerState,
+  opponentPos: Position
 ): Position[] {
   const moves: Position[] = [];
   const size = board.length;
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState)) {
+      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState, opponentPos)) {
         moves.push({ row: r, col: c });
       }
     }
@@ -547,7 +543,8 @@ export default function TwoPlayer() {
       currentAbility,
       gameState.currentPlayer,
       gridSize,
-      gameState // Pass gameState to isValidMoveForPlayer
+      gameState,
+      opponentPos
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
@@ -799,18 +796,19 @@ export default function TwoPlayer() {
     const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    // HARDCORE MODE: Check if clicking on opponent's king position OR if move will pass through it
+    // HARDCORE MODE: Check if clicking on opponent's king position
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
-    // Validate move (but allow direct king capture in hardcore mode)
-    if (!isDirectKingCapture) {
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState)) {
+    // Validate move
+    if (isDirectKingCapture) {
+      // In hardcore mode, clicking opponent's king is ALWAYS valid - instant win
+      console.log('HARDCORE MODE: Direct opponent king capture - instant win!');
+    } else {
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
         console.log('Invalid move');
         return;
       }
-    } else {
-      console.log('HARDCORE MODE: Direct opponent king capture at', opponentPos, '- instant win!');
     }
 
     // Get path - for direct king capture, path is just the king position
@@ -1211,23 +1209,16 @@ export default function TwoPlayer() {
                     const isP1 = r === gameState.player1Pos.row && c === gameState.player1Pos.col;
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
 
-                    // Determine if this is a valid move
                     let isValid = validMoves.has(`${r},${c}`);
-
-                    // Check if this is opponent's king position
-                    const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
-                    const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
-
-                    // In hardcore mode, ALWAYS allow clicking opponent's king if reachable
-                    if (gameState.gameMode === 'hardcore' && isOpponentKing) {
-                      // Override: opponent king is ALWAYS a valid target in hardcore
-                      isValid = true;
-                    } else if (isOwnPosition) {
-                      // Never allow clicking your own position
-                      isValid = false;
-                    } else if (gameState.gameMode !== 'hardcore' && (isP1 || isP2)) {
-                      // In non-hardcore modes, can't click any king position
-                      isValid = false;
+                    
+                    // In hardcore mode, allow clicking opponent's king
+                    const isHardcoreMode = gameState.gameMode === 'hardcore';
+                    if (!isHardcoreMode) {
+                      isValid = isValid && !isP1 && !isP2;
+                    } else {
+                      // In hardcore, exclude own position but allow opponent king
+                      const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
+                      isValid = isValid && !isOwnPosition;
                     }
 
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);

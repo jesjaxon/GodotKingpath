@@ -93,7 +93,7 @@ function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, 
       if (ability !== 'P') {
         return isValidMove(from, to, ability);
       }
-      // For pawns, check direction
+      // For pawns, check direction (Player 1 moves down, Player 2 moves up)
       const dr = to.row - from.row;
       const dc = Math.abs(to.col - from.col);
       if (player === 1) {
@@ -108,6 +108,7 @@ function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, 
     return isValidMove(from, to, ability);
   }
 
+  // Pawn movement: Player 1 moves down (increasing row), Player 2 moves up (decreasing row)
   const dr = to.row - from.row;
   const dc = Math.abs(to.col - from.col);
 

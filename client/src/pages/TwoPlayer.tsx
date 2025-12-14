@@ -107,10 +107,22 @@ const isValidMoveForPlayer = (from: Position, to: Position, ability: PieceType, 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
 
     if (to.row === opponentPos.row && to.col === opponentPos.col) {
-      // Allow in hardcore mode, block in other modes
-      if (!isHardcoreMode) {
-        return false;
+      // In hardcore mode, check if we can reach opponent's position with current ability
+      if (isHardcoreMode) {
+        if (ability !== 'P') {
+          return isValidMove(from, to, ability);
+        }
+        // For pawns, check direction
+        const dr = to.row - from.row;
+        const dc = Math.abs(to.col - from.col);
+        if (player === 1) {
+          return dr === -1 && dc <= 1;
+        } else {
+          return dr === 1 && dc <= 1;
+        }
       }
+      // Block in other modes
+      return false;
     }
 
     if (ability !== 'P') {

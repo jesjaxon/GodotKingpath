@@ -636,16 +636,18 @@ export default function OnlineBotGame() {
                     // Start with validMoves check
                     let isValid = validMoves.has(`${r},${c}`);
 
-                    // In hardcore mode, ALWAYS allow clicking opponent's king if it's in valid moves
-                    if (gameState.gameMode === 'hardcore') {
+                    // In hardcore mode, check if opponent king is reachable
+                    if (gameState.gameMode === 'hardcore' && gameState.currentPlayer === 1) {
                       if (isOpponentKing) {
-                        // Opponent king is always clickable in hardcore mode
-                        isValid = true;
+                        // In hardcore mode, opponent king is clickable if reachable with current ability
+                        const currentPos = gameState.player1Pos;
+                        const currentAbility = gameState.player1Ability;
+                        isValid = isValidMoveForPlayer(currentPos, { row: r, col: c }, currentAbility, 1, gridSize, gameState, gameState.player2Pos);
                       } else if (isOwnKing) {
                         // Never allow clicking your own king
                         isValid = false;
                       }
-                    } else {
+                    } else if (!gameState.gameMode || gameState.gameMode !== 'hardcore') {
                       // In non-hardcore modes, can't click any king position
                       if (isP1 || isP2) {
                         isValid = false;

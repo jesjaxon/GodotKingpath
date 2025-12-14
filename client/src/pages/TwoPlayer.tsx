@@ -3,11 +3,11 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { 
-  executeMove, 
-  checkWin, 
-  BoardState, 
-  Position, 
+import {
+  executeMove,
+  checkWin,
+  BoardState,
+  Position,
   PieceType,
   isValidMove,
   getPath
@@ -15,7 +15,7 @@ import {
 import confetti from 'canvas-confetti';
 import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, WifiOff, Copy, CheckCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { 
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -430,7 +430,7 @@ export default function TwoPlayer() {
 
     const handleGuestMove = (data: any) => {
       console.log('Host received guest move:', data);
-      const { newState: receivedState, isHardcoreWin } = data;
+      const { newState: receivedState, isHardcoreWin, winner: receivedWinner } = data;
 
       // Convert arrays back to Sets
       const convertedState = {
@@ -442,7 +442,7 @@ export default function TwoPlayer() {
       setGameState(convertedState);
 
       // Check if this was a hardcore mode king capture win
-      let gameWinner = receivedState.winner;
+      let gameWinner = receivedWinner;
 
       if (isHardcoreWin && receivedState.gameMode === 'hardcore') {
         console.log('🎯 HARDCORE MODE WIN detected from guest move!');
@@ -475,9 +475,8 @@ export default function TwoPlayer() {
     gameWebSocket.on('match_found', handleMatchFound);
     gameWebSocket.on('error', handleError);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
-    gameWebSocket.on('game_state_sync', handleGameStateSync); // Changed from state_sync
-    gameWebSocket.on('guest_move', handleGuestMove); // Changed from state_sync
-    // Removed reconnect_success as it's handled by handleConnected logic
+    gameWebSocket.on('game_state_sync', handleGameStateSync);
+    gameWebSocket.on('guest_move', handleGuestMove);
 
     return () => {
       gameWebSocket.off('connected', handleConnected);
@@ -818,7 +817,6 @@ export default function TwoPlayer() {
       }
     }
 
-    // Get path - for direct king capture, path is just the king position
     const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
 
     // Check if opponent king is in the path (for non-direct hardcore captures)
@@ -827,7 +825,7 @@ export default function TwoPlayer() {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           capturedOpponentKingInPath = true;
-          console.log('HARDCORE MODE: Opponent king captured in path at', opponentPos);
+          console.log('🎯 HARDCORE MODE: Opponent king captured in path!');
           break;
         }
       }
@@ -890,6 +888,26 @@ export default function TwoPlayer() {
       newAbility = 'K';
     }
 
+    // Check win condition BEFORE updating state
+    let gameWinner: Player | null = null;
+
+    // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)
+    if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
+      gameWinner = currentPlayer;
+      console.log('🎯 HARDCORE MODE WIN: Player', currentPlayer, 'captured opponent king!');
+    }
+
+    // Standard win condition: all tiles converted (if not already won via king capture)
+    if (!gameWinner) {
+      const totalTiles = gridSize * gridSize;
+      const p1Score = player1Converted.size;
+      const p2Score = player2Converted.size;
+
+      if (p1Score + p2Score >= totalTiles) {
+        gameWinner = p1Score > p2Score ? 1 : 2;
+      }
+    }
+
     // Update state
     const newState: TwoPlayerState = {
       ...gameState,
@@ -911,24 +929,6 @@ export default function TwoPlayer() {
 
     setGameState(newState);
 
-    // Check win condition
-    const totalTiles = gridSize * gridSize;
-    const p1Score = newState.player1Converted.size;
-    const p2Score = newState.player2Converted.size;
-
-    let gameWinner: Player | null = null;
-
-    // HARDCORE MODE: Instant win if opponent king was captured
-    if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
-      gameWinner = currentPlayer;
-      console.log('🎯 HARDCORE MODE WIN: Player', currentPlayer, 'captured opponent king!');
-    }
-
-    // Standard win condition: all tiles converted (if not already won via king capture)
-    if (!gameWinner && p1Score + p2Score >= totalTiles) {
-      gameWinner = p1Score > p2Score ? 1 : 2;
-    }
-
     // Trigger win if we have a winner
     if (gameWinner) {
       setWinner(gameWinner);
@@ -942,30 +942,27 @@ export default function TwoPlayer() {
       });
     }
 
-    // In online mode, sync the move
+    // In online mode, sync the move with winner info
     if (isOnline && roomId && opponentConnected) {
       if (isHost) {
-        // Host syncs full state to guest after their move
-        console.log('Host syncing state after move');
+        // Host syncs full state to guest after their move with winner
+        console.log('Host syncing state after move, winner:', gameWinner);
         syncGameState(newState, gameWinner || undefined);
       } else {
-        // Guest sends their move to host
-        console.log('Guest (player 2) sending move to host');
+        // Guest sends their move to host with winner info
+        console.log('Guest (player 2) sending move to host, winner:', gameWinner);
         gameWebSocket.send('guest_move', {
           roomId,
           newState: {
             ...newState,
             player1Converted: Array.from(newState.player1Converted),
             player2Converted: Array.from(newState.player2Converted),
-            winner: gameWinner || undefined
           },
+          winner: gameWinner || undefined,
           isHardcoreWin: isDirectKingCapture || capturedOpponentKingInPath
         });
       }
     }
-
-    // If playing bot and it's now bot's turn, make bot move after a short delay
-    // This logic is now handled by the separate bot move useEffect
   };
 
   if (!gameState) {
@@ -976,7 +973,7 @@ export default function TwoPlayer() {
   const gap = 6;
 
   return (
-    <div 
+    <div
       className="min-h-screen w-full flex flex-col items-center justify-center p-4 relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
@@ -1108,8 +1105,8 @@ export default function TwoPlayer() {
           </div>
           <div className="flex flex-col items-end gap-2">
             <div className="flex gap-2">
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 onClick={() => setShowRulesDialog(true)}
                 disabled={isOnline && !opponentConnected}
                 className="border-primary text-primary hover:bg-primary/10"
@@ -1120,14 +1117,14 @@ export default function TwoPlayer() {
             </div>
             {!isOnline && (
               <div className="flex flex-col gap-2">
-                <Button 
+                <Button
                   onClick={handleAutoMatch}
                   className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Users className="w-4 h-4 mr-2" />
                   Auto Match
                 </Button>
-                <Button 
+                <Button
                   onClick={handleShowOnlineOptions}
                   variant="outline"
                   className="border-primary text-primary hover:bg-primary/10"
@@ -1148,10 +1145,10 @@ export default function TwoPlayer() {
               opponentConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500 animate-pulse"
             )} />
             <p className="text-center text-primary">
-              {opponentConnected 
-                ? 'Both Players Connected - Game Ready!' 
-                : isHost 
-                  ? 'Waiting for opponent...' 
+              {opponentConnected
+                ? 'Both Players Connected - Game Ready!'
+                : isHost
+                  ? 'Waiting for opponent...'
                   : 'Connecting...'}
             </p>
           </div>
@@ -1204,9 +1201,9 @@ export default function TwoPlayer() {
           {/* Board */}
           <div className="flex items-center justify-center">
             <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">
-              <div 
+              <div
                 className="grid w-fit bg-background/30 p-2 rounded-lg"
-                style={{ 
+                style={{
                   gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                   gap: `${gap}px`
                 }}
@@ -1270,10 +1267,10 @@ export default function TwoPlayer() {
                         {isValid && (
                           <div className="absolute w-2 h-2 rounded-full bg-accent animate-pulse z-50 top-1 left-1" />
                         )}
-                        <ChessPiece 
-                          type={tile.type} 
-                          isKing={isP1Converted || isP2Converted} 
-                          isCurrent={isP1 || isP2} 
+                        <ChessPiece
+                          type={tile.type}
+                          isKing={isP1Converted || isP2Converted}
+                          isCurrent={isP1 || isP2}
                         />
                       </button>
                     );

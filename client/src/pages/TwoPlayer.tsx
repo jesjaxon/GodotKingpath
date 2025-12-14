@@ -933,21 +933,20 @@ export default function TwoPlayer() {
       }
     }
 
-    setGameState(newState);
-
-    // Trigger win immediately if we have a winner
+    // Trigger win BEFORE updating state if we have a winner
     if (gameWinner) {
-      setTimeout(() => {
-        setWinner(gameWinner);
-        setShowWinDialog(true);
+      setWinner(gameWinner);
+      setShowWinDialog(true);
+      setGameState(newState);
 
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-        });
-      }, 100);
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+      });
+    } else {
+      setGameState(newState);
     }
 
     // In online mode, sync the move with winner info

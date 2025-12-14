@@ -341,51 +341,65 @@ export default function OnlineBotGame() {
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
     
-    // HARDCORE MODE: Check if moving directly to opponent king position or if path crosses it
-    let kingCaptured = false;
+    // HARDCORE MODE: Completely separate logic - check king capture and end immediately
     if (isHardcoreMode) {
-      // Check if landing on opponent king
-      if (to.row === opponentPos.row && to.col === opponentPos.col) {
-        kingCaptured = true;
-        console.log('💀 HARDCORE MODE: Bot landed on player king!');
-      } else {
-        // Check if path crosses opponent king
-        const path = getPath(from, to, currentAbility);
-        for (const pos of path) {
-          if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-            kingCaptured = true;
-            console.log('💀 HARDCORE MODE: Bot path crossed player king at', pos);
-            break;
-          }
+      // Check if landing directly on opponent king
+      const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
+      
+      if (isDirectKingCapture) {
+        console.log('💀 HARDCORE MODE: Bot landed on player king - instant win!');
+        
+        setGameState({
+          ...gameState,
+          player2Pos: to,
+          currentPlayer: 2,
+        });
+        
+        setWinner(2);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#ef4444', '#f87171', '#fca5a5']
+        });
+        
+        setIsBotThinking(false);
+        return;
+      }
+
+      // Check if path crosses opponent king
+      const path = getPath(from, to, currentAbility);
+      for (const pos of path) {
+        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+          console.log('💀 HARDCORE MODE: Bot path crossed player king - instant win!');
+          
+          setGameState({
+            ...gameState,
+            player2Pos: to,
+            currentPlayer: 2,
+          });
+          
+          setWinner(2);
+          setShowWinDialog(true);
+
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: ['#ef4444', '#f87171', '#fca5a5']
+          });
+          
+          setIsBotThinking(false);
+          return;
         }
       }
+      
+      // No king capture in hardcore mode - continue with normal tile conversion
     }
 
-    // HARDCORE MODE: Bot wins immediately if it captured player king - END GAME IMMEDIATELY
-    if (kingCaptured) {
-      console.log('💀 GAME OVER - BOT WINS! Player king captured!');
-      
-      // Update game state to show the winning move position without processing tiles
-      setGameState({
-        ...gameState,
-        player2Pos: to,
-        currentPlayer: 2, // Keep it as bot's turn so game freezes
-      });
-      
-      setWinner(2);
-      setShowWinDialog(true);
-
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#ef4444', '#f87171', '#fca5a5']
-      });
-      
-      setIsBotThinking(false);
-      return; // STOP HERE - no tile conversion
-    }
-
+    // NORMAL GAME FLOW: Process tile conversion (for all modes if no king was captured)
     // Get the path of this move for normal tile conversion
     const path = getPath(from, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
@@ -456,61 +470,74 @@ export default function OnlineBotGame() {
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
 
-    // HARDCORE MODE: Check if moving directly to opponent king position or if path crosses it
-    let kingCaptured = false;
+    // HARDCORE MODE: Completely separate logic - check king capture and end immediately
     if (isHardcoreMode) {
-      // Check if landing on opponent king
-      if (to.row === opponentPos.row && to.col === opponentPos.col) {
-        kingCaptured = true;
-        console.log('🎯 HARDCORE MODE: Player landed on bot king!');
-      } else {
-        // Validate the move first for non-king captures
-        if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-          console.log('Invalid move');
+      // Check if landing directly on opponent king
+      const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
+      
+      if (isDirectKingCapture) {
+        // Direct capture - instant win, no validation needed
+        console.log('🎯 HARDCORE MODE: Player landed on bot king - instant win!');
+        
+        setGameState({
+          ...gameState,
+          player1Pos: to,
+          currentPlayer: 1,
+        });
+        
+        setWinner(1);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#3b82f6', '#60a5fa', '#93c5fd']
+        });
+        return;
+      }
+
+      // Not a direct king capture - validate move first
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
+        console.log('Invalid move');
+        return;
+      }
+
+      // Check if path crosses opponent king
+      const path = getPath(currentPos, to, currentAbility);
+      for (const pos of path) {
+        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+          console.log('🎯 HARDCORE MODE: Player path crossed bot king - instant win!');
+          
+          setGameState({
+            ...gameState,
+            player1Pos: to,
+            currentPlayer: 1,
+          });
+          
+          setWinner(1);
+          setShowWinDialog(true);
+
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: ['#3b82f6', '#60a5fa', '#93c5fd']
+          });
           return;
         }
-        // Check if path crosses opponent king
-        const path = getPath(currentPos, to, currentAbility);
-        for (const pos of path) {
-          if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-            kingCaptured = true;
-            console.log('🎯 HARDCORE MODE: Player path crossed bot king at', pos);
-            break;
-          }
-        }
       }
+
+      // No king capture - continue with normal tile conversion for hardcore mode
     } else {
-      // Normal mode - validate move
+      // Non-hardcore modes - validate move
       if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
         console.log('Invalid move');
         return;
       }
     }
 
-    // HARDCORE MODE: Instant win if king was captured - END GAME IMMEDIATELY
-    if (kingCaptured) {
-      console.log('🏆 GAME OVER - PLAYER WINS! King captured!');
-      
-      // Update game state to show the winning move position without processing tiles
-      setGameState({
-        ...gameState,
-        player1Pos: to,
-        currentPlayer: 1, // Keep it as player's turn so game freezes
-      });
-      
-      setWinner(1);
-      setShowWinDialog(true);
-
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#3b82f6', '#60a5fa', '#93c5fd']
-      });
-      return; // STOP HERE - no tile conversion
-    }
-
-    // Get the path of this move for normal tile conversion
+    // NORMAL GAME FLOW: Process tile conversion (for all modes if no king was captured)
     const path = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 

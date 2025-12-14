@@ -622,14 +622,20 @@ export default function OnlineBotGame() {
 
                     let isValid = validMoves.has(`${r},${c}`);
                     
-                    // In hardcore mode, allow clicking opponent's king
-                    const isHardcoreMode = gameState.gameMode === 'hardcore';
-                    if (!isHardcoreMode) {
-                      isValid = isValid && !isP1 && !isP2;
-                    } else {
-                      // In hardcore, exclude own position but allow opponent king
-                      const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
-                      isValid = isValid && !isOwnPosition;
+                    // Check if this is opponent's king position
+                    const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
+                    const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
+
+                    // In hardcore mode, ALWAYS allow clicking opponent's king
+                    if (gameState.gameMode === 'hardcore' && isOpponentKing) {
+                      // Override: opponent king is ALWAYS a valid target in hardcore
+                      isValid = true;
+                    } else if (isOwnPosition) {
+                      // Never allow clicking your own position
+                      isValid = false;
+                    } else if (gameState.gameMode !== 'hardcore' && (isP1 || isP2)) {
+                      // In non-hardcore modes, can't click any king position
+                      isValid = false;
                     }
 
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);

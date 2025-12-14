@@ -1202,16 +1202,20 @@ export default function TwoPlayer() {
                     // Determine if this is a valid move
                     let isValid = validMoves.has(`${r},${c}`);
 
-                    // In non-hardcore modes, exclude both player positions
-                    if (gameState.gameMode !== 'hardcore') {
-                      isValid = isValid && !isP1 && !isP2;
-                    } else {
-                      // In hardcore mode, allow clicking opponent's king if it's a valid move
-                      const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
-                      const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
+                    // Check if this is opponent's king position
+                    const isOpponentKing = (gameState.currentPlayer === 1 && isP2) || (gameState.currentPlayer === 2 && isP1);
+                    const isOwnPosition = (gameState.currentPlayer === 1 && isP1) || (gameState.currentPlayer === 2 && isP2);
 
-                      // Don't allow clicking your own position, but do allow opponent's position
-                      isValid = isValid && !isOwnPosition;
+                    // In hardcore mode, ALWAYS allow clicking opponent's king if reachable
+                    if (gameState.gameMode === 'hardcore' && isOpponentKing) {
+                      // Override: opponent king is ALWAYS a valid target in hardcore
+                      isValid = true;
+                    } else if (isOwnPosition) {
+                      // Never allow clicking your own position
+                      isValid = false;
+                    } else if (gameState.gameMode !== 'hardcore' && (isP1 || isP2)) {
+                      // In non-hardcore modes, can't click any king position
+                      isValid = false;
                     }
 
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);

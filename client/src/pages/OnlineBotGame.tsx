@@ -220,10 +220,10 @@ export default function OnlineBotGame() {
     );
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
-    // In hardcore mode, ALWAYS add opponent king position if reachable (regardless of ability)
+    // In hardcore mode, ALWAYS add opponent king position if reachable
     if (gameState.gameMode === 'hardcore') {
-      // Check if opponent king is reachable with current ability
-      if (isValidMove(currentPos, opponentPos, currentAbility)) {
+      // Check if opponent king is reachable with current ability (player-aware for pawns)
+      if (isValidMoveForPlayer(currentPos, opponentPos, currentAbility, gameState.currentPlayer, gridSize, gameState, opponentPos)) {
         moveSet.add(`${opponentPos.row},${opponentPos.col}`);
         console.log('Hardcore: Added opponent king position to valid moves:', opponentPos);
       }

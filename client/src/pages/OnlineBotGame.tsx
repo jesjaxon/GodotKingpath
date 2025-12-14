@@ -337,7 +337,7 @@ export default function OnlineBotGame() {
     const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
 
     if (isDirectKingCapture) {
-      console.log('🎯 HARDCORE MODE: Bot captured player king - instant loss!');
+      console.log('🎯 HARDCORE MODE: Bot captured player king at position:', opponentPos, '- instant loss!');
     }
 
     const path = isDirectKingCapture ? [to] : getPath(from, to, currentAbility);

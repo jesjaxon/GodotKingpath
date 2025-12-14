@@ -415,22 +415,26 @@ export default function TwoPlayer() {
 
       // Handle winner state (including hardcore mode instant wins)
       if (receivedWinner && !winner) {
-        console.log('Host declared winner:', receivedWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
-        setWinner(receivedWinner);
-        setShowWinDialog(true);
+        console.log('✅ Host declared winner:', receivedWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
+        
+        // Set winner state immediately
+        setTimeout(() => {
+          setWinner(receivedWinner);
+          setShowWinDialog(true);
 
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-        });
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+          });
+        }, 100);
       }
     };
 
     const handleGuestMove = (data: any) => {
       console.log('Host received guest move:', data);
-      const { newState: receivedState, isHardcoreWin, winner: receivedWinner } = data;
+      const { newState: receivedState, isHardcoreWin, winner: receivedWinner, capturedKingPos } = data;
 
       // Convert arrays back to Sets
       const convertedState = {
@@ -445,22 +449,27 @@ export default function TwoPlayer() {
       let gameWinner = receivedWinner;
 
       if (isHardcoreWin && receivedState.gameMode === 'hardcore') {
-        console.log('🎯 HARDCORE MODE WIN detected from guest move!');
-        gameWinner = receivedState.currentPlayer === 1 ? 2 : 1; // Winner is the player who just moved
+        console.log('🎯 HARDCORE MODE WIN detected from guest move! King captured at:', capturedKingPos);
+        // Guest (player 2) made the move that captured player 1's king
+        gameWinner = 2;
       }
 
-      // If guest sent a winner or we detected hardcore win, process it
+      // If guest sent a winner or we detected hardcore win, process it IMMEDIATELY
       if (gameWinner) {
-        console.log('Winner declared:', gameWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
-        setWinner(gameWinner);
-        setShowWinDialog(true);
+        console.log('✅ Winner declared:', gameWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
+        
+        // Set winner state immediately
+        setTimeout(() => {
+          setWinner(gameWinner);
+          setShowWinDialog(true);
 
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-        });
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+          });
+        }, 100);
       }
 
       // Sync state to guest with winner info
@@ -945,11 +954,11 @@ export default function TwoPlayer() {
     if (isOnline && roomId && opponentConnected) {
       if (isHost) {
         // Host syncs full state to guest after their move with winner
-        console.log('Host syncing state after move, winner:', gameWinner);
+        console.log('Host syncing state after move, winner:', gameWinner, 'hardcore win:', isDirectKingCapture || capturedOpponentKingInPath);
         syncGameState(newState, gameWinner || undefined);
       } else {
         // Guest sends their move to host with winner info
-        console.log('Guest (player 2) sending move to host, winner:', gameWinner);
+        console.log('Guest (player 2) sending move to host, winner:', gameWinner, 'hardcore win:', isDirectKingCapture || capturedOpponentKingInPath);
         gameWebSocket.send('guest_move', {
           roomId,
           newState: {
@@ -958,7 +967,8 @@ export default function TwoPlayer() {
             player2Converted: Array.from(newState.player2Converted),
           },
           winner: gameWinner || undefined,
-          isHardcoreWin: isDirectKingCapture || capturedOpponentKingInPath
+          isHardcoreWin: isDirectKingCapture || capturedOpponentKingInPath,
+          capturedKingPos: isDirectKingCapture || capturedOpponentKingInPath ? opponentPos : undefined
         });
       }
     }

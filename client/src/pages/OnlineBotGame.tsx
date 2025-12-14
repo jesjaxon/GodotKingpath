@@ -361,9 +361,16 @@ export default function OnlineBotGame() {
       }
     }
 
-    // HARDCORE MODE: Bot wins immediately if it captured player king
+    // HARDCORE MODE: Bot wins immediately if it captured player king - END GAME IMMEDIATELY
     if (kingCaptured) {
       console.log('💀 GAME OVER - BOT WINS! Player king captured!');
+      
+      // Update game state to show the winning move position without processing tiles
+      setGameState({
+        ...gameState,
+        player2Pos: to,
+        currentPlayer: 2, // Keep it as bot's turn so game freezes
+      });
       
       setWinner(2);
       setShowWinDialog(true);
@@ -376,7 +383,7 @@ export default function OnlineBotGame() {
       });
       
       setIsBotThinking(false);
-      return;
+      return; // STOP HERE - no tile conversion
     }
 
     // Get the path of this move for normal tile conversion
@@ -480,9 +487,16 @@ export default function OnlineBotGame() {
       }
     }
 
-    // HARDCORE MODE: Instant win if king was captured
+    // HARDCORE MODE: Instant win if king was captured - END GAME IMMEDIATELY
     if (kingCaptured) {
       console.log('🏆 GAME OVER - PLAYER WINS! King captured!');
+      
+      // Update game state to show the winning move position without processing tiles
+      setGameState({
+        ...gameState,
+        player1Pos: to,
+        currentPlayer: 1, // Keep it as player's turn so game freezes
+      });
       
       setWinner(1);
       setShowWinDialog(true);
@@ -493,7 +507,7 @@ export default function OnlineBotGame() {
         origin: { y: 0.6 },
         colors: ['#3b82f6', '#60a5fa', '#93c5fd']
       });
-      return;
+      return; // STOP HERE - no tile conversion
     }
 
     // Get the path of this move for normal tile conversion

@@ -13,7 +13,11 @@ import {
   HelpCircle,
   Settings,
   User,
+  Trophy,
+  Loader2,
 } from 'lucide-react';
+import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 // Helper component for bot friend requests
 function BotFriendRequests({ botId }: { botId: string }) {
@@ -218,15 +222,6 @@ function BotMessages({ botId }: { botId: string }) {
   );
 }
 
-export default function Home() {
-
-  Trophy,
-  Loader2,
-} from 'lucide-react';
-import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
-
 // Placeholder for getDeviceId function
 const getDeviceId = () => {
   // In a real application, this would generate or retrieve a unique device ID.
@@ -266,7 +261,6 @@ interface Match {
   durationSeconds: number;
   createdAt: string;
 }
-
 
 export default function Home() {
   const [, setLocation] = useLocation();

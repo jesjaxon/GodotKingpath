@@ -38,7 +38,7 @@ function Router() {
       return <GameMode4x4 />;
     case '/game-mode-6x6':
       return <GameMode6x6 />;
-    case '/online-bot-game':
+    case '/match-play-game':
       return <OnlineBotGame />;
     default:
       return <NotFound />;

@@ -818,6 +818,7 @@ export default function OnlineBotGame() {
             variant="outline"
             size="icon"
             className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            title="Back to Menu"
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>

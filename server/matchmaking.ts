@@ -132,12 +132,9 @@ class MatchmakingQueue {
     // Use custom difficulty or determine based on player rating
     const botDifficulty = customDifficulty || this.calculateBotDifficulty(player.rating);
 
-    // Generate realistic bot names
-    const botNames = [
-      'Alex', 'Jordan', 'Casey', 'Morgan', 'Taylor', 'Riley', 'Quinn', 'Sam',
-      'Chris', 'Jamie', 'Skyler', 'Avery', 'Dakota', 'Sage', 'River', 'Phoenix'
-    ];
-    const botName = botNames[Math.floor(Math.random() * botNames.length)];
+    // Generate bot name in AnonymousXXXX format
+    const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+    const botName = `Anonymous${randomNum}`;
     const botRating = this.getBotRating(botDifficulty);
 
     // Import gameRoomManager to create actual room

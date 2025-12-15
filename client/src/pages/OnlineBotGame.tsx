@@ -150,7 +150,8 @@ export default function OnlineBotGame() {
   const [showWinDialog, setShowWinDialog] = useState(false);
   const [isBotThinking, setIsBotThinking] = useState(false);
   const [opponentName] = useState(() => {
-    return `Anonymous`;
+    const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+    return `Anonymous${randomNum}`;
   });
   const [isConnected] = useState(true);
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');

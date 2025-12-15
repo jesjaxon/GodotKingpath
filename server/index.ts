@@ -215,7 +215,8 @@ wss.on('connection', (ws: WebSocket, req) => {
           
           // Get or create player profile with rating
           const deviceId = message.deviceId || nanoid();
-          const playerName = message.playerName || `Player ${Math.floor(Math.random() * 1000)}`;
+          const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+          const playerName = message.playerName || `Anonymous${randomNum}`;
           
           let rating = 1000; // Default rating
           try {

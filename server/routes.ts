@@ -222,8 +222,9 @@ export async function registerRoutes(
       .limit(1);
 
     if (profile.length === 0) {
-      // Create new profile with Anonymous name if not provided
-      const defaultName = playerName || null;
+      // Create new profile with AnonymousXXXX name if not provided
+      const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+      const defaultName = playerName || `Anonymous${randomNum}`;
       const newProfile = await db.insert(playerProfiles).values({
         deviceId,
         playerName: defaultName,

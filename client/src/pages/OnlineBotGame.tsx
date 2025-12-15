@@ -465,36 +465,42 @@ export default function OnlineBotGame() {
       return;
     }
 
-    const botPos = gameState.player2Pos;
-    const botAbility = gameState.player2Ability;
-    const opponentPos = gameState.player1Pos;
-    const opponentAbility = gameState.player1Ability;
+    try {
+      const botPos = gameState.player2Pos;
+      const botAbility = gameState.player2Ability;
+      const opponentPos = gameState.player1Pos;
+      const opponentAbility = gameState.player1Ability;
 
-    // Get valid moves - in casual mode, tile capture is NOT allowed
-    const validMovesArray = getValidMovesForPlayer(
-      gameState.board,
-      botPos,
-      botAbility,
-      2,
-      gridSize,
-      gameState,
-      opponentPos
-    );
+      // Get valid moves - in casual mode, tile capture is NOT allowed
+      const validMovesArray = getValidMovesForPlayer(
+        gameState.board,
+        botPos,
+        botAbility,
+        2,
+        gridSize,
+        gameState,
+        opponentPos
+      );
 
-    let availableMoves = validMovesArray.filter(
-      move => !(move.row === botPos.row && move.col === botPos.col)
-    );
+      let availableMoves = validMovesArray.filter(
+        move => !(move.row === botPos.row && move.col === botPos.col)
+      );
 
-    // CASUAL MODE: Filter out moves that would capture opponent tiles
-    if (gameState.gameMode === 'casual') {
-      availableMoves = availableMoves.filter(move => {
-        const path = getPath(botPos, move, botAbility);
-        // Reject move if path crosses any opponent-controlled tile
-        return !path.some(pos => gameState.player1Converted.has(`${pos.row},${pos.col}`));
-      });
-    }
+      // CASUAL MODE: Filter out moves that would capture opponent tiles
+      if (gameState.gameMode === 'casual') {
+        availableMoves = availableMoves.filter(move => {
+          const path = getPath(botPos, move, botAbility);
+          // Reject move if path crosses any opponent-controlled tile
+          return !path.some(pos => gameState.player1Converted.has(`${pos.row},${pos.col}`));
+        });
+      }
 
-    if (availableMoves.length === 0) {
+      if (availableMoves.length === 0) {
+        setIsBotThinking(false);
+        return;
+      }
+    } catch (error) {
+      console.error('Error in makeBotMove setup:', error);
       setIsBotThinking(false);
       return;
     }
@@ -589,36 +595,32 @@ export default function OnlineBotGame() {
 
     // HARDCORE MODE: Check king capture and end immediately
     if (isHardcoreMode) {
-      // Check if path crosses opponent king (includes landing on it)
-      const path = getPath(from, to, currentAbility);
-      for (const pos of path) {
-        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          console.log('💀 HARDCORE MODE: Bot captured player king - INSTANT WIN FOR BOT!');
+      // Check if landing directly on opponent king
+      if (to.row === opponentPos.row && to.col === opponentPos.col) {
+        console.log('💀 HARDCORE MODE: Bot captured player king - INSTANT WIN FOR BOT!');
 
-          setGameState({
-            ...gameState,
-            player2Pos: to,
-            currentPlayer: 2,
-          });
+        setWinner(2);
+        setShowWinDialog(true);
 
-          setWinner(2);
-          setShowWinDialog(true);
+        // Record match result
+        await recordMatchResult(2, gameState);
 
-          // Record match result
-          await recordMatchResult(2, gameState);
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#ef4444', '#f87171', '#fca5a5']
+        });
 
-          confetti({
-            particleCount: 150,
-            spread: 70,
-            origin: { y: 0.6 },
-            colors: ['#ef4444', '#f87171', '#fca5a5']
-          });
-
-          setIsBotThinking(false);
-          return;
-        }
+        setIsBotThinking(false);
+        return;
       }
     }
+  } catch (error) {
+    console.error('Error in makeBotMove execution:', error);
+    setIsBotThinking(false);
+    return;
+  }
 
     // NORMAL GAME FLOW: Process tile conversion (for all modes if no king was captured)
     // Get the path of this move for normal tile conversion
@@ -697,32 +699,25 @@ export default function OnlineBotGame() {
   const handleMove = async (to: Position) => {
     if (!gameState || winner !== null || gameState.currentPlayer !== 1) return;
 
-    const currentPlayer = gameState.currentPlayer;
-    const currentPos = gameState.player1Pos;
-    const currentAbility = gameState.player1Ability;
-    const opponentPos = gameState.player2Pos;
+    try {
+      const currentPlayer = gameState.currentPlayer;
+      const currentPos = gameState.player1Pos;
+      const currentAbility = gameState.player1Ability;
+      const opponentPos = gameState.player2Pos;
 
-    const isHardcoreMode = gameState.gameMode === 'hardcore';
+      const isHardcoreMode = gameState.gameMode === 'hardcore';
 
-    // Validate move first (for all modes)
-    if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
-      console.log('Invalid move');
-      return;
-    }
+      // Validate move first (for all modes)
+      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize, gameState, opponentPos)) {
+        console.log('Invalid move');
+        return;
+      }
 
-    // HARDCORE MODE: Check king capture and end immediately
-    if (isHardcoreMode) {
-      // Check if path crosses opponent king (includes landing on it)
-      const path = getPath(currentPos, to, currentAbility);
-      for (const pos of path) {
-        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
+      // HARDCORE MODE: Check king capture and end immediately
+      if (isHardcoreMode) {
+        // Check if landing directly on opponent king
+        if (to.row === opponentPos.row && to.col === opponentPos.col) {
           console.log('💀 HARDCORE MODE: Player captured bot king - INSTANT WIN FOR PLAYER!');
-
-          setGameState({
-            ...gameState,
-            player1Pos: to,
-            currentPlayer: 1,
-          });
 
           setWinner(1);
           setShowWinDialog(true);
@@ -739,6 +734,9 @@ export default function OnlineBotGame() {
           return;
         }
       }
+    } catch (error) {
+      console.error('Error in handleMove:', error);
+      return;
     }
 
     // NORMAL GAME FLOW: Process tile conversion (for all modes if no king was captured)

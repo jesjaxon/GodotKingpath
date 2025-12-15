@@ -281,6 +281,155 @@ export async function registerRoutes(
     res.json(updated[0]);
   });
 
+  // Initialize bot profiles
+  app.post("/api/bots/initialize", async (req, res) => {
+    const botNames = [
+      'ChessBot Alpha',
+      'KnightRider',
+      'RookMaster',
+      'BishopBlitz',
+      'QueenSlayer',
+      'PawnStorm',
+      'KingHunter',
+      'GrandMaster AI',
+      'TacticalGenius',
+      'StrategicMind'
+    ];
+
+    const baseRatings = [200, 400, 500, 600, 700, 800, 1000, 1200, 1400, 1600];
+
+    const bots = [];
+    
+    for (let i = 0; i < 10; i++) {
+      const botDeviceId = `bot_level_${i + 1}`;
+      
+      // Check if bot already exists
+      let botProfile = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.deviceId, botDeviceId))
+        .limit(1);
+
+      if (botProfile.length === 0) {
+        // Create new bot profile
+        botProfile = await db.insert(playerProfiles).values({
+          deviceId: botDeviceId,
+          playerName: botNames[i],
+          rating: baseRatings[i],
+          gamesPlayed: 0,
+          gamesWon: 0
+        }).returning();
+      }
+      
+      bots.push(botProfile[0]);
+    }
+
+    res.json(bots);
+  });
+
+  // Get all bot profiles
+  app.get("/api/bots/profiles", async (req, res) => {
+    const bots = [];
+    
+    for (let i = 1; i <= 10; i++) {
+      const botDeviceId = `bot_level_${i}`;
+      const botProfile = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.deviceId, botDeviceId))
+        .limit(1);
+      
+      if (botProfile.length > 0) {
+        // Get match history for this bot
+        const matches = await db.select().from(matchHistory)
+          .where(or(
+            eq(matchHistory.player1Id, botProfile[0].id),
+            eq(matchHistory.player2Id, botProfile[0].id)
+          ))
+          .orderBy(desc(matchHistory.createdAt))
+          .limit(20);
+
+        bots.push({
+          ...botProfile[0],
+          level: i,
+          skillLevel: i,
+          recentMatches: matches
+        });
+      }
+    }
+
+    res.json(bots);
+  });
+
+  // Get specific bot profile with full details
+  app.get("/api/bots/profile/:level", async (req, res) => {
+    const level = parseInt(req.params.level);
+    const botDeviceId = `bot_level_${level}`;
+    
+    const botProfile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.deviceId, botDeviceId))
+      .limit(1);
+
+    if (botProfile.length === 0) {
+      return res.status(404).json({ error: 'Bot not found' });
+    }
+
+    // Get all matches for this bot
+    const matches = await db.select().from(matchHistory)
+      .where(or(
+        eq(matchHistory.player1Id, botProfile[0].id),
+        eq(matchHistory.player2Id, botProfile[0].id)
+      ))
+      .orderBy(desc(matchHistory.createdAt));
+
+    // Calculate detailed stats
+    const stats = {
+      totalGames: matches.length,
+      wins: matches.filter(m => m.winnerId === botProfile[0].id).length,
+      losses: matches.filter(m => m.winnerId && m.winnerId !== botProfile[0].id).length,
+      draws: matches.filter(m => !m.winnerId).length,
+      winRate: matches.length > 0 ? (matches.filter(m => m.winnerId === botProfile[0].id).length / matches.length * 100).toFixed(1) : 0,
+      averageMoves: matches.length > 0 ? Math.round(matches.reduce((sum, m) => sum + m.movesPlayed, 0) / matches.length) : 0,
+      ratingHistory: matches.map(m => ({
+        date: m.createdAt,
+        rating: m.player1Id === botProfile[0].id ? m.player1Rating : m.player2Rating,
+        change: m.player1Id === botProfile[0].id ? m.player1RatingChange : m.player2RatingChange
+      }))
+    };
+
+    res.json({
+      ...botProfile[0],
+      level: level,
+      skillLevel: level,
+      stats,
+      recentMatches: matches.slice(0, 20)
+    });
+  });
+
+  // Update bot rating after match
+  app.post("/api/bots/update-rating", async (req, res) => {
+    const { botLevel, ratingChange, won } = req.body;
+    const botDeviceId = `bot_level_${botLevel}`;
+    
+    const botProfile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.deviceId, botDeviceId))
+      .limit(1);
+
+    if (botProfile.length === 0) {
+      return res.status(404).json({ error: 'Bot not found' });
+    }
+
+    const newRating = Math.max(100, botProfile[0].rating + ratingChange);
+    
+    const updated = await db.update(playerProfiles)
+      .set({
+        rating: newRating,
+        gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
+        gamesWon: won ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
+        updatedAt: sql`now()`
+      })
+      .where(eq(playerProfiles.id, botProfile[0].id))
+      .returning();
+
+    res.json(updated[0]);
+  });
+
 
   // Record match result
   app.post("/api/match/result", async (req, res) => {
@@ -342,16 +491,19 @@ export async function registerRoutes(
       })
       .where(eq(playerProfiles.id, player1Id));
 
-    // Update player 2 rating if not bot
-    if (!isBot && player2Id) {
+    // Update player 2 rating (including bots)
+    if (player2Id) {
+      const newPlayer2Rating = Math.max(100, player2Rating + ratingChange2);
       await db.update(playerProfiles)
         .set({
-          rating: Math.max(100, player2Rating + ratingChange2),
+          rating: newPlayer2Rating,
           gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
           gamesWon: winnerId === player2Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
           updatedAt: sql`now()`
         })
         .where(eq(playerProfiles.id, player2Id));
+      
+      console.log(`📊 Bot rating updated: ${player2Rating} → ${newPlayer2Rating} (${ratingChange2 > 0 ? '+' : ''}${ratingChange2})`);
     }
 
     // Record match

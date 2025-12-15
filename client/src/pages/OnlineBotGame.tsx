@@ -84,61 +84,57 @@ async function savePlayerRatings(player1Rating: number, player2Rating: number): 
 
 // Function to record match result and update ELO ratings
 async function recordMatchResult(winner: Player, state?: GameState): Promise<void> {
-  const { player1Rating, player2Rating } = await fetchPlayerRatings();
+  try {
+    // Get player profile
+    const deviceId = localStorage.getItem('deviceId');
+    const profileResponse = await fetch('/api/player/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId })
+    });
+    const playerProfile = await profileResponse.json();
 
-  let newPlayer1Rating = player1Rating;
-  let newPlayer2Rating = player2Rating;
+    // Get bot profile from match settings
+    const settingsStr = localStorage.getItem('matchGameSettings');
+    let botProfileId = null;
+    let botRating = 500;
+    
+    if (settingsStr) {
+      const settings = JSON.parse(settingsStr);
+      botProfileId = settings.botProfileId;
+      botRating = settings.botRating || 500;
+    }
 
-  if (winner === 1) {
-    const change = calculateEloChange(player1Rating, player2Rating, true);
-    newPlayer1Rating += change;
-    newPlayer2Rating -= change; // Opponent loses points
-  } else if (winner === 2) {
-    const change = calculateEloChange(player2Rating, player1Rating, true);
-    newPlayer2Rating += change;
-    newPlayer1Rating -= change; // Opponent loses points
-  }
-
-  await savePlayerRatings(newPlayer1Rating, newPlayer2Rating);
-
-  // **Backend Match Recording Logic**
-  // In a real application, you would make an API call here to record the match result.
-  // This could include:
-  // - Winner (player ID or 'bot')
-  // - Loser (player ID or 'bot')
-  // - Game mode
-  // - Board size
-  // - Player ELO ratings before and after the match
-  // - Match duration, moves, etc.
-  if (state) {
-    console.log("Recording match result to backend...");
-    try {
-      await fetch('/api/record-match', {
+    if (state && botProfileId) {
+      console.log("Recording match result to backend with bot profile...");
+      
+      const matchResult = await fetch('/api/match/result', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          winner: winner,
-          loser: winner === 1 ? 2 : 1,
+          player1Id: playerProfile.id,
+          player2Id: botProfileId,
+          isBot: true,
+          botRating: botRating,
+          winnerId: winner === 1 ? playerProfile.id : botProfileId,
           gameMode: state.gameMode,
-          boardSize: state.board.length,
-          player1Rating: player1Rating,
-          player2Rating: player2Rating,
-          newPlayer1Rating: newPlayer1Rating,
-          newPlayer2Rating: newPlayer2Rating,
-          player1Converted: state.player1Converted.size,
-          player2Converted: state.player2Converted.size,
-          player1Moves: state.player1Moves,
-          player2Moves: state.player2Moves,
+          movesPlayed: state.player1Moves + state.player2Moves,
+          durationSeconds: 120 // Placeholder, you can track actual time
         }),
       });
-      console.log("Match result recorded successfully.");
-    } catch (error) {
-      console.error("Failed to record match result:", error);
+      
+      const result = await matchResult.json();
+      console.log("Match result recorded successfully:", result);
+      
+      // Update local ratings display
+      if (result.newRating) {
+        setPlayer1Rating(result.newRating);
+      }
     }
-  } else {
-    console.log("No game state provided for backend recording.");
+  } catch (error) {
+    console.error("Failed to record match result:", error);
   }
 }
 

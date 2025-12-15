@@ -241,9 +241,17 @@ export default function OnlineBotGame() {
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
   const [isBotThinking, setIsBotThinking] = useState(false);
-  const [opponentName] = useState(() => {
-    const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-    return `Anonymous${randomNum}`;
+  const [opponentName, setOpponentName] = useState(() => {
+    const settingsStr = localStorage.getItem('matchGameSettings');
+    if (settingsStr) {
+      try {
+        const settings = JSON.parse(settingsStr);
+        return settings.botName || 'Anonymous0000';
+      } catch (e) {
+        console.error('Failed to parse game settings:', e);
+      }
+    }
+    return 'Anonymous0000';
   });
   const [isConnected] = useState(true);
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
@@ -834,7 +842,28 @@ export default function OnlineBotGame() {
             </div>
             <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
               <Users className="w-6 h-6" />
-              You vs {opponentName}
+              You vs{' '}
+              <button
+                onClick={async () => {
+                  const settingsStr = localStorage.getItem('matchGameSettings');
+                  if (settingsStr) {
+                    try {
+                      const settings = JSON.parse(settingsStr);
+                      if (settings.botProfileId) {
+                        const response = await fetch(`/api/player/public/${settings.botProfileId}`);
+                        const data = await response.json();
+                        setSelectedPlayer(data);
+                        setShowPlayerProfile(true);
+                      }
+                    } catch (e) {
+                      console.error('Failed to load bot profile:', e);
+                    }
+                  }
+                }}
+                className="hover:underline cursor-pointer text-primary"
+              >
+                {opponentName}
+              </button>
             </h1>
             {gameState && (
               <div className="text-sm text-accent px-3 py-1 bg-background/50 rounded-lg border border-border/30">

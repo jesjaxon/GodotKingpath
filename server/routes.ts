@@ -283,20 +283,7 @@ export async function registerRoutes(
 
   // Initialize bot profiles
   app.post("/api/bots/initialize", async (req, res) => {
-    const botNames = [
-      'ChessBot Alpha',
-      'KnightRider',
-      'RookMaster',
-      'BishopBlitz',
-      'QueenSlayer',
-      'PawnStorm',
-      'KingHunter',
-      'GrandMaster AI',
-      'TacticalGenius',
-      'StrategicMind'
-    ];
-
-    const baseRatings = [200, 400, 500, 600, 700, 800, 1000, 1200, 1400, 1600];
+    const baseRatings = [200, 400, 600, 700, 700, 800, 1000, 1200, 1400, 1600];
 
     const bots = [];
     
@@ -309,10 +296,14 @@ export async function registerRoutes(
         .limit(1);
 
       if (botProfile.length === 0) {
+        // Generate random anonymous name in AnonymousXXXX format
+        const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+        const botName = `Anonymous${randomNum}`;
+
         // Create new bot profile
         botProfile = await db.insert(playerProfiles).values({
           deviceId: botDeviceId,
-          playerName: botNames[i],
+          playerName: botName,
           rating: baseRatings[i],
           gamesPlayed: 0,
           gamesWon: 0
@@ -453,7 +444,7 @@ export async function registerRoutes(
     const baseRatings = [200, 400, 600, 700, 700, 800, 1000, 1200, 1400, 1600];
     const baseRating = baseRatings[level - 1] || 500;
 
-    // Generate new anonymous name
+    // Generate new anonymous name in AnonymousXXXX format
     const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
     const newName = `Anonymous${randomNum}`;
 
@@ -477,6 +468,51 @@ export async function registerRoutes(
       ));
 
     res.json(updated[0]);
+  });
+
+  // Reset all bots
+  app.post("/api/bots/reset-all", async (req, res) => {
+    const resetBots = [];
+    const baseRatings = [200, 400, 600, 700, 700, 800, 1000, 1200, 1400, 1600];
+
+    for (let i = 1; i <= 10; i++) {
+      const botDeviceId = `bot_level_${i}`;
+      const botProfile = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.deviceId, botDeviceId))
+        .limit(1);
+
+      if (botProfile.length > 0) {
+        const botId = botProfile[0].id;
+        const baseRating = baseRatings[i - 1] || 500;
+
+        // Generate new anonymous name in AnonymousXXXX format
+        const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+        const newName = `Anonymous${randomNum}`;
+
+        // Reset bot stats
+        const updated = await db.update(playerProfiles)
+          .set({
+            playerName: newName,
+            rating: baseRating,
+            gamesPlayed: 0,
+            gamesWon: 0,
+            updatedAt: sql`now()`
+          })
+          .where(eq(playerProfiles.id, botId))
+          .returning();
+
+        // Delete all match history for this bot
+        await db.delete(matchHistory)
+          .where(or(
+            eq(matchHistory.player1Id, botId),
+            eq(matchHistory.player2Id, botId)
+          ));
+
+        resetBots.push(updated[0]);
+      }
+    }
+
+    res.json({ success: true, resetBots });
   });
 
 

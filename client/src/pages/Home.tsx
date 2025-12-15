@@ -360,17 +360,42 @@ export default function Home() {
                 ))}
               </div>
 
-              <div className="flex gap-2">
-                <Button 
-                  onClick={loadBotProfiles}
-                  variant="outline"
-                  className="flex-1"
-                >
-                  Refresh Profiles
-                </Button>
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <Button 
+                    onClick={loadBotProfiles}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    Refresh Profiles
+                  </Button>
+                  <Button 
+                    onClick={async () => {
+                      if (!confirm('Reset ALL bots? This will reset all bot stats, names, and match history.')) {
+                        return;
+                      }
+                      try {
+                        const response = await fetch('/api/bots/reset-all', {
+                          method: 'POST'
+                        });
+                        if (response.ok) {
+                          alert('All bots reset successfully!');
+                          loadBotProfiles();
+                        }
+                      } catch (error) {
+                        console.error('Error resetting all bots:', error);
+                        alert('Failed to reset all bots');
+                      }
+                    }}
+                    variant="outline"
+                    className="flex-1 border-red-500/50 text-red-500 hover:bg-red-500/10"
+                  >
+                    Reset All Bots
+                  </Button>
+                </div>
                 <Button 
                   onClick={() => setShowBotTools(false)}
-                  className="flex-1"
+                  className="w-full"
                 >
                   Close
                 </Button>

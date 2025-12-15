@@ -254,6 +254,34 @@ export async function registerRoutes(
     res.json(updated[0]);
   });
 
+  // Reset player account
+  app.post("/api/player/profile/:profileId/reset", async (req, res) => {
+    const { profileId } = req.params;
+
+    // Generate new random anonymous name in AnonymousXXXX format
+    const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+    const newName = `Anonymous${randomNum}`;
+
+    // Reset profile to default values with new random name
+    const updated = await db.update(playerProfiles)
+      .set({
+        playerName: newName,
+        rating: 1000,
+        gamesPlayed: 0,
+        gamesWon: 0,
+        updatedAt: sql`now()`
+      })
+      .where(eq(playerProfiles.id, profileId))
+      .returning();
+
+    // Delete all match history for this player
+    await db.delete(matchHistory)
+      .where(eq(matchHistory.player1Id, profileId));
+
+    res.json(updated[0]);
+  });
+
+
   // Record match result
   app.post("/api/match/result", async (req, res) => {
     const {

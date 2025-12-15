@@ -239,8 +239,8 @@ export async function registerRoutes(
   });
 
   // Update player name
-  app.put("/api/player/profile/:deviceId/name", async (req, res) => {
-    const { deviceId } = req.params;
+  app.put("/api/player/profile/:profileId/name", async (req, res) => {
+    const { profileId } = req.params;
     const { playerName } = req.body;
 
     const updated = await db.update(playerProfiles)
@@ -248,7 +248,7 @@ export async function registerRoutes(
         playerName,
         updatedAt: sql`now()`
       })
-      .where(eq(playerProfiles.deviceId, deviceId))
+      .where(eq(playerProfiles.id, profileId))
       .returning();
 
     res.json(updated[0]);

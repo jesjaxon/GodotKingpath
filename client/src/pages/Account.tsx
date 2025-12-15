@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -55,42 +54,34 @@ export default function Account() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const deviceId = getDeviceId();
+        const response = await fetch('/api/player/profile', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ deviceId }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to load profile');
+        }
+
+        const data = await response.json();
+        setProfile(data);
+        // Default to profile's playerName, which will be AnonymousXXXX for new accounts
+        setPlayerName(data.playerName || `Anonymous${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`);
+      } catch (error) {
+        console.error('Error loading profile:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
     loadProfile();
   }, []);
-
-  const loadProfile = async () => {
-    try {
-      const deviceId = getDeviceId();
-      const response = await fetch('/api/player/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deviceId })
-      });
-      
-      const data = await response.json();
-      
-      // If no player name, generate anonymous name
-      if (!data.playerName) {
-        const anonymousName = generateAnonymousName();
-        await updatePlayerName(deviceId, anonymousName);
-        data.playerName = anonymousName;
-      }
-      
-      setProfile(data);
-      setPlayerName(data.playerName || '');
-
-      // Load recent matches
-      const statsResponse = await fetch(`/api/player/stats/${deviceId}`);
-      if (statsResponse.ok) {
-        const statsData = await statsResponse.json();
-        setRecentMatches(statsData.recentMatches || []);
-      }
-    } catch (error) {
-      console.error('Error loading profile:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const updatePlayerName = async (deviceId: string, name: string) => {
     await fetch(`/api/player/profile/${deviceId}/name`, {
@@ -101,20 +92,29 @@ export default function Account() {
   };
 
   const handleSaveName = async () => {
-    if (playerName.trim() && profile) {
-      try {
-        const response = await fetch(`/api/player/profile/${profile.deviceId}/name`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ playerName: playerName.trim() })
-        });
-        
-        const updated = await response.json();
-        setProfile(updated);
-        setIsEditing(false);
-      } catch (error) {
-        console.error('Error saving name:', error);
+    if (!playerName.trim()) {
+      return;
+    }
+
+    try {
+      const deviceId = getDeviceId();
+      const response = await fetch(`/api/player/profile/${profile.id}/name`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ playerName: playerName.trim() }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update name');
       }
+
+      const updatedProfile = await response.json();
+      setProfile(updatedProfile);
+      setIsEditing(false);
+    } catch (error) {
+      console.error('Error updating name:', error);
     }
   };
 
@@ -126,8 +126,8 @@ export default function Account() {
     );
   }
 
-  const winRate = profile.gamesPlayed > 0 
-    ? Math.round((profile.gamesWon / profile.gamesPlayed) * 100) 
+  const winRate = profile.gamesPlayed > 0
+    ? Math.round((profile.gamesWon / profile.gamesPlayed) * 100)
     : 0;
 
   const losses = profile.gamesPlayed - profile.gamesWon;

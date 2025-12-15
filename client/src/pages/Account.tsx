@@ -118,6 +118,33 @@ export default function Account() {
     }
   };
 
+  const handleResetAccount = async () => {
+    if (!confirm('Are you sure you want to reset your account? This will reset your rating, stats, match history, and give you a new random name. This cannot be undone.')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/player/profile/${profile.id}/reset`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to reset account');
+      }
+
+      const resetProfile = await response.json();
+      setProfile(resetProfile);
+      setPlayerName(resetProfile.playerName);
+      setRecentMatches([]);
+    } catch (error) {
+      console.error('Error resetting account:', error);
+      alert('Failed to reset account. Please try again.');
+    }
+  };
+
   if (isLoading || !profile) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center">
@@ -274,6 +301,17 @@ export default function Account() {
               </div>
             </div>
           )}
+
+          {/* Reset Account Button */}
+          <div className="mt-6 pt-6 border-t border-primary/30">
+            <Button
+              onClick={handleResetAccount}
+              variant="outline"
+              className="w-full border-red-500/50 text-red-500 hover:bg-red-500/10"
+            >
+              Reset Account
+            </Button>
+          </div>
         </Card>
       </div>
     </div>

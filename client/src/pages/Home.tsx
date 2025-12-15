@@ -69,6 +69,7 @@ export default function Home() {
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>([]);
   const [selectedBot, setSelectedBot] = useState<BotProfile | null>(null);
   const [loadingBots, setLoadingBots] = useState(false);
+  const [showDevCalendar, setShowDevCalendar] = useState(false);
 
 
   useEffect(() => {
@@ -175,6 +176,26 @@ export default function Home() {
           </Button>
         </div>
 
+      </div>
+
+      {/* Bottom Navigation */}
+      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-4">
+        <Button
+          onClick={() => setShowRulesDialog(true)}
+          variant="outline"
+          className="bg-card/90 backdrop-blur-sm border-primary/30 text-primary hover:bg-card/100"
+        >
+          <HelpCircle className="w-5 h-5 mr-2" />
+          How to Play
+        </Button>
+        <Button
+          onClick={() => setShowSettingsDialog(true)}
+          variant="outline"
+          className="bg-card/90 backdrop-blur-sm border-primary/30 text-primary hover:bg-card/100"
+        >
+          <Settings className="w-5 h-5 mr-2" />
+          Settings
+        </Button>
       </div>
 
       {/* Rules Dialog */}

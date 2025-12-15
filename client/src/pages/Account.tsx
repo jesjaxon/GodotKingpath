@@ -4,7 +4,7 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, User, Trophy, Target, TrendingUp } from 'lucide-react';
+import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 interface PlayerProfile {
@@ -14,6 +14,22 @@ interface PlayerProfile {
   rating: number;
   gamesPlayed: number;
   gamesWon: number;
+}
+
+interface MatchRecord {
+  id: string;
+  player1Id: string;
+  player2Id: string | null;
+  isBot: boolean;
+  winnerId: string | null;
+  player1Rating: number;
+  player2Rating: number | null;
+  player1RatingChange: number;
+  player2RatingChange: number | null;
+  gameMode: string;
+  movesPlayed: number;
+  durationSeconds: number;
+  createdAt: string;
 }
 
 function getDeviceId(): string {
@@ -27,7 +43,7 @@ function getDeviceId(): string {
 
 function generateAnonymousName(): string {
   const randomNum = Math.floor(1000 + Math.random() * 9000);
-  return `Anonymous${randomNum}`;
+  return `Player${randomNum}`;
 }
 
 export default function Account() {
@@ -35,6 +51,7 @@ export default function Account() {
   const [playerName, setPlayerName] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [recentMatches, setRecentMatches] = useState<MatchRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -61,6 +78,13 @@ export default function Account() {
       
       setProfile(data);
       setPlayerName(data.playerName || '');
+
+      // Load recent matches
+      const statsResponse = await fetch(`/api/player/stats/${deviceId}`);
+      if (statsResponse.ok) {
+        const statsData = await statsResponse.json();
+        setRecentMatches(statsData.recentMatches || []);
+      }
     } catch (error) {
       console.error('Error loading profile:', error);
     } finally {
@@ -105,6 +129,8 @@ export default function Account() {
   const winRate = profile.gamesPlayed > 0 
     ? Math.round((profile.gamesWon / profile.gamesPlayed) * 100) 
     : 0;
+
+  const losses = profile.gamesPlayed - profile.gamesWon;
 
   return (
     <div
@@ -171,7 +197,15 @@ export default function Account() {
           <div className="grid grid-cols-2 gap-4 mb-6">
             <Card className="p-4 bg-background/50 border-primary/30">
               <div className="flex items-center gap-2 mb-2">
-                <Target className="w-5 h-5 text-primary" />
+                <Trophy className="w-5 h-5 text-primary" />
+                <span className="text-sm text-accent">Rating</span>
+              </div>
+              <div className="text-3xl font-bold text-primary">{profile.rating}</div>
+            </Card>
+
+            <Card className="p-4 bg-background/50 border-primary/30">
+              <div className="flex items-center gap-2 mb-2">
+                <Swords className="w-5 h-5 text-primary" />
                 <span className="text-sm text-accent">Games Played</span>
               </div>
               <div className="text-3xl font-bold text-primary">{profile.gamesPlayed}</div>
@@ -179,36 +213,67 @@ export default function Account() {
 
             <Card className="p-4 bg-background/50 border-primary/30">
               <div className="flex items-center gap-2 mb-2">
-                <Trophy className="w-5 h-5 text-primary" />
-                <span className="text-sm text-accent">Games Won</span>
+                <Target className="w-5 h-5 text-green-500" />
+                <span className="text-sm text-accent">Wins</span>
               </div>
-              <div className="text-3xl font-bold text-primary">{profile.gamesWon}</div>
+              <div className="text-3xl font-bold text-green-500">{profile.gamesWon}</div>
             </Card>
 
             <Card className="p-4 bg-background/50 border-primary/30">
               <div className="flex items-center gap-2 mb-2">
-                <TrendingUp className="w-5 h-5 text-primary" />
-                <span className="text-sm text-accent">Win Rate</span>
+                <Target className="w-5 h-5 text-red-500" />
+                <span className="text-sm text-accent">Losses</span>
               </div>
-              <div className="text-3xl font-bold text-primary">{winRate}%</div>
-            </Card>
-
-            <Card className="p-4 bg-background/50 border-primary/30">
-              <div className="flex items-center gap-2 mb-2">
-                <Trophy className="w-5 h-5 text-primary" />
-                <span className="text-sm text-accent">Rating</span>
-              </div>
-              <div className="text-3xl font-bold text-primary">{profile.rating}</div>
+              <div className="text-3xl font-bold text-red-500">{losses}</div>
             </Card>
           </div>
 
-          {/* Losses Display */}
-          <div className="text-center text-accent">
-            <span className="text-sm">Losses: </span>
-            <span className="text-lg font-bold text-primary">
-              {profile.gamesPlayed - profile.gamesWon}
-            </span>
-          </div>
+          {/* Win Rate */}
+          <Card className="p-4 bg-background/50 border-primary/30 mb-6">
+            <div className="flex items-center gap-2 mb-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              <span className="text-sm text-accent">Win Rate</span>
+            </div>
+            <div className="text-3xl font-bold text-primary">{winRate}%</div>
+          </Card>
+
+          {/* Recent Matches */}
+          {recentMatches.length > 0 && (
+            <div className="mt-6">
+              <h2 className="text-xl font-bold text-primary mb-4">Recent Matches</h2>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {recentMatches.map((match) => {
+                  const isWin = match.winnerId === profile.id;
+                  const isDraw = !match.winnerId;
+                  return (
+                    <Card key={match.id} className="p-3 bg-background/30 border-primary/20">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          {isWin ? (
+                            <Trophy className="w-4 h-4 text-green-500" />
+                          ) : isDraw ? (
+                            <Target className="w-4 h-4 text-yellow-500" />
+                          ) : (
+                            <Target className="w-4 h-4 text-red-500" />
+                          )}
+                          <span className={`font-semibold ${isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}`}>
+                            {isWin ? 'Win' : isDraw ? 'Draw' : 'Loss'}
+                          </span>
+                        </div>
+                        <div className="text-sm text-accent flex items-center gap-3">
+                          <span className="capitalize">{match.gameMode}</span>
+                          <span>{match.isBot ? 'vs Bot' : 'vs Player'}</span>
+                          <span className={match.player1RatingChange >= 0 ? 'text-green-500' : 'text-red-500'}>
+                            {match.player1RatingChange >= 0 ? '+' : ''}{match.player1RatingChange}
+                          </span>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </Card>
       </div>
     </div>

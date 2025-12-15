@@ -700,6 +700,18 @@ export default function Puzzle() {
               Two Player Mode
             </Button>
 
+            <Button 
+              onClick={() => {
+                setShowSettings(false);
+                setLocation('/account');
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              <User className="w-4 h-4 mr-2" />
+              My Account
+            </Button>
+
             <div className="border-t border-primary/20 pt-4 mt-4">
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
               <div className="space-y-2">

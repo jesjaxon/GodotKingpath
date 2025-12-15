@@ -160,6 +160,10 @@ class MatchmakingQueue {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     if (player.socket.readyState === WebSocket.OPEN) {
+      const fullGameSettings = {
+        ...(gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }),
+        botRating: botRating
+      };
       const matchData = {
         type: 'match_found',
         roomId,
@@ -170,7 +174,7 @@ class MatchmakingQueue {
           isBot: true,
           difficulty: botDifficulty
         },
-        gameSettings: gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
+        gameSettings: fullGameSettings
       };
       console.log('Sending bot match data with game settings:', matchData);
       player.socket.send(JSON.stringify(matchData));

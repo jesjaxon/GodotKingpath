@@ -75,9 +75,9 @@ async function savePlayerRatings(player1Rating: number, player2Rating: number): 
 }
 
 // Function to record match result and update ELO ratings
-async function recordMatchResult(winner: Player): Promise<void> {
+async function recordMatchResult(winner: Player, state?: GameState): Promise<void> {
   const { player1Rating, player2Rating } = await fetchPlayerRatings();
-  
+
   let newPlayer1Rating = player1Rating;
   let newPlayer2Rating = player2Rating;
 
@@ -92,6 +92,46 @@ async function recordMatchResult(winner: Player): Promise<void> {
   }
 
   await savePlayerRatings(newPlayer1Rating, newPlayer2Rating);
+
+  // **Backend Match Recording Logic**
+  // In a real application, you would make an API call here to record the match result.
+  // This could include:
+  // - Winner (player ID or 'bot')
+  // - Loser (player ID or 'bot')
+  // - Game mode
+  // - Board size
+  // - Player ELO ratings before and after the match
+  // - Match duration, moves, etc.
+  if (state) {
+    console.log("Recording match result to backend...");
+    try {
+      await fetch('/api/record-match', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          winner: winner,
+          loser: winner === 1 ? 2 : 1,
+          gameMode: state.gameMode,
+          boardSize: state.board.length,
+          player1Rating: player1Rating,
+          player2Rating: player2Rating,
+          newPlayer1Rating: newPlayer1Rating,
+          newPlayer2Rating: newPlayer2Rating,
+          player1Converted: state.player1Converted.size,
+          player2Converted: state.player2Converted.size,
+          player1Moves: state.player1Moves,
+          player2Moves: state.player2Moves,
+        }),
+      });
+      console.log("Match result recorded successfully.");
+    } catch (error) {
+      console.error("Failed to record match result:", error);
+    }
+  } else {
+    console.log("No game state provided for backend recording.");
+  }
 }
 
 function generateSymmetricalBoard(size: number = 8): BoardState {
@@ -209,6 +249,43 @@ export default function OnlineBotGame() {
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
   const [player1Rating, setPlayer1Rating] = useState(BASE_ELO);
   const [player2Rating, setPlayer2Rating] = useState(BASE_ELO);
+
+  // Function to check win condition and record match result
+  const checkWinCondition = async (state: GameState): Promise<Player | null> => {
+    const player1Controlled = state.player1Converted.size;
+    const player2Controlled = state.player2Converted.size;
+    const totalSquares = state.board.length * state.board.length;
+
+    // Check conquest mode win (control over 50% of board)
+    if (state.gameMode === 'conquest') {
+      if (player1Controlled > totalSquares / 2) {
+        await recordMatchResult(1, state);
+        return 1;
+      }
+      if (player2Controlled > totalSquares / 2) {
+        await recordMatchResult(2, state);
+        return 2;
+      }
+    }
+
+    // Check if opponent king is captured (hardcore mode or regular capture)
+    const player1KingPos = state.player1Pos;
+    const player2KingPos = state.player2Pos;
+
+    if (state.player2Converted.has(`${player1KingPos.row},${player1KingPos.col}`)) {
+      console.log('💀 HARDCORE MODE: Player landed on bot king - INSTANT WIN!');
+      await recordMatchResult(2, state);
+      return 2;
+    }
+
+    if (state.player1Converted.has(`${player2KingPos.row},${player2KingPos.col}`)) {
+      console.log('💀 HARDCORE MODE: Bot landed on player king - INSTANT LOSS!');
+      await recordMatchResult(1, state);
+      return 1;
+    }
+
+    return null;
+  };
 
   // Get game settings from URL params or localStorage and start game with correct mode
   useEffect(() => {
@@ -441,7 +518,7 @@ export default function OnlineBotGame() {
         setShowWinDialog(true);
 
         // Record match result
-        await recordMatchResult(2);
+        await recordMatchResult(2, gameState);
 
         confetti({
           particleCount: 150,
@@ -470,7 +547,7 @@ export default function OnlineBotGame() {
           setShowWinDialog(true);
 
           // Record match result
-          await recordMatchResult(2);
+          await recordMatchResult(2, gameState);
 
           confetti({
             particleCount: 150,
@@ -534,7 +611,7 @@ export default function OnlineBotGame() {
       setGameState(newState);
 
       // Record match result
-      await recordMatchResult(gameWinner);
+      await recordMatchResult(gameWinner, newState);
 
       confetti({
         particleCount: 150,
@@ -583,7 +660,7 @@ export default function OnlineBotGame() {
         setShowWinDialog(true);
 
         // Record match result
-        await recordMatchResult(1);
+        await recordMatchResult(1, gameState);
 
         confetti({
           particleCount: 150,
@@ -610,7 +687,7 @@ export default function OnlineBotGame() {
           setShowWinDialog(true);
 
           // Record match result
-          await recordMatchResult(1);
+          await recordMatchResult(1, gameState);
 
           confetti({
             particleCount: 150,
@@ -670,7 +747,7 @@ export default function OnlineBotGame() {
       setGameState(newState);
 
       // Record match result
-      await recordMatchResult(gameWinner);
+      await recordMatchResult(gameWinner, newState);
 
       confetti({
         particleCount: 150,
@@ -779,7 +856,7 @@ export default function OnlineBotGame() {
           <div className="flex items-center justify-center">
             <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">
               <div 
-                className="grid w-fit bg-background/30 p-2 rounded-lg"
+                className="grid bg-background/30 p-2 rounded-lg"
                 style={{ 
                   gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                   gap: `${gap}px`

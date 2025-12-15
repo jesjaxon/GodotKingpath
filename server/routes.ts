@@ -228,7 +228,7 @@ export async function registerRoutes(
       const newProfile = await db.insert(playerProfiles).values({
         deviceId,
         playerName: defaultName,
-        rating: 1000,
+        rating: 500,
         gamesPlayed: 0,
         gamesWon: 0
       }).returning();
@@ -266,7 +266,7 @@ export async function registerRoutes(
     const updated = await db.update(playerProfiles)
       .set({
         playerName: newName,
-        rating: 1000,
+        rating: 500,
         gamesPlayed: 0,
         gamesWon: 0,
         updatedAt: sql`now()`
@@ -304,15 +304,15 @@ export async function registerRoutes(
       return res.status(404).json({ error: 'Player profile not found' });
     }
 
-    let player2Rating = 1000;
+    let player2Rating = 500;
     if (isBot) {
       // Use provided bot rating
-      player2Rating = botRating || 1000;
+      player2Rating = botRating || 500;
     } else if (player2Id) {
       const player2Profile = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.id, player2Id))
         .limit(1);
-      player2Rating = player2Profile[0]?.rating || 1000;
+      player2Rating = player2Profile[0]?.rating || 500;
     }
 
     const player1Rating = player1Profile[0].rating;

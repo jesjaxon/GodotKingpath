@@ -180,24 +180,24 @@ class MatchmakingQueue {
   }
 
   private getDifficultyFromRating(rating: number): string {
-    if (rating >= 1800) return 'Grandmaster';
-    if (rating >= 1600) return 'Expert';
-    if (rating >= 1300) return 'Hard';
-    if (rating >= 1000) return 'Medium';
-    if (rating >= 700) return 'Easy';
+    if (rating >= 1300) return 'Grandmaster';
+    if (rating >= 1100) return 'Expert';
+    if (rating >= 800) return 'Hard';
+    if (rating >= 500) return 'Medium';
+    if (rating >= 300) return 'Easy';
     return 'Beginner';
   }
 
   private getBotRatingFromDifficulty(difficulty: string): number {
     const ratings = {
-      'Beginner': 500,
-      'Easy': 800,
-      'Medium': 1100,
-      'Hard': 1400,
-      'Expert': 1700,
-      'Grandmaster': 2000
+      'Beginner': 200,
+      'Easy': 400,
+      'Medium': 600,
+      'Hard': 900,
+      'Expert': 1200,
+      'Grandmaster': 1500
     };
-    return ratings[difficulty as keyof typeof ratings] || 1100;
+    return ratings[difficulty as keyof typeof ratings] || 600;
   }
 }
 

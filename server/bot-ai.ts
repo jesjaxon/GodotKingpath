@@ -13,7 +13,7 @@ export class BotAI {
   private thinkTimeMs: number;
   private rating: number;
 
-  constructor(difficulty: string = 'Medium', rating: number = 1000) {
+  constructor(difficulty: string = 'Medium', rating: number = 500) {
     this.difficulty = difficulty;
     this.rating = rating;
     this.thinkTimeMs = this.getThinkTime(rating);
@@ -21,9 +21,9 @@ export class BotAI {
 
   private getThinkTime(rating: number): number {
     // Higher rated bots think longer (more strategic)
-    if (rating >= 1600) return 1500; // Expert level
-    if (rating >= 1300) return 1200; // Hard level
-    if (rating >= 1000) return 900;  // Medium level
+    if (rating >= 1100) return 1500; // Expert level
+    if (rating >= 800) return 1200; // Hard level
+    if (rating >= 500) return 900;  // Medium level
     return 600; // Easy level
   }
 
@@ -66,13 +66,13 @@ export class BotAI {
     }
 
     // Choose move based on rating/difficulty
-    if (this.rating >= 1600) {
+    if (this.rating >= 1100) {
       return this.makeStockfishLevelMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted, gameMode);
-    } else if (this.rating >= 1300) {
+    } else if (this.rating >= 800) {
       return this.makeExpertMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted, gameMode);
-    } else if (this.rating >= 1000) {
+    } else if (this.rating >= 500) {
       return this.makeHardMove(validMoves, board, currentPos, opponentPos, opponentConverted, ownConverted, gameMode);
-    } else if (this.rating >= 700) {
+    } else if (this.rating >= 300) {
       return this.makeMediumMove(validMoves, opponentPos, opponentConverted, ownConverted);
     } else {
       return this.makeRandomMove(validMoves);

@@ -34,7 +34,7 @@ export const playerProfiles = pgTable("player_profiles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   deviceId: text("device_id").notNull().unique(), // Browser fingerprint or localStorage ID
   playerName: text("player_name"), // Optional, can be set later
-  rating: integer("rating").notNull().default(1000), // ELO-style rating
+  rating: integer("rating").notNull().default(500), // ELO-style rating
   gamesPlayed: integer("games_played").notNull().default(0),
   gamesWon: integer("games_won").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`now()`),

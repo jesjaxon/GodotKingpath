@@ -43,7 +43,7 @@ interface GameState {
 }
 
 // ELO calculation constants
-const BASE_ELO = 1000;
+const BASE_ELO = 500;
 const K_FACTOR = 32;
 
 // Function to calculate ELO rating change

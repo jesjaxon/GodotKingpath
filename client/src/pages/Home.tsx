@@ -137,6 +137,28 @@ export default function Home() {
                 Manage Account
               </Button>
             </div>
+            <div className="border-t border-primary/20 pt-4 mt-4">
+              <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
+              <div className="space-y-2">
+                <Button 
+                  onClick={async () => {
+                    try {
+                      const response = await fetch('/api/bots/profiles');
+                      const data = await response.json();
+                      console.log('Bot Profiles:', data);
+                      alert(`Bot Profiles loaded (${data.length} bots)\nCheck console for details`);
+                    } catch (error) {
+                      console.error('Error loading bot profiles:', error);
+                    }
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  🤖 Bot Tools
+                </Button>
+              </div>
+            </div>
             <div className="space-y-2">
               <label className="text-sm font-medium text-accent">Sound Effects</label>
               <div className="flex items-center justify-between">

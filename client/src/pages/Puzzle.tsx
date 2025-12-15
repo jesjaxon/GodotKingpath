@@ -738,6 +738,23 @@ export default function Puzzle() {
                 >
                   Create Custom Puzzle
                 </Button>
+                <Button 
+                  onClick={async () => {
+                    try {
+                      const response = await fetch('/api/bots/profiles');
+                      const data = await response.json();
+                      console.log('Bot Profiles:', data);
+                      alert(`Bot Profiles loaded (${data.length} bots)\nCheck console for details`);
+                    } catch (error) {
+                      console.error('Error loading bot profiles:', error);
+                    }
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  🤖 Bot Tools
+                </Button>
               </div>
             </div>
           </div>

@@ -66,8 +66,6 @@ export default function Account() {
   const [showInbox, setShowInbox] = useState(false);
   const [messageContent, setMessageContent] = useState('');
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
-  const [botProfiles, setBotProfiles] = useState<any[]>([]);
-  const [showBotTools, setShowBotTools] = useState(false);
 
   useEffect(() => {
     const deviceId = getDeviceId();
@@ -111,16 +109,6 @@ export default function Account() {
       }
     }
 
-    async function loadBotProfiles() {
-      try {
-        const response = await fetch('/api/bots/profiles');
-        const data = await response.json();
-        setBotProfiles(data);
-      } catch (error) {
-        console.error('Error loading bot profiles:', error);
-      }
-    }
-
     loadProfile();
     loadRecentMatches();
     loadFriends();
@@ -128,7 +116,6 @@ export default function Account() {
     loadDailyScores();
     loadInbox();
     loadUnreadCount();
-    loadBotProfiles();
   }, []);
 
   const loadRecentMatches = async () => {
@@ -492,91 +479,6 @@ export default function Account() {
               <span className="text-sm text-accent">Win Rate</span>
             </div>
             <div className="text-3xl font-bold text-primary">{winRate}%</div>
-          </Card>
-
-          {/* Bot Tools */}
-          <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-primary flex items-center gap-2">
-                🤖 Bot Tools
-              </h2>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowBotTools(!showBotTools)}
-                className="border-primary/50 text-primary hover:bg-primary/10"
-              >
-                {showBotTools ? 'Hide' : 'Show'}
-              </Button>
-            </div>
-
-            {showBotTools && (
-              <div className="space-y-3 max-h-96 overflow-y-auto">
-                {botProfiles.length === 0 ? (
-                  <p className="text-sm text-accent text-center py-4">No bot profiles found</p>
-                ) : (
-                  botProfiles.map((bot) => (
-                    <Card key={bot.id} className="p-4 bg-background/30 border-primary/20">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">🤖</span>
-                          <div>
-                            <h3 className="font-bold text-primary">{bot.playerName}</h3>
-                            <p className="text-xs text-accent">Level {bot.deviceId?.replace('bot_level_', '') || '?'}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-sm font-bold text-primary">Rating: {bot.rating}</div>
-                          <div className="text-xs text-accent">
-                            {bot.gamesPlayed} games • {bot.gamesWon}W-{bot.gamesPlayed - bot.gamesWon}L
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Win rate bar */}
-                      <div className="mt-2">
-                        <div className="flex justify-between text-xs text-accent mb-1">
-                          <span>Win Rate</span>
-                          <span>
-                            {bot.gamesPlayed > 0 
-                              ? `${Math.round((bot.gamesWon / bot.gamesPlayed) * 100)}%`
-                              : '0%'}
-                          </span>
-                        </div>
-                        <div className="w-full bg-background/50 rounded-full h-2">
-                          <div
-                            className="bg-green-500 h-2 rounded-full transition-all"
-                            style={{
-                              width: bot.gamesPlayed > 0 
-                                ? `${(bot.gamesWon / bot.gamesPlayed) * 100}%`
-                                : '0%'
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Strength indicator */}
-                      <div className="mt-3 flex items-center gap-2">
-                        <span className="text-xs text-accent">Strength:</span>
-                        <div className="flex gap-1">
-                          {Array.from({ length: 10 }).map((_, i) => {
-                            const level = parseInt(bot.deviceId?.replace('bot_level_', '') || '0');
-                            return (
-                              <div
-                                key={i}
-                                className={`w-2 h-3 rounded-sm ${
-                                  i < level ? 'bg-yellow-500' : 'bg-background/50'
-                                }`}
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </Card>
-                  ))
-                )}
-              </div>
-            )}
           </Card>
 
           {/* Recent Matches */}

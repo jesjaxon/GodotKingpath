@@ -12,7 +12,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -26,7 +26,7 @@ import generatedBg from '@assets/generated_images/subtle_dark_royal_background_p
 import { ChessPiece } from '@/components/game/ChessPiece';
 
 type Player = 1 | 2;
-type GameMode = 'conquest' | 'hardcore';
+type GameMode = 'conquest' | 'hardcore' | 'casual';
 
 interface GameState {
   board: BoardState;
@@ -240,6 +240,8 @@ export default function OnlineBotGame() {
   const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
   const [winner, setWinner] = useState<Player | null>(null);
   const [showWinDialog, setShowWinDialog] = useState(false);
+  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
   const [isBotThinking, setIsBotThinking] = useState(false);
   const [opponentName] = useState(() => {
     const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
@@ -431,7 +433,7 @@ export default function OnlineBotGame() {
     const botAbility = gameState.player2Ability;
     const opponentPos = gameState.player1Pos;
     const opponentAbility = gameState.player1Ability;
-    
+
     // Get valid moves - in casual mode, tile capture is NOT allowed
     const validMovesArray = getValidMovesForPlayer(
       gameState.board,
@@ -508,13 +510,13 @@ export default function OnlineBotGame() {
           { ...gameState, player2Pos: move },
           move
         );
-        
+
         const isDangerous = opponentMoves.some(oppMove => {
           if (oppMove.row === move.row && oppMove.col === move.col) return true;
           const oppPath = getPath(opponentPos, oppMove, opponentAbility);
           return oppPath.some(pos => pos.row === move.row && pos.col === move.col);
         });
-        
+
         if (isDangerous) {
           score -= 1000; // Heavily penalize dangerous moves
         }
@@ -1010,6 +1012,45 @@ export default function OnlineBotGame() {
         </div>
       </div>
 
+      {/* Player Profile Dialog */}
+      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <User className="w-5 h-5" />
+              {selectedPlayer?.profile.playerName}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedPlayer && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Rating</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.profile.rating}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Games</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.profile.gamesPlayed}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Wins</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.profile.gamesWon}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Win Rate</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {selectedPlayer.profile.gamesPlayed > 0 
+                      ? Math.round((selectedPlayer.profile.gamesWon / selectedPlayer.profile.gamesPlayed) * 100)
+                      : 0}%
+                  </div>
+                </Card>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Win Dialog */}
       <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
@@ -1018,7 +1059,7 @@ export default function OnlineBotGame() {
               {winner === 1 ? 'You Win!' : `${opponentName} Wins!`}
             </DialogTitle>
             <DialogDescription className="text-center pt-4">
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <div className="text-lg">
                   <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
                     {winner === 1 ? 'You' : opponentName}
@@ -1032,16 +1073,105 @@ export default function OnlineBotGame() {
                   {' - '}
                   <span className="text-red-500">{opponentName}: {gameState.player2Converted.size}</span>
                 </div>
+
+                {/* Rating Changes */}
+                <div className="pt-2 border-t border-border/30">
+                  <div className="text-sm font-semibold text-primary mb-2">Rating Changes</div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-blue-500">You:</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-accent">{Math.round(player1Rating - (winner === 1 ? calculateEloChange(player1Rating, player2Rating, true) : calculateEloChange(player1Rating, player2Rating, false)))}</span>
+                        <span className={cn("text-sm font-bold", winner === 1 ? "text-green-500" : "text-red-500")}>
+                          {winner === 1 ? '+' : ''}{Math.round(winner === 1 ? calculateEloChange(player1Rating, player2Rating, true) : calculateEloChange(player1Rating, player2Rating, false))}
+                        </span>
+                        <span className="text-sm text-primary">→ {Math.round(player1Rating)}</span>
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <button
+                        onClick={async () => {
+                          // Get bot profile ID from match settings
+                          const settingsStr = localStorage.getItem('matchGameSettings');
+                          if (settingsStr) {
+                            try {
+                              const settings = JSON.parse(settingsStr);
+                              if (settings.botProfileId) {
+                                const response = await fetch(`/api/player/public/${settings.botProfileId}`);
+                                const data = await response.json();
+                                setSelectedPlayer(data);
+                                setShowPlayerProfile(true);
+                              }
+                            } catch (e) {
+                              console.error('Failed to load bot profile:', e);
+                            }
+                          }
+                        }}
+                        className="text-sm text-red-500 hover:underline cursor-pointer"
+                      >
+                        {opponentName}:
+                      </button>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-accent">{Math.round(player2Rating - (winner === 2 ? calculateEloChange(player2Rating, player1Rating, true) : calculateEloChange(player2Rating, player1Rating, false)))}</span>
+                        <span className={cn("text-sm font-bold", winner === 2 ? "text-green-500" : "text-red-500")}>
+                          {winner === 2 ? '+' : ''}{Math.round(winner === 2 ? calculateEloChange(player2Rating, player1Rating, true) : calculateEloChange(player2Rating, player1Rating, false))}
+                        </span>
+                        <span className="text-sm text-primary">→ {Math.round(player2Rating)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="sm:justify-center gap-2">
-            <Button onClick={startNewGame} className="bg-primary text-primary-foreground">
-              Play Again
-            </Button>
-            <Button onClick={() => setLocation('/two-player')} variant="outline">
-              Back to Menu
+          <DialogFooter className="flex flex-col gap-2">
+            <div className="flex gap-2 w-full">
+              <Button onClick={startNewGame} className="flex-1 bg-primary text-primary-foreground">
+                Rematch
+              </Button>
+              <Button onClick={() => setLocation('/two-player')} variant="outline" className="flex-1">
+                Back to Menu
+              </Button>
+            </div>
+            <Button
+              onClick={async () => {
+                try {
+                  const deviceId = localStorage.getItem('deviceId');
+                  const profileResponse = await fetch('/api/player/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId })
+                  });
+                  const myProfile = await profileResponse.json();
+
+                  // Get bot profile ID from match settings
+                  const settingsStr = localStorage.getItem('matchGameSettings');
+                  if (settingsStr) {
+                    const settings = JSON.parse(settingsStr);
+                    if (settings.botProfileId) {
+                      const response = await fetch('/api/friends/request', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          requesterId: myProfile.id,
+                          addresseeId: settings.botProfileId
+                        })
+                      });
+                      if (response.ok) {
+                        alert('Friend request sent!');
+                      }
+                    }
+                  }
+                } catch (error) {
+                  console.error('Error sending friend request:', error);
+                }
+              }}
+              variant="outline"
+              className="w-full border-primary/50 text-primary hover:bg-primary/10"
+            >
+              <Users className="w-4 h-4 mr-2" />
+              Add as Friend
             </Button>
           </DialogFooter>
         </DialogContent>

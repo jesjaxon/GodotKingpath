@@ -3,7 +3,7 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords, Users, Search, UserPlus, Check, X, Calendar } from 'lucide-react';
+import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords, Users, Search, UserPlus, Check, X, Calendar, Mail, Send } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
@@ -61,6 +61,11 @@ export default function Account() {
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [selectedPlayer, setSelectedPlayer] = useState<any | null>(null);
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
+  const [inbox, setInbox] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showInbox, setShowInbox] = useState(false);
+  const [messageContent, setMessageContent] = useState('');
+  const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -90,6 +95,12 @@ export default function Account() {
         
         // Load friend requests
         loadFriendRequests(data.id);
+
+        // Load inbox
+        loadInbox(data.id);
+
+        // Load unread count
+        loadUnreadCount(data.id);
       } catch (error) {
         console.error('Error loading profile:', error);
       } finally {
@@ -221,6 +232,66 @@ export default function Account() {
     }
   };
 
+  const loadInbox = async (playerId: string) => {
+    try {
+      const response = await fetch(`/api/player/${playerId}/inbox`);
+      const data = await response.json();
+      setInbox(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error loading inbox:', error);
+      setInbox([]);
+    }
+  };
+
+  const loadUnreadCount = async (playerId: string) => {
+    try {
+      const response = await fetch(`/api/player/${playerId}/unread-count`);
+      const data = await response.json();
+      setUnreadCount(data.count || 0);
+    } catch (error) {
+      console.error('Error loading unread count:', error);
+    }
+  };
+
+  const sendMessage = async (receiverId: string, content: string) => {
+    if (!content.trim() || !profile) return;
+
+    try {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderId: profile.id,
+          receiverId,
+          content: content.trim()
+        })
+      });
+
+      if (response.ok) {
+        setMessageContent('');
+        alert('Message sent!');
+        setMessagingPlayerId(null);
+      } else {
+        alert('Failed to send message');
+      }
+    } catch (error) {
+      console.error('Error sending message:', error);
+      alert('Failed to send message');
+    }
+  };
+
+  const markAsRead = async (messageId: string) => {
+    try {
+      await fetch(`/api/messages/${messageId}/read`, { method: 'PUT' });
+      if (profile) {
+        loadInbox(profile.id);
+        loadUnreadCount(profile.id);
+      }
+    } catch (error) {
+      console.error('Error marking message as read:', error);
+    }
+  };
+
   const viewPlayerProfile = async (playerId: string) => {
     try {
       const response = await fetch(`/api/player/public/${playerId}`);
@@ -293,6 +364,19 @@ export default function Account() {
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
+          </Button>
+          <Button
+            onClick={() => setShowInbox(true)}
+            variant="outline"
+            className="border-primary/50 text-primary hover:bg-primary/10 relative"
+          >
+            <Mail className="w-4 h-4 mr-2" />
+            Inbox
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
           </Button>
         </div>
 
@@ -580,9 +664,23 @@ export default function Account() {
       <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
         <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-primary flex items-center gap-2">
-              <User className="w-5 h-5" />
-              {selectedPlayer?.profile.playerName}
+            <DialogTitle className="text-primary flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5" />
+                {selectedPlayer?.profile.playerName}
+              </div>
+              <Button
+                onClick={() => {
+                  setMessagingPlayerId(selectedPlayer?.profile.id);
+                  setShowPlayerProfile(false);
+                }}
+                size="sm"
+                variant="outline"
+                className="border-primary/50 text-primary hover:bg-primary/10"
+              >
+                <Send className="w-4 h-4 mr-2" />
+                Message
+              </Button>
             </DialogTitle>
           </DialogHeader>
           {selectedPlayer && (
@@ -651,6 +749,94 @@ export default function Account() {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Inbox Dialog */}
+      <Dialog open={showInbox} onOpenChange={setShowInbox}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <Mail className="w-5 h-5" />
+              Inbox ({inbox.length})
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            {inbox.length === 0 ? (
+              <p className="text-center text-accent py-8">No messages yet</p>
+            ) : (
+              inbox.map((msg) => (
+                <Card 
+                  key={msg.id} 
+                  className={`p-3 cursor-pointer ${msg.isRead ? 'bg-background/30 border-primary/20' : 'bg-primary/10 border-primary/40'}`}
+                  onClick={() => markAsRead(msg.id)}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="font-semibold text-primary flex items-center gap-2">
+                      {msg.sender?.playerName || 'Unknown'}
+                      {!msg.isRead && <span className="w-2 h-2 bg-red-500 rounded-full" />}
+                    </div>
+                    <span className="text-xs text-accent">
+                      {new Date(msg.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <p className="text-sm text-accent">{msg.content}</p>
+                  <Button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMessagingPlayerId(msg.senderId);
+                      setShowInbox(false);
+                    }}
+                    size="sm"
+                    variant="ghost"
+                    className="mt-2 text-primary hover:text-primary/80"
+                  >
+                    Reply
+                  </Button>
+                </Card>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Message Compose Dialog */}
+      <Dialog open={!!messagingPlayerId} onOpenChange={() => setMessagingPlayerId(null)}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-primary">Send Message</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <textarea
+              value={messageContent}
+              onChange={(e) => setMessageContent(e.target.value)}
+              placeholder="Type your message..."
+              className="w-full min-h-[120px] p-3 bg-background/50 border border-primary/30 rounded-lg text-primary resize-none"
+              maxLength={500}
+            />
+            <div className="flex justify-between items-center">
+              <span className="text-xs text-accent">{messageContent.length}/500</span>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => {
+                    setMessagingPlayerId(null);
+                    setMessageContent('');
+                  }}
+                  variant="outline"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => messagingPlayerId && sendMessage(messagingPlayerId, messageContent)}
+                  disabled={!messageContent.trim()}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Send className="w-4 h-4 mr-2" />
+                  Send
+                </Button>
+              </div>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -13,7 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, WifiOff, Copy, CheckCircle, X } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, WifiOff, Copy, CheckCircle, X, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -178,7 +178,9 @@ export default function TwoPlayer() {
   const [joinCode, setJoinCode] = useState('');
   const [isHost, setIsHost] = useState(false);
   const [opponentConnected, setOpponentConnected] = useState(false);
-  const [myPlayerNumber, setMyPlayerNumber] = useState<Player | null>(null);
+  const [myPlayerNumber, setMyPlayerNumber] = useState<number>(1);
+  const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
+  const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
@@ -188,7 +190,6 @@ export default function TwoPlayer() {
   const [gameStartTime, setGameStartTime] = useState(Date.now());
 
   // Reconnection state
-  const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [reconnectionTimer, setReconnectionTimer] = useState(0);
   const reconnectionIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
   const reconnectionTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
@@ -322,6 +323,7 @@ export default function TwoPlayer() {
       setIsHost(false);
       setMyPlayerNumber(2);
       setOpponentConnected(true);
+      setOpponentProfileId(data.opponentProfileId || null);
 
       // Clear the URL parameters to prevent re-joining on refresh
       const url = new URL(window.location.href);
@@ -367,6 +369,7 @@ export default function TwoPlayer() {
       setMyPlayerNumber(data.isHost ? 1 : 2);
       setIsOnline(true);
       setOpponentConnected(true);
+      setOpponentProfileId(data.opponentProfileId || null);
 
       // Store room state
       if (data.isHost) {
@@ -974,6 +977,12 @@ export default function TwoPlayer() {
     }
   };
 
+  const handleRematch = () => {
+    setShowWinDialog(false);
+    setWinner(null);
+    startNewGame(gameMode); // Restart with the same game mode
+  };
+
   const handleGameEnd = async (winnerPlayer: Player) => {
     setWinner(winnerPlayer);
     setShowWinDialog(true);
@@ -1493,13 +1502,56 @@ export default function TwoPlayer() {
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="sm:justify-center gap-2">
-            <Button onClick={() => handleGameEnd(winner as Player)} className="bg-primary text-primary-foreground">
-              Play Again
-            </Button>
-            <Button onClick={() => setLocation('/')} variant="outline">
-              Back to Menu
-            </Button>
+          <DialogFooter className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <Button
+                onClick={handleRematch}
+                className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Rematch
+              </Button>
+              <Button
+                onClick={() => setLocation('/')}
+                variant="outline"
+                className="flex-1"
+              >
+                Menu
+              </Button>
+            </div>
+            {isOnline && opponentProfileId && (
+              <Button
+                onClick={async () => {
+                  try {
+                    const deviceId = localStorage.getItem('deviceId');
+                    const profileResponse = await fetch('/api/player/profile', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ deviceId })
+                    });
+                    const myProfile = await profileResponse.json();
+
+                    const response = await fetch('/api/friends/request', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        requesterId: myProfile.id,
+                        addresseeId: opponentProfileId
+                      })
+                    });
+                    if (response.ok) {
+                      alert('Friend request sent!');
+                    }
+                  } catch (error) {
+                    console.error('Error sending friend request:', error);
+                  }
+                }}
+                variant="outline"
+                className="w-full border-primary/50 text-primary hover:bg-primary/10"
+              >
+                <UserPlus className="w-4 h-4 mr-2" />
+                Add Opponent as Friend
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

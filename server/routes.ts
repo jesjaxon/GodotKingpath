@@ -601,5 +601,38 @@ export async function registerRoutes(
     res.json(enrichedRequests);
   });
 
+  // Send a message to a friend
+  app.post("/api/messages", async (req, res) => {
+    const { senderId, receiverId, content } = req.body;
+
+    if (!senderId || !receiverId || !content) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    const message = await db.insert(messages).values({
+      senderId,
+      receiverId,
+      content,
+      sentAt: sql`now()`
+    }).returning();
+
+    res.json(message[0]);
+  });
+
+  // Get messages between two players (inbox)
+  app.get("/api/messages/:playerId", async (req, res) => {
+    const { playerId } = req.params;
+
+    const messages = await db.select()
+      .from(messages)
+      .where(or(
+        eq(messages.senderId, playerId),
+        eq(messages.receiverId, playerId)
+      ))
+      .orderBy(asc(messages.sentAt));
+
+    res.json(messages);
+  });
+
   return httpServer;
 }

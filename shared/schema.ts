@@ -75,6 +75,15 @@ export const friendships = pgTable("friendships", {
   updatedAt: text("updated_at").notNull().default(sql`now()`),
 });
 
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  senderId: varchar("sender_id").notNull(),
+  receiverId: varchar("receiver_id").notNull(),
+  content: text("content").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
 export const levels = pgTable("levels", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull().unique(),
@@ -134,6 +143,11 @@ export const insertFriendshipSchema = createInsertSchema(friendships).omit({
   updatedAt: true,
 });
 
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
@@ -150,3 +164,5 @@ export type InsertDailyScore = z.infer<typeof insertDailyScoreSchema>;
 export type DailyScore = typeof dailyScores.$inferSelect;
 export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
 export type Friendship = typeof friendships.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;

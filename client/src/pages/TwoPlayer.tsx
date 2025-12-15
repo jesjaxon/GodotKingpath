@@ -185,6 +185,7 @@ export default function TwoPlayer() {
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
+  const [gameStartTime, setGameStartTime] = useState(Date.now());
 
   // Reconnection state
   const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
@@ -416,7 +417,7 @@ export default function TwoPlayer() {
       // Handle winner state (including hardcore mode instant wins)
       if (receivedWinner && !winner) {
         console.log('✅ Host declared winner:', receivedWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
-        
+
         // Set winner state immediately
         setTimeout(() => {
           setWinner(receivedWinner);
@@ -457,7 +458,7 @@ export default function TwoPlayer() {
       // If guest sent a winner or we detected hardcore win, process it IMMEDIATELY
       if (gameWinner && !winner) {
         console.log('✅ Winner declared:', gameWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
-        
+
         // Set winner state immediately
         setTimeout(() => {
           setWinner(gameWinner);
@@ -572,8 +573,6 @@ export default function TwoPlayer() {
 
 
 
-
-
   const startNewGame = (selectedMode: GameMode) => {
     const board = generateSymmetricalBoard(gridSize);
     const newState: TwoPlayerState = {
@@ -594,7 +593,6 @@ export default function TwoPlayer() {
     setGameMode(selectedMode);
     setWinner(null);
     setShowWinDialog(false);
-    setShowRulesDialog(false);
 
     // Reset reconnection state
     setOpponentTemporarilyDisconnected(false);
@@ -953,7 +951,7 @@ export default function TwoPlayer() {
     // In online mode, sync the move with winner info
     if (isOnline && roomId && opponentConnected) {
       const isHardcoreWin = currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath);
-      
+
       if (isHost) {
         // Host syncs full state to guest after their move with winner
         console.log('Host syncing state after move, winner:', gameWinner, 'hardcore win:', isHardcoreWin);
@@ -975,6 +973,58 @@ export default function TwoPlayer() {
       }
     }
   };
+
+  const handleGameEnd = async (winnerPlayer: Player) => {
+    setWinner(winnerPlayer);
+    setShowWinDialog(true);
+
+    // Record match result for online PvP matches
+    if (isOnline && roomId && gameState) {
+      try {
+        const deviceId = localStorage.getItem('deviceId');
+        if (!deviceId) {
+          console.error('No device ID found');
+          return;
+        }
+
+        // Get player profile to get the profile ID
+        const profileResponse = await fetch('/api/player/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId })
+        });
+        const profile = await profileResponse.json();
+
+        // Record the match result
+        const response = await fetch('/api/match/result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            player1Id: profile.id,
+            player2Id: null, // We don't have opponent's profile ID in PvP
+            isBot: false,
+            winnerId: winnerPlayer === myPlayerNumber ? profile.id : null,
+            gameMode: gameState.gameMode,
+            movesPlayed: gameState.player1Moves + gameState.player2Moves,
+            durationSeconds: Math.floor((Date.now() - gameStartTime) / 1000)
+          })
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          console.log('Match result recorded:', result);
+        }
+      } catch (error) {
+        console.error('Failed to record match result:', error);
+      }
+    }
+
+    // If online and host, sync to guest
+    if (isOnline && isHost && roomId && opponentConnected) {
+      syncGameState(gameState, winnerPlayer);
+    }
+  };
+
 
   if (!gameState) {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
@@ -1444,7 +1494,7 @@ export default function TwoPlayer() {
           </DialogHeader>
 
           <DialogFooter className="sm:justify-center gap-2">
-            <Button onClick={() => startNewGame(gameMode)} className="bg-primary text-primary-foreground">
+            <Button onClick={() => handleGameEnd(winner as Player)} className="bg-primary text-primary-foreground">
               Play Again
             </Button>
             <Button onClick={() => setLocation('/')} variant="outline">

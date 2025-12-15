@@ -619,19 +619,70 @@ export async function registerRoutes(
     res.json(message[0]);
   });
 
-  // Get messages between two players (inbox)
-  app.get("/api/messages/:playerId", async (req, res) => {
+  // Get inbox messages for a player
+  app.get("/api/player/:playerId/inbox", async (req, res) => {
     const { playerId } = req.params;
 
-    const messages = await db.select()
-      .from(messages)
-      .where(or(
-        eq(messages.senderId, playerId),
-        eq(messages.receiverId, playerId)
-      ))
-      .orderBy(asc(messages.sentAt));
+    try {
+      const inbox = await db.select({
+        id: messages.id,
+        senderId: messages.senderId,
+        receiverId: messages.receiverId,
+        content: messages.content,
+        isRead: messages.isRead,
+        createdAt: messages.createdAt,
+        sender: {
+          id: playerProfiles.id,
+          playerName: playerProfiles.playerName,
+          rating: playerProfiles.rating
+        }
+      })
+        .from(messages)
+        .leftJoin(playerProfiles, eq(messages.senderId, playerProfiles.id))
+        .where(eq(messages.receiverId, playerId))
+        .orderBy(desc(messages.createdAt));
 
-    res.json(messages);
+      res.json(inbox);
+    } catch (error) {
+      console.error('Error loading inbox:', error);
+      res.json([]);
+    }
+  });
+
+  // Get unread message count
+  app.get("/api/player/:playerId/unread-count", async (req, res) => {
+    const { playerId } = req.params;
+
+    try {
+      const result = await db.select({ count: sql<number>`count(*)` })
+        .from(messages)
+        .where(and(
+          eq(messages.receiverId, playerId),
+          eq(messages.isRead, false)
+        ));
+
+      res.json({ count: result[0]?.count || 0 });
+    } catch (error) {
+      console.error('Error loading unread count:', error);
+      res.json({ count: 0 });
+    }
+  });
+
+  // Mark message as read
+  app.put("/api/messages/:messageId/read", async (req, res) => {
+    const { messageId } = req.params;
+
+    try {
+      const updated = await db.update(messages)
+        .set({ isRead: true })
+        .where(eq(messages.id, messageId))
+        .returning();
+
+      res.json(updated[0]);
+    } catch (error) {
+      console.error('Error marking message as read:', error);
+      res.status(500).json({ error: 'Failed to mark message as read' });
+    }
   });
 
   return httpServer;

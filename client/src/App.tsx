@@ -32,11 +32,11 @@ function Router() {
       return <OnlineMultiplayer />;
     case '/account':
       return <Account />;
-    case '/create-puzzle':
+    case '/puzzle-creator':
       return <PuzzleCreator />;
-    case '/mode-4x4':
+    case '/game-mode-4x4':
       return <GameMode4x4 />;
-    case '/mode-6x6':
+    case '/game-mode-6x6':
       return <GameMode6x6 />;
     case '/online-bot-game':
       return <OnlineBotGame />;

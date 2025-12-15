@@ -685,5 +685,20 @@ export async function registerRoutes(
     }
   });
 
+  // Get all bot profiles
+  app.get("/api/bots/profiles", async (req, res) => {
+    try {
+      const bots = await db.select()
+        .from(playerProfiles)
+        .where(like(playerProfiles.deviceId, 'bot_level_%'))
+        .orderBy(asc(playerProfiles.deviceId));
+
+      res.json(bots);
+    } catch (error) {
+      console.error('Error fetching bot profiles:', error);
+      res.status(500).json({ error: 'Failed to fetch bot profiles' });
+    }
+  });
+
   return httpServer;
 }

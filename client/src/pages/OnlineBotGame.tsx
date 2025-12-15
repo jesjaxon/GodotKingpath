@@ -42,6 +42,58 @@ interface GameState {
   gameMode: GameMode;
 }
 
+// ELO calculation constants
+const BASE_ELO = 1000;
+const K_FACTOR = 32;
+
+// Function to calculate ELO rating change
+function calculateEloChange(playerRating: number, opponentRating: number, won: boolean): number {
+  const expectedScore = 1 / (1 + Math.pow(10, (opponentRating - playerRating) / 400));
+  const score = won ? 1 : 0;
+  return K_FACTOR * (score - expectedScore);
+}
+
+// Function to simulate fetching player ratings (replace with actual API call)
+async function fetchPlayerRatings(): Promise<{ player1Rating: number, player2Rating: number }> {
+  // In a real application, fetch these from your backend
+  // For now, we'll use placeholder values or potentially store them in local state/storage
+  const storedPlayer1Rating = localStorage.getItem('player1Rating');
+  const storedPlayer2Rating = localStorage.getItem('player2Rating');
+
+  const player1Rating = storedPlayer1Rating ? parseInt(storedPlayer1Rating, 10) : BASE_ELO;
+  const player2Rating = storedPlayer2Rating ? parseInt(storedPlayer2Rating, 10) : BASE_ELO;
+
+  return { player1Rating, player2Rating };
+}
+
+// Function to simulate saving player ratings (replace with actual API call)
+async function savePlayerRatings(player1Rating: number, player2Rating: number): Promise<void> {
+  // In a real application, save these to your backend
+  localStorage.setItem('player1Rating', player1Rating.toString());
+  localStorage.setItem('player2Rating', player2Rating.toString());
+  console.log(`Ratings saved: Player 1 - ${player1Rating}, Player 2 - ${player2Rating}`);
+}
+
+// Function to record match result and update ELO ratings
+async function recordMatchResult(winner: Player): Promise<void> {
+  const { player1Rating, player2Rating } = await fetchPlayerRatings();
+  
+  let newPlayer1Rating = player1Rating;
+  let newPlayer2Rating = player2Rating;
+
+  if (winner === 1) {
+    const change = calculateEloChange(player1Rating, player2Rating, true);
+    newPlayer1Rating += change;
+    newPlayer2Rating -= change; // Opponent loses points
+  } else if (winner === 2) {
+    const change = calculateEloChange(player2Rating, player1Rating, true);
+    newPlayer2Rating += change;
+    newPlayer1Rating -= change; // Opponent loses points
+  }
+
+  await savePlayerRatings(newPlayer1Rating, newPlayer2Rating);
+}
+
 function generateSymmetricalBoard(size: number = 8): BoardState {
   const board: BoardState = [];
   const pieceTypes: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
@@ -155,6 +207,8 @@ export default function OnlineBotGame() {
   });
   const [isConnected] = useState(true);
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
+  const [player1Rating, setPlayer1Rating] = useState(BASE_ELO);
+  const [player2Rating, setPlayer2Rating] = useState(BASE_ELO);
 
   // Get game settings from URL params or localStorage and start game with correct mode
   useEffect(() => {
@@ -178,6 +232,14 @@ export default function OnlineBotGame() {
         console.error('Failed to parse game settings:', e);
       }
     }
+
+    // Fetch and set initial ratings
+    const fetchAndSetRatings = async () => {
+      const { player1Rating: p1, player2Rating: p2 } = await fetchPlayerRatings();
+      setPlayer1Rating(p1);
+      setPlayer2Rating(p2);
+    };
+    fetchAndSetRatings();
 
     // Start game with the correct mode
     const board = generateSymmetricalBoard(8);
@@ -271,7 +333,7 @@ export default function OnlineBotGame() {
     }
   }, [gameState?.currentPlayer, winner]);
 
-  const makeBotMove = () => {
+  const makeBotMove = async () => {
     if (!gameState || winner || gameState.currentPlayer !== 2) {
       setIsBotThinking(false);
       return;
@@ -360,23 +422,26 @@ export default function OnlineBotGame() {
     const currentAbility = botAbility;
 
     const isHardcoreMode = gameState.gameMode === 'hardcore';
-    
+
     // HARDCORE MODE: Check king capture and end immediately
     if (isHardcoreMode) {
       // Check if landing directly on opponent king
       const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
-      
+
       if (isDirectKingCapture) {
         console.log('💀 HARDCORE MODE: Bot landed on player king - INSTANT WIN!');
-        
+
         setGameState({
           ...gameState,
           player2Pos: to,
           currentPlayer: 2,
         });
-        
+
         setWinner(2);
         setShowWinDialog(true);
+
+        // Record match result
+        await recordMatchResult(2);
 
         confetti({
           particleCount: 150,
@@ -384,7 +449,7 @@ export default function OnlineBotGame() {
           origin: { y: 0.6 },
           colors: ['#ef4444', '#f87171', '#fca5a5']
         });
-        
+
         setIsBotThinking(false);
         return;
       }
@@ -394,15 +459,18 @@ export default function OnlineBotGame() {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           console.log('💀 HARDCORE MODE: Bot path crossed player king - INSTANT WIN!');
-          
+
           setGameState({
             ...gameState,
             player2Pos: to,
             currentPlayer: 2,
           });
-          
+
           setWinner(2);
           setShowWinDialog(true);
+
+          // Record match result
+          await recordMatchResult(2);
 
           confetti({
             particleCount: 150,
@@ -410,7 +478,7 @@ export default function OnlineBotGame() {
             origin: { y: 0.6 },
             colors: ['#ef4444', '#f87171', '#fca5a5']
           });
-          
+
           setIsBotThinking(false);
           return;
         }
@@ -465,6 +533,9 @@ export default function OnlineBotGame() {
       setShowWinDialog(true);
       setGameState(newState);
 
+      // Record match result
+      await recordMatchResult(gameWinner);
+
       confetti({
         particleCount: 150,
         spread: 70,
@@ -478,7 +549,7 @@ export default function OnlineBotGame() {
     setIsBotThinking(false);
   };
 
-  const handleMove = (to: Position) => {
+  const handleMove = async (to: Position) => {
     if (!gameState || winner || gameState.currentPlayer !== 1) return;
 
     const currentPlayer = gameState.currentPlayer;
@@ -498,18 +569,21 @@ export default function OnlineBotGame() {
     if (isHardcoreMode) {
       // Check if landing directly on opponent king
       const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
-      
+
       if (isDirectKingCapture) {
         console.log('💀 HARDCORE MODE: Player landed on bot king - INSTANT WIN!');
-        
+
         setGameState({
           ...gameState,
           player1Pos: to,
           currentPlayer: 1,
         });
-        
+
         setWinner(1);
         setShowWinDialog(true);
+
+        // Record match result
+        await recordMatchResult(1);
 
         confetti({
           particleCount: 150,
@@ -525,15 +599,18 @@ export default function OnlineBotGame() {
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
           console.log('💀 HARDCORE MODE: Player path crossed bot king - INSTANT WIN!');
-          
+
           setGameState({
             ...gameState,
             player1Pos: to,
             currentPlayer: 1,
           });
-          
+
           setWinner(1);
           setShowWinDialog(true);
+
+          // Record match result
+          await recordMatchResult(1);
 
           confetti({
             particleCount: 150,
@@ -591,6 +668,9 @@ export default function OnlineBotGame() {
       setWinner(gameWinner);
       setShowWinDialog(true);
       setGameState(newState);
+
+      // Record match result
+      await recordMatchResult(gameWinner);
 
       confetti({
         particleCount: 150,
@@ -674,7 +754,7 @@ export default function OnlineBotGame() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Rating:</span>
-                <span className="font-bold text-red-500">1000</span>
+                <span className="font-bold text-red-500">{Math.round(player2Rating)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
@@ -764,7 +844,7 @@ export default function OnlineBotGame() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Rating:</span>
-                <span className="font-bold text-blue-500">1000</span>
+                <span className="font-bold text-blue-500">{Math.round(player1Rating)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>

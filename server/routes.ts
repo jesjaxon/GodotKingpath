@@ -288,6 +288,7 @@ export async function registerRoutes(
       player1Id,
       player2Id,
       isBot,
+      botRating,
       winnerId,
       gameMode,
       movesPlayed,
@@ -299,31 +300,42 @@ export async function registerRoutes(
       .where(eq(playerProfiles.id, player1Id))
       .limit(1);
 
+    if (player1Profile.length === 0) {
+      return res.status(404).json({ error: 'Player profile not found' });
+    }
+
     let player2Rating = 1000;
-    if (!isBot && player2Id) {
+    if (isBot) {
+      // Use provided bot rating
+      player2Rating = botRating || 1000;
+    } else if (player2Id) {
       const player2Profile = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.id, player2Id))
         .limit(1);
       player2Rating = player2Profile[0]?.rating || 1000;
     }
 
-    const player1Rating = player1Profile[0]?.rating || 1000;
+    const player1Rating = player1Profile[0].rating;
 
-    // Calculate ELO changes
+    // Calculate ELO changes with proper rating differential
     const K = 32; // K-factor
     const expected1 = 1 / (1 + Math.pow(10, (player2Rating - player1Rating) / 400));
     const expected2 = 1 / (1 + Math.pow(10, (player1Rating - player2Rating) / 400));
 
     const score1 = winnerId === player1Id ? 1 : (winnerId ? 0 : 0.5);
-    const score2 = winnerId === player2Id ? 1 : (winnerId ? 0 : 0.5);
+    const score2 = isBot ? (winnerId === player1Id ? 0 : 1) : (winnerId === player2Id ? 1 : (winnerId ? 0 : 0.5));
 
     const ratingChange1 = Math.round(K * (score1 - expected1));
-    const ratingChange2 = Math.round(K * (score2 - expected2));
+    const ratingChange2 = isBot ? 0 : Math.round(K * (score2 - expected2));
+
+    console.log(`📊 Rating calculation: Player ${player1Rating} vs ${isBot ? 'Bot' : 'Player'} ${player2Rating}`);
+    console.log(`📊 Expected: ${expected1.toFixed(3)} | Actual: ${score1} | Change: ${ratingChange1 > 0 ? '+' : ''}${ratingChange1}`);
 
     // Update player 1 rating
+    const newRating = Math.max(100, player1Rating + ratingChange1); // Min rating 100
     await db.update(playerProfiles)
       .set({
-        rating: Math.max(0, player1Rating + ratingChange1),
+        rating: newRating,
         gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
         gamesWon: winnerId === player1Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
         updatedAt: sql`now()`
@@ -334,7 +346,7 @@ export async function registerRoutes(
     if (!isBot && player2Id) {
       await db.update(playerProfiles)
         .set({
-          rating: Math.max(0, player2Rating + ratingChange2),
+          rating: Math.max(100, player2Rating + ratingChange2),
           gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
           gamesWon: winnerId === player2Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
           updatedAt: sql`now()`
@@ -349,7 +361,7 @@ export async function registerRoutes(
       isBot,
       winnerId: winnerId || null,
       player1Rating,
-      player2Rating: isBot ? player2Rating : null,
+      player2Rating: player2Rating,
       player1RatingChange: ratingChange1,
       player2RatingChange: isBot ? null : ratingChange2,
       gameMode,
@@ -360,7 +372,8 @@ export async function registerRoutes(
     res.json({
       success: true,
       ratingChange1,
-      ratingChange2: isBot ? null : ratingChange2
+      ratingChange2: isBot ? null : ratingChange2,
+      newRating: newRating
     });
   });
 

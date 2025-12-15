@@ -6,23 +6,25 @@ export interface BotMove {
   to: Position;
 }
 
+type GameMode = 'conquest' | 'hardcore' | 'casual';
+
 export class BotAI {
   private difficulty: string;
   private thinkTimeMs: number;
+  private rating: number;
 
-  constructor(difficulty: string = 'Medium') {
+  constructor(difficulty: string = 'Medium', rating: number = 1000) {
     this.difficulty = difficulty;
-    this.thinkTimeMs = this.getThinkTime(difficulty);
+    this.rating = rating;
+    this.thinkTimeMs = this.getThinkTime(rating);
   }
 
-  private getThinkTime(difficulty: string): number {
-    const times = {
-      'Easy': 500,
-      'Medium': 1000,
-      'Hard': 1500,
-      'Expert': 2000
-    };
-    return times[difficulty as keyof typeof times] || 1000;
+  private getThinkTime(rating: number): number {
+    // Higher rated bots think longer (more strategic)
+    if (rating >= 1600) return 1500; // Expert level
+    if (rating >= 1300) return 1200; // Hard level
+    if (rating >= 1000) return 900;  // Medium level
+    return 600; // Easy level
   }
 
   async calculateMove(
@@ -33,29 +35,47 @@ export class BotAI {
     player: 1 | 2,
     gridSize: number,
     opponentConverted: Set<string>,
-    ownConverted: Set<string>
+    ownConverted: Set<string>,
+    gameMode: GameMode = 'conquest'
   ): Promise<Position> {
     // Simulate "thinking" time
     await new Promise(resolve => setTimeout(resolve, this.thinkTimeMs));
 
-    const validMoves = this.getValidMoves(board, currentPos, currentAbility, player, gridSize);
+    const validMoves = this.getValidMoves(board, currentPos, currentAbility, player, gridSize, opponentPos, gameMode);
     
     if (validMoves.length === 0) {
       return currentPos; // No valid moves
     }
 
-    // Choose move based on difficulty
-    switch (this.difficulty) {
-      case 'Easy':
-        return this.makeRandomMove(validMoves);
-      case 'Medium':
-        return this.makeMediumMove(validMoves, opponentPos, opponentConverted, ownConverted);
-      case 'Hard':
-        return this.makeHardMove(validMoves, board, currentPos, opponentPos, opponentConverted, ownConverted);
-      case 'Expert':
-        return this.makeExpertMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted);
-      default:
-        return this.makeRandomMove(validMoves);
+    // HARDCORE MODE: Prioritize king capture above all else
+    if (gameMode === 'hardcore') {
+      const kingCaptureMoves = validMoves.filter(move => {
+        // Check direct king position
+        if (move.row === opponentPos.row && move.col === opponentPos.col) return true;
+        
+        // Check if path crosses king
+        const path = getPath(currentPos, move, currentAbility);
+        return path.some(pos => pos.row === opponentPos.row && pos.col === opponentPos.col);
+      });
+
+      if (kingCaptureMoves.length > 0) {
+        console.log('🤖 Bot found king capture opportunity in hardcore mode!');
+        // Always take king capture in hardcore mode
+        return kingCaptureMoves[0];
+      }
+    }
+
+    // Choose move based on rating/difficulty
+    if (this.rating >= 1600) {
+      return this.makeStockfishLevelMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted, gameMode);
+    } else if (this.rating >= 1300) {
+      return this.makeExpertMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted, gameMode);
+    } else if (this.rating >= 1000) {
+      return this.makeHardMove(validMoves, board, currentPos, opponentPos, opponentConverted, ownConverted, gameMode);
+    } else if (this.rating >= 700) {
+      return this.makeMediumMove(validMoves, opponentPos, opponentConverted, ownConverted);
+    } else {
+      return this.makeRandomMove(validMoves);
     }
   }
 
@@ -64,7 +84,9 @@ export class BotAI {
     pos: Position,
     ability: PieceType,
     player: 1 | 2,
-    gridSize: number
+    gridSize: number,
+    opponentPos?: Position,
+    gameMode: GameMode = 'conquest'
   ): Position[] {
     const moves: Position[] = [];
     const size = board.length;
@@ -76,6 +98,23 @@ export class BotAI {
         }
       }
     }
+
+    // HARDCORE MODE: Add opponent king position if reachable via path
+    if (gameMode === 'hardcore' && opponentPos) {
+      for (const move of moves) {
+        const path = getPath(pos, move, ability);
+        for (const pathPos of path) {
+          if (pathPos.row === opponentPos.row && pathPos.col === opponentPos.col) {
+            // King is in path - add king position as valid move
+            if (!moves.some(m => m.row === opponentPos.row && m.col === opponentPos.col)) {
+              moves.push(opponentPos);
+            }
+            break;
+          }
+        }
+      }
+    }
+
     return moves;
   }
 
@@ -157,16 +196,98 @@ export class BotAI {
     currentAbility: PieceType,
     opponentPos: Position,
     opponentConverted: Set<string>,
-    ownConverted: Set<string>
+    ownConverted: Set<string>,
+    gameMode: GameMode
   ): Position {
     const scoredMoves = validMoves.map(move => ({
       move,
-      score: this.scoreMove(move, board, currentPos, opponentPos, opponentConverted, ownConverted) +
-             this.evaluateAbilityGain(board[move.row][move.col].type)
+      score: this.scoreMove(move, board, currentPos, opponentPos, opponentConverted, ownConverted, gameMode) +
+             this.evaluateAbilityGain(board[move.row][move.col].type) +
+             this.evaluatePositionalAdvantage(move, board, opponentPos)
     }));
 
     scoredMoves.sort((a, b) => b.score - a.score);
     return scoredMoves[0].move;
+  }
+
+  private makeStockfishLevelMove(
+    validMoves: Position[],
+    board: BoardState,
+    currentPos: Position,
+    currentAbility: PieceType,
+    opponentPos: Position,
+    opponentConverted: Set<string>,
+    ownConverted: Set<string>,
+    gameMode: GameMode
+  ): Position {
+    // Stockfish-level: Multi-depth analysis with tactical patterns
+    const scoredMoves = validMoves.map(move => {
+      let score = 0;
+      
+      // Base tactical score
+      score += this.scoreMove(move, board, currentPos, opponentPos, opponentConverted, ownConverted, gameMode) * 2;
+      
+      // Ability gain
+      score += this.evaluateAbilityGain(board[move.row][move.col].type) * 1.5;
+      
+      // Positional advantage
+      score += this.evaluatePositionalAdvantage(move, board, opponentPos) * 2;
+      
+      // Path efficiency - maximize tiles converted per move
+      const path = getPath(currentPos, move, currentAbility);
+      score += path.length * 3;
+      
+      // Tempo - aggressive play to limit opponent options
+      const distToOpponent = Math.abs(move.row - opponentPos.row) + Math.abs(move.col - opponentPos.col);
+      score += Math.max(0, 15 - distToOpponent * 1.5);
+      
+      // Control key squares (center and corners)
+      const centerRow = board.length / 2;
+      const centerCol = board[0].length / 2;
+      const isCorner = (move.row === 0 || move.row === board.length - 1) && 
+                       (move.col === 0 || move.col === board[0].length - 1);
+      const isCenterArea = Math.abs(move.row - centerRow) <= 2 && Math.abs(move.col - centerCol) <= 2;
+      
+      if (isCorner && !ownConverted.has(`${move.row},${move.col}`)) score += 8;
+      if (isCenterArea) score += 5;
+      
+      // Tactical pattern: Fork (move that threatens multiple opponent tiles)
+      let threatenedTiles = 0;
+      const nextMoves = this.getValidMoves(board, move, board[move.row][move.col].type, 2, board.length);
+      for (const nextMove of nextMoves) {
+        const key = `${nextMove.row},${nextMove.col}`;
+        if (opponentConverted.has(key)) threatenedTiles++;
+      }
+      score += threatenedTiles * 4;
+      
+      return { move, score };
+    });
+
+    scoredMoves.sort((a, b) => b.score - a.score);
+    
+    // Small randomness even at stockfish level (top 3 moves)
+    const topMoves = scoredMoves.slice(0, Math.min(3, scoredMoves.length));
+    return topMoves[Math.floor(Math.random() * topMoves.length)].move;
+  }
+
+  private evaluatePositionalAdvantage(move: Position, board: BoardState, opponentPos: Position): number {
+    let score = 0;
+    const size = board.length;
+    
+    // Control of files and ranks
+    let fileControl = 0;
+    let rankControl = 0;
+    for (let i = 0; i < size; i++) {
+      if (i === move.row) rankControl++;
+      if (i === move.col) fileControl++;
+    }
+    score += (fileControl + rankControl) * 0.5;
+    
+    // Outpost positions (advanced squares safe from opponent)
+    const isOutpost = move.row < size / 2 && move.col > 1 && move.col < size - 2;
+    if (isOutpost) score += 6;
+    
+    return score;
   }
 
   private scoreMove(
@@ -175,10 +296,17 @@ export class BotAI {
     currentPos: Position,
     opponentPos: Position,
     opponentConverted: Set<string>,
-    ownConverted: Set<string>
+    ownConverted: Set<string>,
+    gameMode: GameMode = 'conquest'
   ): number {
     let score = 0;
     const key = `${move.row},${move.col}`;
+
+    // HARDCORE MODE: Heavily prioritize moves toward opponent king
+    if (gameMode === 'hardcore') {
+      const distToKing = Math.abs(move.row - opponentPos.row) + Math.abs(move.col - opponentPos.col);
+      score += Math.max(0, 25 - distToKing * 2); // Strong king-hunting behavior
+    }
 
     // Capture opponent tiles (+10 points)
     if (opponentConverted.has(key)) {
@@ -190,11 +318,11 @@ export class BotAI {
       score += 5;
     }
 
-    // Distance to opponent (closer is better, +0-3 points)
+    // Distance to opponent (closer is better)
     const distToOpponent = Math.abs(move.row - opponentPos.row) + Math.abs(move.col - opponentPos.col);
     score += Math.max(0, 10 - distToOpponent);
 
-    // Prefer center of board (+0-2 points)
+    // Prefer center of board
     const centerRow = board.length / 2;
     const centerCol = board[0].length / 2;
     const distToCenter = Math.abs(move.row - centerRow) + Math.abs(move.col - centerCol);

@@ -129,13 +129,24 @@ class MatchmakingQueue {
 
     this.removeFromQueue(player.playerId);
 
-    // Use custom difficulty or determine based on player rating
-    const botDifficulty = customDifficulty || this.calculateBotDifficulty(player.rating);
+    // Use custom difficulty or match bot rating to player rating (±100 points)
+    let botRating: number;
+    let botDifficulty: string;
+
+    if (customDifficulty) {
+      botRating = this.getBotRatingFromDifficulty(customDifficulty);
+      botDifficulty = customDifficulty;
+    } else {
+      // Match bot rating close to player rating for fair matches
+      const variance = Math.random() * 200 - 100; // ±100 rating variance
+      botRating = Math.round(player.rating + variance);
+      botRating = Math.max(400, Math.min(2200, botRating)); // Clamp between 400-2200
+      botDifficulty = this.getDifficultyFromRating(botRating);
+    }
 
     // Generate bot name in AnonymousXXXX format
     const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
     const botName = `Anonymous${randomNum}`;
-    const botRating = this.getBotRating(botDifficulty);
 
     // Import gameRoomManager to create actual room
     const { gameRoomManager } = await import('./game-rooms');
@@ -143,7 +154,7 @@ class MatchmakingQueue {
     // Create room with player as host
     const roomId = await gameRoomManager.createRoom(player.socket);
     
-    console.log(`🤖 Bot match: ${player.playerName} vs ${botName} (${botDifficulty}, mode: ${gameSettings?.gameMode || 'conquest'}) in room ${roomId}`);
+    console.log(`🤖 Bot match: ${player.playerName} (${player.rating}) vs ${botName} (${botRating}, ${botDifficulty}, mode: ${gameSettings?.gameMode || 'conquest'}) in room ${roomId}`);
 
     // Wait a bit for room to be fully set up
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -168,19 +179,25 @@ class MatchmakingQueue {
     }
   }
 
-  private calculateBotDifficulty(playerRating: number): string {
-    // Always return skill level 2 (Medium) for auto-matched bots
-    return 'Medium';
+  private getDifficultyFromRating(rating: number): string {
+    if (rating >= 1800) return 'Grandmaster';
+    if (rating >= 1600) return 'Expert';
+    if (rating >= 1300) return 'Hard';
+    if (rating >= 1000) return 'Medium';
+    if (rating >= 700) return 'Easy';
+    return 'Beginner';
   }
 
-  private getBotRating(difficulty: string): number {
+  private getBotRatingFromDifficulty(difficulty: string): number {
     const ratings = {
-      'Easy': 600,
-      'Medium': 1000,
+      'Beginner': 500,
+      'Easy': 800,
+      'Medium': 1100,
       'Hard': 1400,
-      'Expert': 1800
+      'Expert': 1700,
+      'Grandmaster': 2000
     };
-    return ratings[difficulty as keyof typeof ratings] || 1000;
+    return ratings[difficulty as keyof typeof ratings] || 1100;
   }
 }
 

@@ -378,7 +378,7 @@ export default function OnlineBotGame() {
   }, [gameState?.gameMode, currentGameMode]); // Re-setup if game mode changes
 
   useEffect(() => {
-    if (!gameState || winner === null) {
+    if (!gameState || winner !== null) {
       setValidMoves([]);
       return;
     }
@@ -407,7 +407,7 @@ export default function OnlineBotGame() {
       });
     }
 
-    let moveSet = moves.map(m => `${m.row},${m.col}`);
+    const moveSet: string[] = moves.map(m => `${m.row},${m.col}`);
 
     // HARDCORE MODE: Check if ANY move's path crosses the opponent king
     if (gameState.gameMode === 'hardcore') {

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
 import { generateLevelName, calculateDifficulty } from "./level-names";
 import { db } from "./db";
-import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory, dailyScores, friendships } from "../shared/schema";
+import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory, dailyScores, friendships, messages } from "../shared/schema";
 import { eq, desc, asc, and, sql, or, like } from "drizzle-orm";
 
 export async function registerRoutes(

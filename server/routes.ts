@@ -430,6 +430,55 @@ export async function registerRoutes(
     res.json(updated[0]);
   });
 
+  // Reset bot profile
+  app.post("/api/bots/profile/:botId/reset", async (req, res) => {
+    const { botId } = req.params;
+
+    const botProfile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.id, botId))
+      .limit(1);
+
+    if (botProfile.length === 0) {
+      return res.status(404).json({ error: 'Bot not found' });
+    }
+
+    // Extract level from deviceId (e.g., bot_level_3 -> 3)
+    const levelMatch = botProfile[0].deviceId.match(/bot_level_(\d+)/);
+    if (!levelMatch) {
+      return res.status(400).json({ error: 'Invalid bot deviceId' });
+    }
+    const level = parseInt(levelMatch[1]);
+
+    // Base ratings for each level
+    const baseRatings = [200, 400, 600, 700, 700, 800, 1000, 1200, 1400, 1600];
+    const baseRating = baseRatings[level - 1] || 500;
+
+    // Generate new anonymous name
+    const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+    const newName = `Anonymous${randomNum}`;
+
+    // Reset bot stats
+    const updated = await db.update(playerProfiles)
+      .set({
+        playerName: newName,
+        rating: baseRating,
+        gamesPlayed: 0,
+        gamesWon: 0,
+        updatedAt: sql`now()`
+      })
+      .where(eq(playerProfiles.id, botId))
+      .returning();
+
+    // Delete all match history for this bot
+    await db.delete(matchHistory)
+      .where(or(
+        eq(matchHistory.player1Id, botId),
+        eq(matchHistory.player2Id, botId)
+      ));
+
+    res.json(updated[0]);
+  });
+
 
   // Record match result
   app.post("/api/match/result", async (req, res) => {

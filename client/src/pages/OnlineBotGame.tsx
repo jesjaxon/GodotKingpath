@@ -860,7 +860,25 @@ export default function OnlineBotGame() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-500 mb-2">
+            <h2 
+              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                const settingsStr = localStorage.getItem('matchGameSettings');
+                if (settingsStr) {
+                  try {
+                    const settings = JSON.parse(settingsStr);
+                    if (settings.botProfileId) {
+                      const response = await fetch(`/api/player/public/${settings.botProfileId}`);
+                      const data = await response.json();
+                      setSelectedPlayer(data);
+                      setShowPlayerProfile(true);
+                    }
+                  } catch (e) {
+                    console.error('Failed to load bot profile:', e);
+                  }
+                }
+              }}
+            >
               {opponentName}
             </h2>
             <div className="space-y-2 text-sm">
@@ -1069,13 +1087,14 @@ export default function OnlineBotGame() {
                                 const data = await response.json();
                                 setSelectedPlayer(data);
                                 setShowPlayerProfile(true);
+                                setShowWinDialog(false);
                               }
                             } catch (e) {
                               console.error('Failed to load bot profile:', e);
                             }
                           }
                         }}
-                        className="text-sm text-red-500 hover:underline cursor-pointer"
+                        className="text-sm text-red-500 hover:underline cursor-pointer font-semibold"
                       >
                         {opponentName}:
                       </button>

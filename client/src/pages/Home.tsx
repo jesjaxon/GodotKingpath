@@ -427,49 +427,57 @@ export default function Home() {
                   </div>
                 </div>
 
+                {/* Recent Matches */}
                 {selectedBot.recentMatches && selectedBot.recentMatches.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-bold text-primary mb-2">Recent Matches</h3>
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {selectedBot.recentMatches.map((match: any) => (
-                        <Card key={match.id} className="p-3 bg-background/50 border-border/30">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <div className="text-sm font-bold">
-                                {match.winnerId === selectedBot.id ? (
-                                  <span className="text-green-500">Victory</span>
-                                ) : match.winnerId ? (
-                                  <span className="text-red-500">Defeat</span>
-                                ) : (
-                                  <span className="text-yellow-500">Draw</span>
-                                )}
-                              </div>
-                              <div className="text-xs text-accent">
-                                {match.gameMode} • {match.movesPlayed} moves • {Math.round(match.durationSeconds / 60)}m
-                              </div>
+                    <h3 className="text-sm font-semibold text-primary mb-2">Recent Matches</h3>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {selectedBot.recentMatches.slice(0, 10).map((match: Match) => {
+                        const isWin = match.winnerId === selectedBot.id;
+                        const isDraw = !match.winnerId;
+                        return (
+                          <Card key={match.id} className="p-2 bg-background/30 border-primary/20">
+                            <div className="flex justify-between text-sm">
+                              <span className={isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}>
+                                {isWin ? 'Win' : isDraw ? 'Draw' : 'Loss'}
+                              </span>
+                              <span className="text-accent capitalize">{match.gameMode}</span>
                             </div>
-                            <div className="text-right">
-                              <div className="text-sm text-accent">
-                                Rating: {match.player1Id === selectedBot.id ? match.player1Rating : match.player2Rating}
-                              </div>
-                              <div className={`text-sm font-bold ${
-                                (match.player1Id === selectedBot.id ? match.player1RatingChange : match.player2RatingChange) >= 0 
-                                  ? 'text-green-500' 
-                                  : 'text-red-500'
-                              }`}>
-                                {(match.player1Id === selectedBot.id ? match.player1RatingChange : match.player2RatingChange) >= 0 ? '+' : ''}
-                                {match.player1Id === selectedBot.id ? match.player1RatingChange : match.player2RatingChange}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-xs text-accent mt-2">
-                            {new Date(match.createdAt).toLocaleString()}
-                          </div>
-                        </Card>
-                      ))}
+                          </Card>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
+
+                {/* Reset Bot Button */}
+                <div className="pt-4 border-t border-primary/30">
+                  <Button
+                    onClick={async () => {
+                      if (!confirm(`Reset ${selectedBot.playerName}? This will reset stats, name, and match history.`)) {
+                        return;
+                      }
+                      try {
+                        const response = await fetch(`/api/bots/profile/${selectedBot.id}/reset`, {
+                          method: 'POST'
+                        });
+                        if (response.ok) {
+                          const updated = await response.json();
+                          alert(`Bot reset! New name: ${updated.playerName}`);
+                          setSelectedBot(null);
+                          loadBotProfiles();
+                        }
+                      } catch (error) {
+                        console.error('Error resetting bot:', error);
+                        alert('Failed to reset bot');
+                      }
+                    }}
+                    variant="outline"
+                    className="w-full border-red-500/50 text-red-500 hover:bg-red-500/10"
+                  >
+                    Reset Bot Profile
+                  </Button>
+                </div>
               </div>
             </>
           )}

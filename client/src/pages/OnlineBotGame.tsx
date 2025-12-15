@@ -40,6 +40,14 @@ interface GameState {
   player1Converted: Set<string>;
   player2Converted: Set<string>;
   gameMode: GameMode;
+  player1Rating?: number;
+  player2Rating?: number;
+  ratingChange?: number;
+  currentOpponent?: {
+    name: string;
+    rating: number;
+    isBot?: boolean;
+  };
 }
 
 // ELO calculation constants
@@ -237,7 +245,6 @@ export default function OnlineBotGame() {
   const [, setLocation] = useLocation();
   const [gridSize, setGridSize] = useState(8);
   const [gameState, setGameState] = useState<GameState | null>(null);
-  const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
   const [winner, setWinner] = useState<Player | null>(null);
   const [showWinDialog, setShowWinDialog] = useState(false);
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
@@ -251,6 +258,10 @@ export default function OnlineBotGame() {
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
   const [player1Rating, setPlayer1Rating] = useState(BASE_ELO);
   const [player2Rating, setPlayer2Rating] = useState(BASE_ELO);
+  const [player1TileCount, setPlayer1TileCount] = useState(0);
+  const [player2TileCount, setPlayer2TileCount] = useState(0);
+  const [showGameEnd, setShowGameEnd] = useState(false);
+  const [handlePlayAgain, setHandlePlayAgain] = useState(() => () => {});
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {
@@ -358,10 +369,24 @@ export default function OnlineBotGame() {
     setGameState(newState);
     setWinner(null);
     setShowWinDialog(false);
+    setShowGameEnd(false); // Hide the game end dialog
   };
 
   useEffect(() => {
-    if (!gameState || winner) {
+    if (!gameState) return;
+    setPlayer1TileCount(gameState.player1Converted.size);
+    setPlayer2TileCount(gameState.player2Converted.size);
+  }, [gameState?.player1Converted, gameState?.player2Converted]);
+
+  // Set up handlePlayAgain for rematch functionality
+  useEffect(() => {
+    setHandlePlayAgain(() => () => {
+      startNewGame();
+    });
+  }, [gameState?.gameMode, currentGameMode]); // Re-setup if game mode changes
+
+  useEffect(() => {
+    if (!gameState || winner === null) {
       setValidMoves(new Set());
       return;
     }
@@ -412,7 +437,7 @@ export default function OnlineBotGame() {
   }, [gameState, winner, gridSize]);
 
   useEffect(() => {
-    if (!gameState || winner) return;
+    if (!gameState || winner !== null) return;
 
     if (gameState.currentPlayer === 2) {
       setIsBotThinking(true);
@@ -424,7 +449,7 @@ export default function OnlineBotGame() {
   }, [gameState?.currentPlayer, winner]);
 
   const makeBotMove = async () => {
-    if (!gameState || winner || gameState.currentPlayer !== 2) {
+    if (!gameState || winner !== null || gameState.currentPlayer !== 2) {
       setIsBotThinking(false);
       return;
     }
@@ -662,6 +687,8 @@ export default function OnlineBotGame() {
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
     const p2Score = newState.player2Converted.size;
+    setPlayer1TileCount(p1Score);
+    setPlayer2TileCount(p2Score);
 
     if (p1Score + p2Score >= totalTiles) {
       const gameWinner = p1Score > p2Score ? 1 : 2;
@@ -686,7 +713,7 @@ export default function OnlineBotGame() {
   };
 
   const handleMove = async (to: Position) => {
-    if (!gameState || winner || gameState.currentPlayer !== 1) return;
+    if (!gameState || winner !== null || gameState.currentPlayer !== 1) return;
 
     const currentPlayer = gameState.currentPlayer;
     const currentPos = gameState.player1Pos;
@@ -806,6 +833,8 @@ export default function OnlineBotGame() {
     const totalTiles = gridSize * gridSize;
     const p1Score = player1Converted.size;
     const p2Score = player2Converted.size;
+    setPlayer1TileCount(p1Score);
+    setPlayer2TileCount(p2Score);
 
     if (p1Score + p2Score >= totalTiles) {
       const gameWinner = p1Score > p2Score ? 1 : 2;
@@ -1065,13 +1094,13 @@ export default function OnlineBotGame() {
                     {winner === 1 ? 'You' : opponentName}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
-                    {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
+                    {winner === 1 ? player1TileCount : player2TileCount}
                   </span> tiles
                 </div>
                 <div className="text-sm text-accent">
-                  <span className="text-blue-500">You: {gameState.player1Converted.size}</span>
+                  <span className="text-blue-500">You: {player1TileCount}</span>
                   {' - '}
-                  <span className="text-red-500">{opponentName}: {gameState.player2Converted.size}</span>
+                  <span className="text-red-500">{opponentName}: {player2TileCount}</span>
                 </div>
 
                 {/* Rating Changes */}

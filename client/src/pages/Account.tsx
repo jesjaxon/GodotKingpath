@@ -3,7 +3,8 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords } from 'lucide-react';
+import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords, Users, Search, UserPlus, Check, X, Calendar } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 interface PlayerProfile {
@@ -52,6 +53,14 @@ export default function Account() {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [recentMatches, setRecentMatches] = useState<MatchRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [dailyScores, setDailyScores] = useState<any[]>([]);
+  const [friends, setFriends] = useState<any[]>([]);
+  const [friendRequests, setFriendRequests] = useState<any[]>([]);
+  const [showPlayerSearch, setShowPlayerSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [selectedPlayer, setSelectedPlayer] = useState<any | null>(null);
+  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -71,8 +80,16 @@ export default function Account() {
 
         const data = await response.json();
         setProfile(data);
-        // Default to profile's playerName, which will be AnonymousXXXX for new accounts
         setPlayerName(data.playerName || `Anonymous${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`);
+        
+        // Load daily scores
+        loadDailyScores(data.id);
+        
+        // Load friends
+        loadFriends(data.id);
+        
+        // Load friend requests
+        loadFriendRequests(data.id);
       } catch (error) {
         console.error('Error loading profile:', error);
       } finally {
@@ -82,6 +99,36 @@ export default function Account() {
 
     loadProfile();
   }, []);
+
+  const loadDailyScores = async (playerId: string) => {
+    try {
+      const response = await fetch(`/api/player/${playerId}/daily-scores?limit=5`);
+      const data = await response.json();
+      setDailyScores(data);
+    } catch (error) {
+      console.error('Error loading daily scores:', error);
+    }
+  };
+
+  const loadFriends = async (playerId: string) => {
+    try {
+      const response = await fetch(`/api/player/${playerId}/friends`);
+      const data = await response.json();
+      setFriends(data);
+    } catch (error) {
+      console.error('Error loading friends:', error);
+    }
+  };
+
+  const loadFriendRequests = async (playerId: string) => {
+    try {
+      const response = await fetch(`/api/player/${playerId}/friend-requests`);
+      const data = await response.json();
+      setFriendRequests(data);
+    } catch (error) {
+      console.error('Error loading friend requests:', error);
+    }
+  };
 
   const updatePlayerName = async (deviceId: string, name: string) => {
     await fetch(`/api/player/profile/${deviceId}/name`, {
@@ -115,6 +162,73 @@ export default function Account() {
       setIsEditing(false);
     } catch (error) {
       console.error('Error updating name:', error);
+    }
+  };
+
+  const searchPlayers = async (query: string) => {
+    if (!query.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/players/search?query=${encodeURIComponent(query)}`);
+      const data = await response.json();
+      setSearchResults(data.filter((p: any) => p.id !== profile?.id));
+    } catch (error) {
+      console.error('Error searching players:', error);
+    }
+  };
+
+  const sendFriendRequest = async (addresseeId: string) => {
+    try {
+      const response = await fetch('/api/friends/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requesterId: profile?.id,
+          addresseeId
+        })
+      });
+
+      if (response.ok) {
+        alert('Friend request sent!');
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Failed to send friend request');
+      }
+    } catch (error) {
+      console.error('Error sending friend request:', error);
+    }
+  };
+
+  const respondToFriendRequest = async (friendshipId: string, status: 'accepted' | 'rejected') => {
+    try {
+      const response = await fetch(`/api/friends/${friendshipId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+
+      if (response.ok) {
+        if (profile) {
+          loadFriends(profile.id);
+          loadFriendRequests(profile.id);
+        }
+      }
+    } catch (error) {
+      console.error('Error responding to friend request:', error);
+    }
+  };
+
+  const viewPlayerProfile = async (playerId: string) => {
+    try {
+      const response = await fetch(`/api/player/public/${playerId}`);
+      const data = await response.json();
+      setSelectedPlayer(data);
+      setShowPlayerProfile(true);
+    } catch (error) {
+      console.error('Error loading player profile:', error);
     }
   };
 
@@ -302,6 +416,110 @@ export default function Account() {
             </div>
           )}
 
+          {/* Daily Puzzle Scores */}
+          {dailyScores.length > 0 && (
+            <div className="mt-6 pt-6 border-t border-primary/30">
+              <h2 className="text-xl font-bold text-primary mb-4 flex items-center gap-2">
+                <Calendar className="w-5 h-5" />
+                Best Daily Scores
+              </h2>
+              <div className="space-y-2">
+                {dailyScores.map((score) => (
+                  <Card key={score.id} className="p-3 bg-background/30 border-primary/20">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-accent">{score.dailyDate}</span>
+                      <div className="flex items-center gap-4 text-sm">
+                        <span className="text-primary font-semibold">{score.moves} moves</span>
+                        <span className="text-accent">{score.timeSeconds}s</span>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Friends Section */}
+          <div className="mt-6 pt-6 border-t border-primary/30">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-primary flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                Friends ({friends.length})
+              </h2>
+              <Button
+                onClick={() => setShowPlayerSearch(true)}
+                variant="outline"
+                className="border-primary/50 text-primary hover:bg-primary/10"
+                size="sm"
+              >
+                <Search className="w-4 h-4 mr-2" />
+                Find Players
+              </Button>
+            </div>
+
+            {/* Friend Requests */}
+            {friendRequests.length > 0 && (
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold text-accent mb-2">Friend Requests</h3>
+                <div className="space-y-2">
+                  {friendRequests.map((request) => (
+                    <Card key={request.id} className="p-3 bg-background/30 border-yellow-500/20">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-primary">{request.requester?.playerName}</div>
+                          <div className="text-xs text-accent">Rating: {request.requester?.rating}</div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            onClick={() => respondToFriendRequest(request.id, 'accepted')}
+                            size="sm"
+                            className="bg-green-500/20 border-green-500/50 text-green-500 hover:bg-green-500/30"
+                            variant="outline"
+                          >
+                            <Check className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            onClick={() => respondToFriendRequest(request.id, 'rejected')}
+                            size="sm"
+                            className="bg-red-500/20 border-red-500/50 text-red-500 hover:bg-red-500/30"
+                            variant="outline"
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Friends List */}
+            <div className="space-y-2">
+              {friends.length === 0 ? (
+                <p className="text-sm text-accent text-center py-4">No friends yet. Search for players to add!</p>
+              ) : (
+                friends.map((friend) => (
+                  <Card 
+                    key={friend.id} 
+                    className="p-3 bg-background/30 border-primary/20 cursor-pointer hover:bg-primary/5"
+                    onClick={() => viewPlayerProfile(friend.id)}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="font-semibold text-primary">{friend.playerName}</div>
+                        <div className="text-xs text-accent">
+                          Rating: {friend.rating} • W/L: {friend.gamesWon}/{friend.gamesPlayed - friend.gamesWon}
+                        </div>
+                      </div>
+                      <User className="w-4 h-4 text-primary" />
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+          </div>
+
           {/* Reset Account Button */}
           <div className="mt-6 pt-6 border-t border-primary/30">
             <Button
@@ -314,6 +532,127 @@ export default function Account() {
           </div>
         </Card>
       </div>
+
+      {/* Player Search Dialog */}
+      <Dialog open={showPlayerSearch} onOpenChange={setShowPlayerSearch}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-primary">Search Players</DialogTitle>
+            <DialogDescription>Find players by name to add as friends</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Input
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                searchPlayers(e.target.value);
+              }}
+              placeholder="Search by name..."
+              className="text-primary"
+            />
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {searchResults.map((player) => (
+                <Card key={player.id} className="p-3 bg-background/30 border-primary/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1" onClick={() => viewPlayerProfile(player.id)}>
+                      <div className="font-semibold text-primary cursor-pointer hover:underline">{player.playerName}</div>
+                      <div className="text-xs text-accent">
+                        Rating: {player.rating} • Games: {player.gamesPlayed}
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => sendFriendRequest(player.id)}
+                      size="sm"
+                      variant="outline"
+                      className="border-primary/50 text-primary hover:bg-primary/10"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Player Profile Dialog */}
+      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <User className="w-5 h-5" />
+              {selectedPlayer?.profile.playerName}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedPlayer && (
+            <div className="space-y-4">
+              {/* Stats */}
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Rating</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.profile.rating}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Games</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.profile.gamesPlayed}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Wins</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.profile.gamesWon}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Win Rate</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {selectedPlayer.profile.gamesPlayed > 0 
+                      ? Math.round((selectedPlayer.profile.gamesWon / selectedPlayer.profile.gamesPlayed) * 100)
+                      : 0}%
+                  </div>
+                </Card>
+              </div>
+
+              {/* Daily Scores */}
+              {selectedPlayer.dailyScores?.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-primary mb-2">Recent Daily Scores</h3>
+                  <div className="space-y-2">
+                    {selectedPlayer.dailyScores.map((score: any) => (
+                      <Card key={score.id} className="p-2 bg-background/30 border-primary/20">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-accent">{score.dailyDate}</span>
+                          <span className="text-primary font-semibold">{score.moves} moves • {score.timeSeconds}s</span>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Recent Matches */}
+              {selectedPlayer.recentMatches?.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-primary mb-2">Recent Matches</h3>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {selectedPlayer.recentMatches.slice(0, 5).map((match: any) => {
+                      const isWin = match.winnerId === selectedPlayer.profile.id;
+                      return (
+                        <Card key={match.id} className="p-2 bg-background/30 border-primary/20">
+                          <div className="flex justify-between text-sm">
+                            <span className={isWin ? 'text-green-500' : 'text-red-500'}>
+                              {isWin ? 'Win' : 'Loss'}
+                            </span>
+                            <span className="text-accent">{match.gameMode}</span>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

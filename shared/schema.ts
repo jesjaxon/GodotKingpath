@@ -57,6 +57,24 @@ export const matchHistory = pgTable("match_history", {
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
+export const dailyScores = pgTable("daily_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  playerId: varchar("player_id").notNull(),
+  dailyDate: text("daily_date").notNull(), // YYYY-MM-DD
+  moves: integer("moves").notNull(),
+  timeSeconds: integer("time_seconds").notNull(),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
+export const friendships = pgTable("friendships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requesterId: varchar("requester_id").notNull(),
+  addresseeId: varchar("addressee_id").notNull(),
+  status: text("status").notNull().default("pending"), // pending, accepted, rejected
+  createdAt: text("created_at").notNull().default(sql`now()`),
+  updatedAt: text("updated_at").notNull().default(sql`now()`),
+});
+
 export const levels = pgTable("levels", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull().unique(),
@@ -105,6 +123,17 @@ export const insertMatchHistorySchema = createInsertSchema(matchHistory).omit({
   createdAt: true,
 });
 
+export const insertDailyScoreSchema = createInsertSchema(dailyScores).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFriendshipSchema = createInsertSchema(friendships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
@@ -117,3 +146,7 @@ export type InsertPlayerProfile = z.infer<typeof insertPlayerProfileSchema>;
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
 export type InsertMatchHistory = z.infer<typeof insertMatchHistorySchema>;
 export type MatchHistory = typeof matchHistory.$inferSelect;
+export type InsertDailyScore = z.infer<typeof insertDailyScoreSchema>;
+export type DailyScore = typeof dailyScores.$inferSelect;
+export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
+export type Friendship = typeof friendships.$inferSelect;

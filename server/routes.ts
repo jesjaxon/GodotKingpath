@@ -4,8 +4,8 @@ import { storage } from "./storage";
 import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
 import { generateLevelName, calculateDifficulty } from "./level-names";
 import { db } from "./db";
-import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory } from "../shared/schema";
-import { eq, desc, asc, and, sql } from "drizzle-orm";
+import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory, dailyScores, friendships } from "../shared/schema";
+import { eq, desc, asc, and, sql, or, like } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -399,6 +399,206 @@ export async function registerRoutes(
       profile: profile[0],
       recentMatches
     });
+  });
+
+  // Submit daily score
+  app.post("/api/daily-score", async (req, res) => {
+    const { playerId, dailyDate, moves, timeSeconds } = req.body;
+
+    // Check if already submitted today
+    const existing = await db.select().from(dailyScores)
+      .where(and(
+        eq(dailyScores.playerId, playerId),
+        eq(dailyScores.dailyDate, dailyDate)
+      ))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return res.status(400).json({ error: "Score already submitted for today" });
+    }
+
+    const score = await db.insert(dailyScores).values({
+      playerId,
+      dailyDate,
+      moves,
+      timeSeconds
+    }).returning();
+
+    res.json(score[0]);
+  });
+
+  // Get player's best daily scores
+  app.get("/api/player/:playerId/daily-scores", async (req, res) => {
+    const { playerId } = req.params;
+    const { limit = 10 } = req.query;
+
+    const scores = await db.select().from(dailyScores)
+      .where(eq(dailyScores.playerId, playerId))
+      .orderBy(desc(dailyScores.dailyDate))
+      .limit(Number(limit));
+
+    res.json(scores);
+  });
+
+  // Search players by name
+  app.get("/api/players/search", async (req, res) => {
+    const { query } = req.query;
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ error: "Query required" });
+    }
+
+    const players = await db.select({
+      id: playerProfiles.id,
+      playerName: playerProfiles.playerName,
+      rating: playerProfiles.rating,
+      gamesPlayed: playerProfiles.gamesPlayed,
+      gamesWon: playerProfiles.gamesWon
+    }).from(playerProfiles)
+      .where(like(playerProfiles.playerName, `%${query}%`))
+      .limit(20);
+
+    res.json(players);
+  });
+
+  // Get public profile by ID
+  app.get("/api/player/public/:playerId", async (req, res) => {
+    const { playerId } = req.params;
+
+    const profile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.id, playerId))
+      .limit(1);
+
+    if (profile.length === 0) {
+      return res.status(404).json({ error: "Player not found" });
+    }
+
+    const recentMatches = await db.select().from(matchHistory)
+      .where(eq(matchHistory.player1Id, playerId))
+      .orderBy(desc(matchHistory.createdAt))
+      .limit(10);
+
+    const dailyScoresData = await db.select().from(dailyScores)
+      .where(eq(dailyScores.playerId, playerId))
+      .orderBy(desc(dailyScores.dailyDate))
+      .limit(10);
+
+    res.json({
+      profile: profile[0],
+      recentMatches,
+      dailyScores: dailyScoresData
+    });
+  });
+
+  // Send friend request
+  app.post("/api/friends/request", async (req, res) => {
+    const { requesterId, addresseeId } = req.body;
+
+    if (requesterId === addresseeId) {
+      return res.status(400).json({ error: "Cannot add yourself as friend" });
+    }
+
+    // Check if friendship already exists
+    const existing = await db.select().from(friendships)
+      .where(or(
+        and(eq(friendships.requesterId, requesterId), eq(friendships.addresseeId, addresseeId)),
+        and(eq(friendships.requesterId, addresseeId), eq(friendships.addresseeId, requesterId))
+      ))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return res.status(400).json({ error: "Friend request already exists" });
+    }
+
+    const friendship = await db.insert(friendships).values({
+      requesterId,
+      addresseeId,
+      status: "pending"
+    }).returning();
+
+    res.json(friendship[0]);
+  });
+
+  // Accept/reject friend request
+  app.put("/api/friends/:friendshipId", async (req, res) => {
+    const { friendshipId } = req.params;
+    const { status } = req.body;
+
+    if (!["accepted", "rejected"].includes(status)) {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+
+    const updated = await db.update(friendships)
+      .set({ status, updatedAt: sql`now()` })
+      .where(eq(friendships.id, friendshipId))
+      .returning();
+
+    res.json(updated[0]);
+  });
+
+  // Get friends list
+  app.get("/api/player/:playerId/friends", async (req, res) => {
+    const { playerId } = req.params;
+
+    const friendsList = await db.select().from(friendships)
+      .where(and(
+        or(
+          eq(friendships.requesterId, playerId),
+          eq(friendships.addresseeId, playerId)
+        ),
+        eq(friendships.status, "accepted")
+      ));
+
+    // Get friend profiles
+    const friendIds = friendsList.map(f => 
+      f.requesterId === playerId ? f.addresseeId : f.requesterId
+    );
+
+    if (friendIds.length === 0) {
+      return res.json([]);
+    }
+
+    const friends = await db.select({
+      id: playerProfiles.id,
+      playerName: playerProfiles.playerName,
+      rating: playerProfiles.rating,
+      gamesPlayed: playerProfiles.gamesPlayed,
+      gamesWon: playerProfiles.gamesWon
+    }).from(playerProfiles)
+      .where(sql`${playerProfiles.id} = ANY(ARRAY[${sql.join(friendIds.map(id => sql`${id}`), sql`, `)}])`);
+
+    res.json(friends);
+  });
+
+  // Get pending friend requests
+  app.get("/api/player/:playerId/friend-requests", async (req, res) => {
+    const { playerId } = req.params;
+
+    const requests = await db.select().from(friendships)
+      .where(and(
+        eq(friendships.addresseeId, playerId),
+        eq(friendships.status, "pending")
+      ));
+
+    // Get requester profiles
+    const requesterIds = requests.map(r => r.requesterId);
+
+    if (requesterIds.length === 0) {
+      return res.json([]);
+    }
+
+    const requesters = await db.select({
+      id: playerProfiles.id,
+      playerName: playerProfiles.playerName,
+      rating: playerProfiles.rating
+    }).from(playerProfiles)
+      .where(sql`${playerProfiles.id} = ANY(ARRAY[${sql.join(requesterIds.map(id => sql`${id}`), sql`, `)}])`);
+
+    const enrichedRequests = requests.map(request => ({
+      ...request,
+      requester: requesters.find(r => r.id === request.requesterId)
+    }));
+
+    res.json(enrichedRequests);
   });
 
   return httpServer;

@@ -357,7 +357,10 @@ export default function TwoPlayer() {
         const settings = data.gameSettings || {
           boardSize: 8,
           gameMode: gameMode,
-          kingPosition: 'bottom-right'
+          kingPosition: 'bottom-right',
+          botName: data.opponent.name || 'Anonymous0000',
+          botRating: data.opponent.rating || 500,
+          botProfileId: data.opponent.profileId || null
         };
         localStorage.setItem('matchGameSettings', JSON.stringify(settings));
         setLocation('/match-play-game');

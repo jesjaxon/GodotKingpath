@@ -842,7 +842,7 @@ export default function OnlineBotGame() {
             </div>
             <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
               <Users className="w-6 h-6" />
-              Match Play - You vs{' '}
+              Match Play: You vs{' '}
               <button
                 onClick={async () => {
                   const settingsStr = localStorage.getItem('matchGameSettings');

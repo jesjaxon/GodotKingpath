@@ -573,40 +573,11 @@ export default function OnlineBotGame() {
 
     // HARDCORE MODE: Check king capture and end immediately
     if (isHardcoreMode) {
-      // Check if landing directly on opponent king
-      const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
-
-      if (isDirectKingCapture) {
-        console.log('💀 HARDCORE MODE: Bot landed on player king - INSTANT WIN!');
-
-        setGameState({
-          ...gameState,
-          player2Pos: to,
-          currentPlayer: 2,
-        });
-
-        setWinner(2);
-        setShowWinDialog(true);
-
-        // Record match result
-        await recordMatchResult(2, gameState);
-
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#ef4444', '#f87171', '#fca5a5']
-        });
-
-        setIsBotThinking(false);
-        return;
-      }
-
-      // Check if path crosses opponent king
+      // Check if path crosses opponent king (includes landing on it)
       const path = getPath(from, to, currentAbility);
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          console.log('💀 HARDCORE MODE: Bot path crossed player king - INSTANT WIN!');
+          console.log('💀 HARDCORE MODE: Bot captured player king - INSTANT WIN FOR BOT!');
 
           setGameState({
             ...gameState,
@@ -725,38 +696,11 @@ export default function OnlineBotGame() {
 
     // HARDCORE MODE: Check king capture and end immediately
     if (isHardcoreMode) {
-      // Check if landing directly on opponent king
-      const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
-
-      if (isDirectKingCapture) {
-        console.log('💀 HARDCORE MODE: Player landed on bot king - INSTANT WIN!');
-
-        setGameState({
-          ...gameState,
-          player1Pos: to,
-          currentPlayer: 1,
-        });
-
-        setWinner(1);
-        setShowWinDialog(true);
-
-        // Record match result
-        await recordMatchResult(1, gameState);
-
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#3b82f6', '#60a5fa', '#93c5fd']
-        });
-        return;
-      }
-
-      // Check if path crosses opponent king
+      // Check if path crosses opponent king (includes landing on it)
       const path = getPath(currentPos, to, currentAbility);
       for (const pos of path) {
         if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          console.log('💀 HARDCORE MODE: Player path crossed bot king - INSTANT WIN!');
+          console.log('💀 HARDCORE MODE: Player captured bot king - INSTANT WIN FOR PLAYER!');
 
           setGameState({
             ...gameState,

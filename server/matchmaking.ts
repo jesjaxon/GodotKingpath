@@ -160,18 +160,18 @@ class MatchmakingQueue {
       .limit(1);
 
     if (botProfile.length === 0) {
-      // Create new bot profile
+      // Create new bot profile with anonymous names
       const botNames = [
-        'ChessBot Alpha',
-        'KnightRider',
-        'RookMaster',
-        'BishopBlitz',
-        'QueenSlayer',
-        'PawnStorm',
-        'KingHunter',
-        'GrandMaster AI',
-        'TacticalGenius',
-        'StrategicMind'
+        'Anonymous1001',
+        'Anonymous2002',
+        'Anonymous3003',
+        'Anonymous4004',
+        'Anonymous5005',
+        'Anonymous6006',
+        'Anonymous7007',
+        'Anonymous8008',
+        'Anonymous9009',
+        'Anonymous1010'
       ];
 
       const baseRatings = [200, 400, 600, 700, 800, 1000, 1200, 1400, 1600, 1800];

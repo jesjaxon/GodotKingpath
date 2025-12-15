@@ -127,11 +127,6 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<voi
 
       const result = await matchResult.json();
       console.log("Match result recorded successfully:", result);
-
-      // Update local ratings display
-      if (result.newRating) {
-        setPlayer1Rating(result.newRating);
-      }
     }
   } catch (error) {
     console.error("Failed to record match result:", error);
@@ -412,7 +407,7 @@ export default function OnlineBotGame() {
       });
     }
 
-    const moveSet = moves.map(m => `${m.row},${m.col}`);
+    let moveSet = moves.map(m => `${m.row},${m.col}`);
 
     // HARDCORE MODE: Check if ANY move's path crosses the opponent king
     if (gameState.gameMode === 'hardcore') {
@@ -422,7 +417,10 @@ export default function OnlineBotGame() {
         for (const pathPos of path) {
           if (pathPos.row === opponentPos.row && pathPos.col === opponentPos.col) {
             // This move's path crosses the king - make it valid
-            moveSet.push(`${opponentPos.row},${opponentPos.col}`);
+            const kingKey = `${opponentPos.row},${opponentPos.col}`;
+            if (!moveSet.includes(kingKey)) {
+              moveSet.push(kingKey);
+            }
             console.log('🎯 Hardcore: King position reachable via path through:', move);
             break;
           }

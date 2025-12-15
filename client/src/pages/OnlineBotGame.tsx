@@ -367,8 +367,9 @@ export default function OnlineBotGame() {
     const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
+    const opponentConverted = gameState.currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
 
-    const moves = getValidMovesForPlayer(
+    let moves = getValidMovesForPlayer(
       gameState.board,
       currentPos,
       currentAbility,
@@ -377,6 +378,16 @@ export default function OnlineBotGame() {
       gameState,
       opponentPos
     );
+
+    // CASUAL MODE: Filter out moves that would capture opponent tiles
+    if (gameState.gameMode === 'casual') {
+      moves = moves.filter(move => {
+        const path = getPath(currentPos, move, currentAbility);
+        // Reject move if path crosses any opponent-controlled tile
+        return !path.some(pos => opponentConverted.has(`${pos.row},${pos.col}`));
+      });
+    }
+
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
     // HARDCORE MODE: Check if ANY move's path crosses the opponent king
@@ -419,6 +430,9 @@ export default function OnlineBotGame() {
     const botPos = gameState.player2Pos;
     const botAbility = gameState.player2Ability;
     const opponentPos = gameState.player1Pos;
+    const opponentAbility = gameState.player1Ability;
+    
+    // Get valid moves - in casual mode, tile capture is NOT allowed
     const validMovesArray = getValidMovesForPlayer(
       gameState.board,
       botPos,
@@ -429,9 +443,18 @@ export default function OnlineBotGame() {
       opponentPos
     );
 
-    const availableMoves = validMovesArray.filter(
+    let availableMoves = validMovesArray.filter(
       move => !(move.row === botPos.row && move.col === botPos.col)
     );
+
+    // CASUAL MODE: Filter out moves that would capture opponent tiles
+    if (gameState.gameMode === 'casual') {
+      availableMoves = availableMoves.filter(move => {
+        const path = getPath(botPos, move, botAbility);
+        // Reject move if path crosses any opponent-controlled tile
+        return !path.some(pos => gameState.player1Converted.has(`${pos.row},${pos.col}`));
+      });
+    }
 
     if (availableMoves.length === 0) {
       setIsBotThinking(false);
@@ -449,18 +472,20 @@ export default function OnlineBotGame() {
       let conversionCount = 0;
       path.forEach(pos => {
         const pathKey = `${pos.row},${pos.col}`;
-        if (gameState.player1Converted.has(pathKey)) {
-          conversionCount++; // Capturing opponent tile
+        if (gameState.gameMode !== 'casual' && gameState.player1Converted.has(pathKey)) {
+          conversionCount++; // Capturing opponent tile (not in casual)
         } else if (!gameState.player2Converted.has(pathKey)) {
           conversionCount++; // Capturing neutral tile
         }
       });
 
-      // High priority: capturing opponent tiles (15 points per tile)
-      const opponentTilesInPath = path.filter(pos => 
-        gameState.player1Converted.has(`${pos.row},${pos.col}`)
-      ).length;
-      score += opponentTilesInPath * 15;
+      // High priority: capturing opponent tiles (15 points per tile) - not in casual mode
+      if (gameState.gameMode !== 'casual') {
+        const opponentTilesInPath = path.filter(pos => 
+          gameState.player1Converted.has(`${pos.row},${pos.col}`)
+        ).length;
+        score += opponentTilesInPath * 15;
+      }
 
       // Medium priority: total conversion count (5 points per tile)
       score += conversionCount * 5;
@@ -471,7 +496,31 @@ export default function OnlineBotGame() {
         score += pieceValues[piece] || 0;
       }
 
-      // Bonus for moves that get us closer to player's position (aggressive)
+      // HARDCORE MODE: Avoid king danger
+      if (gameState.gameMode === 'hardcore') {
+        // Check if this move would expose our king to capture
+        const opponentMoves = getValidMovesForPlayer(
+          gameState.board,
+          opponentPos,
+          opponentAbility,
+          1,
+          gridSize,
+          { ...gameState, player2Pos: move },
+          move
+        );
+        
+        const isDangerous = opponentMoves.some(oppMove => {
+          if (oppMove.row === move.row && oppMove.col === move.col) return true;
+          const oppPath = getPath(opponentPos, oppMove, opponentAbility);
+          return oppPath.some(pos => pos.row === move.row && pos.col === move.col);
+        });
+        
+        if (isDangerous) {
+          score -= 1000; // Heavily penalize dangerous moves
+        }
+      }
+
+      // Bonus for moves that get us closer to player's position (aggressive) - but not in hardcore if dangerous
       const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) + 
                           Math.abs(move.col - gameState.player1Pos.col);
       score += Math.max(0, 10 - distToPlayer);
@@ -573,8 +622,16 @@ export default function OnlineBotGame() {
 
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
-      player2Converted.add(key);
-      player1Converted.delete(key);
+      // CASUAL MODE: Don't capture opponent tiles, only neutral tiles
+      if (gameState.gameMode === 'casual') {
+        if (!player1Converted.has(key)) {
+          player2Converted.add(key);
+        }
+      } else {
+        // CONQUEST/HARDCORE: Can capture opponent tiles
+        player2Converted.add(key);
+        player1Converted.delete(key);
+      }
     });
 
     const landingTile = gameState.board[to.row][to.col];
@@ -709,8 +766,16 @@ export default function OnlineBotGame() {
 
     path.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
-      player1Converted.add(key);
-      player2Converted.delete(key);
+      // CASUAL MODE: Don't capture opponent tiles, only neutral tiles
+      if (gameState.gameMode === 'casual') {
+        if (!player2Converted.has(key)) {
+          player1Converted.add(key);
+        }
+      } else {
+        // CONQUEST/HARDCORE: Can capture opponent tiles
+        player1Converted.add(key);
+        player2Converted.delete(key);
+      }
     });
 
     const landingTile = gameState.board[to.row][to.col];

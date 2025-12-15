@@ -1,4 +1,3 @@
-
 import { WebSocket } from 'ws';
 import { nanoid } from 'nanoid';
 
@@ -23,14 +22,14 @@ class MatchmakingQueue {
     }
 
     console.log(`Player ${player.playerName} (${player.rating}) added to queue. Queue size: ${this.queue.length}`);
-    
+
     // Try to find a match immediately
     const matchFound = this.tryMatch(player);
-    
+
     if (!matchFound) {
       // Add to queue only if no match found
       this.queue.push(player);
-      
+
       // Set timeout for bot match (10 seconds to allow more time for player matching)
       setTimeout(() => {
         // Check if still in queue (not matched)
@@ -53,7 +52,7 @@ class MatchmakingQueue {
   private tryMatch(newPlayer: QueuedPlayer): boolean {
     // Find best match based on rating (within 500 points for faster matching)
     const ratingRange = 500;
-    const potentialMatches = this.queue.filter(p => 
+    const potentialMatches = this.queue.filter(p =>
       p.playerId !== newPlayer.playerId &&
       Math.abs(p.rating - newPlayer.rating) <= ratingRange
     );
@@ -101,7 +100,7 @@ class MatchmakingQueue {
 
     // Have player2 join the room as guest
     const joinResult = await gameRoomManager.joinRoom(roomId, player2.socket);
-    
+
     if (joinResult.success) {
       // Notify player2 (guest)
       if (player2.socket.readyState === WebSocket.OPEN) {
@@ -122,39 +121,79 @@ class MatchmakingQueue {
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {
-    // Check if player is still in queue (unless forced bot match)
-    if (!customDifficulty && !this.queue.find(p => p.playerId === player.playerId)) {
-      return; // Already matched
-    }
+    // Import db and schema
+    const { db } = await import('./db');
+    const { playerProfiles } = await import('../shared/schema');
+    const { eq } = await import('drizzle-orm');
 
-    this.removeFromQueue(player.playerId);
-
-    // Use custom difficulty or match bot rating to player rating (±100 points)
-    let botRating: number;
-    let botDifficulty: string;
+    let botLevel: number;
 
     if (customDifficulty) {
-      botRating = this.getBotRatingFromDifficulty(customDifficulty);
-      botDifficulty = customDifficulty;
+      // Map difficulty string to bot level
+      const difficultyToLevel: Record<string, number> = {
+        'Beginner': 1,
+        'Easy': 2,
+        'Medium': 5,
+        'Hard': 7,
+        'Expert': 9,
+        'Grandmaster': 10
+      };
+      botLevel = difficultyToLevel[customDifficulty] || 5;
     } else {
-      // Match bot rating close to player rating for fair matches
-      const variance = Math.random() * 200 - 100; // ±100 rating variance
-      botRating = Math.round(player.rating + variance);
-      botRating = Math.max(400, Math.min(2200, botRating)); // Clamp between 400-2200
-      botDifficulty = this.getDifficultyFromRating(botRating);
+      // Match bot level based on player rating
+      if (player.rating < 300) botLevel = 1;
+      else if (player.rating < 400) botLevel = 2;
+      else if (player.rating < 500) botLevel = 3;
+      else if (player.rating < 600) botLevel = 4;
+      else if (player.rating < 700) botLevel = 5;
+      else if (player.rating < 900) botLevel = 6;
+      else if (player.rating < 1100) botLevel = 7;
+      else if (player.rating < 1300) botLevel = 8;
+      else if (player.rating < 1500) botLevel = 9;
+      else botLevel = 10;
     }
 
-    // Generate bot name in AnonymousXXXX format
-    const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-    const botName = `Anonymous${randomNum}`;
+    // Get or create persistent bot profile
+    const botDeviceId = `bot_level_${botLevel}`;
+    let botProfile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.deviceId, botDeviceId))
+      .limit(1);
+
+    if (botProfile.length === 0) {
+      // Create new bot profile
+      const botNames = [
+        'ChessBot Alpha',
+        'KnightRider',
+        'RookMaster',
+        'BishopBlitz',
+        'QueenSlayer',
+        'PawnStorm',
+        'KingHunter',
+        'GrandMaster AI',
+        'TacticalGenius',
+        'StrategicMind'
+      ];
+
+      const baseRatings = [200, 400, 600, 700, 800, 1000, 1200, 1400, 1600, 1800];
+
+      botProfile = await db.insert(playerProfiles).values({
+        deviceId: botDeviceId,
+        playerName: botNames[botLevel - 1],
+        rating: baseRatings[botLevel - 1],
+        gamesPlayed: 0,
+        gamesWon: 0
+      }).returning();
+    }
+
+    const bot = botProfile[0];
 
     // Import gameRoomManager to create actual room
     const { gameRoomManager } = await import('./game-rooms');
-    
+
     // Create room with player as host
     const roomId = await gameRoomManager.createRoom(player.socket);
-    
-    console.log(`🤖 Bot match: ${player.playerName} (${player.rating}) vs ${botName} (${botRating}, ${botDifficulty}, mode: ${gameSettings?.gameMode || 'conquest'}) in room ${roomId}`);
+
+    console.log(`🤖 Bot match: ${player.playerName} (${player.rating}) vs ${bot.playerName} (${bot.rating}, Level ${botLevel}, mode: ${gameSettings?.gameMode || 'conquest'}) in room ${roomId}`);
 
     // Wait a bit for room to be fully set up
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -162,17 +201,20 @@ class MatchmakingQueue {
     if (player.socket.readyState === WebSocket.OPEN) {
       const fullGameSettings = {
         ...(gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }),
-        botRating: botRating
+        botRating: bot.rating,
+        botProfileId: bot.id,
+        botLevel: botLevel
       };
       const matchData = {
         type: 'match_found',
         roomId,
         isHost: true,
         opponent: {
-          name: botName,
-          rating: botRating,
+          name: bot.playerName,
+          rating: bot.rating,
           isBot: true,
-          difficulty: botDifficulty
+          difficulty: `Level ${botLevel}`,
+          profileId: bot.id
         },
         gameSettings: fullGameSettings
       };

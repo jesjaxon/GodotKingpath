@@ -36,19 +36,21 @@ export class BotAI {
     gridSize: number,
     opponentConverted: Set<string>,
     ownConverted: Set<string>,
-    gameMode: GameMode = 'conquest'
+    gameMode: GameMode = 'conquest',
+    opponentAbility?: PieceType
   ): Promise<Position> {
     // Simulate "thinking" time
     await new Promise(resolve => setTimeout(resolve, this.thinkTimeMs));
 
-    const validMoves = this.getValidMoves(board, currentPos, currentAbility, player, gridSize, opponentPos, gameMode);
+    let validMoves = this.getValidMoves(board, currentPos, currentAbility, player, gridSize, opponentPos, gameMode);
     
     if (validMoves.length === 0) {
       return currentPos; // No valid moves
     }
 
-    // HARDCORE MODE: Prioritize king capture above all else
+    // HARDCORE MODE: Advanced king protection and attack logic
     if (gameMode === 'hardcore') {
+      // First, check if we can capture opponent's king
       const kingCaptureMoves = validMoves.filter(move => {
         // Check direct king position
         if (move.row === opponentPos.row && move.col === opponentPos.col) return true;
@@ -63,16 +65,54 @@ export class BotAI {
         // Always take king capture in hardcore mode
         return kingCaptureMoves[0];
       }
+
+      // Second, filter out moves that would put our king in danger
+      if (opponentAbility) {
+        validMoves = validMoves.filter(move => {
+          // Simulate this move and check if opponent can capture our king next turn
+          const opponentMoves = this.getValidMoves(board, opponentPos, opponentAbility, player === 1 ? 2 : 1, gridSize, move, gameMode);
+          
+          // Check if any opponent move can capture our king after we move
+          for (const oppMove of opponentMoves) {
+            // Check direct capture
+            if (oppMove.row === move.row && oppMove.col === move.col) {
+              console.log(`🛡️ Bot avoiding move to (${move.row},${move.col}) - opponent can capture king directly`);
+              return false;
+            }
+            
+            // Check if opponent's path would cross our new king position
+            const oppPath = getPath(opponentPos, oppMove, opponentAbility);
+            if (oppPath.some(pos => pos.row === move.row && pos.col === move.col)) {
+              console.log(`🛡️ Bot avoiding move to (${move.row},${move.col}) - opponent path would capture king`);
+              return false;
+            }
+          }
+          return true;
+        });
+
+        // If all moves are dangerous, pick the least dangerous one
+        if (validMoves.length === 0) {
+          console.log('⚠️ All moves are dangerous! Picking move farthest from opponent');
+          validMoves = this.getValidMoves(board, currentPos, currentAbility, player, gridSize, opponentPos, gameMode);
+          // Pick move that maximizes distance from opponent
+          validMoves.sort((a, b) => {
+            const distA = Math.abs(a.row - opponentPos.row) + Math.abs(a.col - opponentPos.col);
+            const distB = Math.abs(b.row - opponentPos.row) + Math.abs(b.col - opponentPos.col);
+            return distB - distA;
+          });
+          return validMoves[0];
+        }
+      }
     }
 
     // Choose move based on rating/difficulty
-    if (this.rating >= 1100) {
+    if (this.rating >= 1600) {
       return this.makeStockfishLevelMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted, gameMode);
-    } else if (this.rating >= 800) {
+    } else if (this.rating >= 1200) {
       return this.makeExpertMove(validMoves, board, currentPos, currentAbility, opponentPos, opponentConverted, ownConverted, gameMode);
-    } else if (this.rating >= 500) {
+    } else if (this.rating >= 800) {
       return this.makeHardMove(validMoves, board, currentPos, opponentPos, opponentConverted, ownConverted, gameMode);
-    } else if (this.rating >= 300) {
+    } else if (this.rating >= 400) {
       return this.makeMediumMove(validMoves, opponentPos, opponentConverted, ownConverted);
     } else {
       return this.makeRandomMove(validMoves);

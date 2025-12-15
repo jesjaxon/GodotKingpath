@@ -16,7 +16,7 @@ import {
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi, Play, User } from 'lucide-react';
+import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi, Play, User, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -81,6 +81,32 @@ export default function Puzzle() {
 
   // Dev calendar states
   const [showDevCalendar, setShowDevCalendar] = useState(false);
+  const [showBotTools, setShowBotTools] = useState(false);
+  const [botProfiles, setBotProfiles] = useState<any[]>([]);
+  const [selectedBot, setSelectedBot] = useState<any>(null);
+  const [loadingBots, setLoadingBots] = useState(false);
+
+  const loadBotProfiles = async () => {
+    setLoadingBots(true);
+    try {
+      await fetch('/api/bots/initialize', { method: 'POST' });
+      const response = await fetch('/api/bots/profiles');
+      const data = await response.json();
+      setBotProfiles(data);
+    } catch (error) {
+      console.error('Error loading bot profiles:', error);
+    } finally {
+      setLoadingBots(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showBotTools) {
+      loadBotProfiles();
+    }
+  }, [showBotTools]);
+
+
   const [devDate, setDevDate] = useState<Date | undefined>(new Date());
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -739,15 +765,9 @@ export default function Puzzle() {
                   Create Custom Puzzle
                 </Button>
                 <Button 
-                  onClick={async () => {
-                    try {
-                      const response = await fetch('/api/bots/profiles');
-                      const data = await response.json();
-                      console.log('Bot Profiles:', data);
-                      alert(`Bot Profiles loaded (${data.length} bots)\nCheck console for details`);
-                    } catch (error) {
-                      console.error('Error loading bot profiles:', error);
-                    }
+                  onClick={() => {
+                    setShowSettings(false);
+                    setShowBotTools(true);
                   }}
                   className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
                   variant="outline"
@@ -761,7 +781,204 @@ export default function Puzzle() {
         </DialogContent>
       </Dialog>
 
-      {/* Dev Calendar Dialog */}
+      {/* Bot Tools Dialog */}
+      <Dialog open={showBotTools} onOpenChange={setShowBotTools}>
+        <DialogContent className="sm:max-w-5xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              🤖 Bot Management Tools
+            </DialogTitle>
+            <DialogDescription>
+              View and manage all bot profiles, their stats, and ratings
+            </DialogDescription>
+          </DialogHeader>
+
+          {loadingBots ? (
+            <div className="flex items-center justify-center p-8">
+              <div className="text-center">
+                <Loader2 className="animate-spin h-12 w-12 text-primary mx-auto mb-4" />
+                <p className="text-accent">Loading bot profiles...</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {botProfiles.map((bot: any) => (
+                  <Card 
+                    key={bot.id}
+                    className="p-4 bg-background/50 border-primary/30 cursor-pointer hover:bg-primary/5 transition-colors"
+                    onClick={() => setSelectedBot(bot)}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold text-primary flex items-center gap-2">
+                          🤖 {bot.playerName}
+                          <span className="text-xs text-accent font-normal">Level {bot.level || bot.skillLevel}</span>
+                        </h3>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-accent">Rating:</span>
+                          <span className="text-lg font-bold text-primary">{bot.rating}</span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-sm">
+                        <div className="bg-primary/10 rounded p-2">
+                          <div className="text-accent text-xs">Games</div>
+                          <div className="text-primary font-bold">{bot.gamesPlayed}</div>
+                        </div>
+                        <div className="bg-green-500/10 rounded p-2">
+                          <div className="text-accent text-xs">Wins</div>
+                          <div className="text-green-500 font-bold">{bot.gamesWon}</div>
+                        </div>
+                        <div className="bg-primary/10 rounded p-2">
+                          <div className="text-accent text-xs">Win Rate</div>
+                          <div className="text-primary font-bold">
+                            {bot.gamesPlayed > 0 ? Math.round((bot.gamesWon / bot.gamesPlayed) * 100) : 0}%
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-border/30">
+                        <div className="text-xs text-accent mb-1">Skill Level</div>
+                        <div className="w-full bg-background rounded-full h-2">
+                          <div 
+                            className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all"
+                            style={{ width: `${((bot.level || bot.skillLevel) / 10) * 100}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs text-accent mt-1">
+                          <span>Beginner</span>
+                          <span>Grandmaster</span>
+                        </div>
+                      </div>
+
+                      {bot.recentMatches && bot.recentMatches.length > 0 && (
+                        <div className="text-xs text-accent">
+                          Last match: {new Date(bot.recentMatches[0].createdAt).toLocaleDateString()}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <Button 
+                  onClick={loadBotProfiles}
+                  variant="outline"
+                  className="flex-1"
+                >
+                  Refresh Profiles
+                </Button>
+                <Button 
+                  onClick={() => setShowBotTools(false)}
+                  className="flex-1"
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Bot Detail Dialog */}
+      <Dialog open={!!selectedBot} onOpenChange={() => setSelectedBot(null)}>
+        <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
+          {selectedBot && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-primary flex items-center gap-2">
+                  🤖 {selectedBot.playerName}
+                  <span className="text-sm text-accent font-normal">Level {selectedBot.level || selectedBot.skillLevel}</span>
+                </DialogTitle>
+                <DialogDescription>
+                  Detailed statistics and match history
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <Card className="p-3 bg-background/50 border-primary/30">
+                    <div className="text-sm text-accent">Rating</div>
+                    <div className="text-2xl font-bold text-primary">{selectedBot.rating}</div>
+                  </Card>
+                  <Card className="p-3 bg-background/50 border-primary/30">
+                    <div className="text-sm text-accent">Games</div>
+                    <div className="text-2xl font-bold text-primary">{selectedBot.gamesPlayed}</div>
+                  </Card>
+                  <Card className="p-3 bg-background/50 border-primary/30">
+                    <div className="text-sm text-accent">Wins</div>
+                    <div className="text-2xl font-bold text-green-500">{selectedBot.gamesWon}</div>
+                  </Card>
+                  <Card className="p-3 bg-background/50 border-primary/30">
+                    <div className="text-sm text-accent">Win Rate</div>
+                    <div className="text-2xl font-bold text-primary">
+                      {selectedBot.gamesPlayed > 0 ? Math.round((selectedBot.gamesWon / selectedBot.gamesPlayed) * 100) : 0}%
+                    </div>
+                  </Card>
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-bold text-primary mb-2">Skill Level: {selectedBot.level || selectedBot.skillLevel}/10</h3>
+                  <div className="w-full bg-background rounded-full h-3">
+                    <div 
+                      className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all"
+                      style={{ width: `${((selectedBot.level || selectedBot.skillLevel) / 10) * 100}%` }}
+                    />
+                  </div>
+                </div>
+
+                {selectedBot.recentMatches && selectedBot.recentMatches.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-bold text-primary mb-2">Recent Matches</h3>
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {selectedBot.recentMatches.map((match: any) => (
+                        <Card key={match.id} className="p-3 bg-background/50 border-border/30">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="text-sm font-bold">
+                                {match.winnerId === selectedBot.id ? (
+                                  <span className="text-green-500">Victory</span>
+                                ) : match.winnerId ? (
+                                  <span className="text-red-500">Defeat</span>
+                                ) : (
+                                  <span className="text-yellow-500">Draw</span>
+                                )}
+                              </div>
+                              <div className="text-xs text-accent">
+                                {match.gameMode} • {match.movesPlayed} moves • {Math.round(match.durationSeconds / 60)}m
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-sm text-accent">
+                                Rating: {match.player1Id === selectedBot.id ? match.player1Rating : match.player2Rating}
+                              </div>
+                              <div className={`text-sm font-bold ${
+                                (match.player1Id === selectedBot.id ? match.player1RatingChange : match.player2RatingChange) >= 0 
+                                  ? 'text-green-500' 
+                                  : 'text-red-500'
+                              }`}>
+                                {(match.player1Id === selectedBot.id ? match.player1RatingChange : match.player2RatingChange) >= 0 ? '+' : ''}
+                                {match.player1Id === selectedBot.id ? match.player1RatingChange : match.player2RatingChange}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-xs text-accent mt-2">
+                            {new Date(match.createdAt).toLocaleString()}
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Test Daily Puzzle Date Dialog */}
       <Dialog open={showDevCalendar} onOpenChange={setShowDevCalendar}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>

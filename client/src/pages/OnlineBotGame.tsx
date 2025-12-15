@@ -98,7 +98,7 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<voi
     const settingsStr = localStorage.getItem('matchGameSettings');
     let botProfileId = null;
     let botRating = 500;
-    
+
     if (settingsStr) {
       const settings = JSON.parse(settingsStr);
       botProfileId = settings.botProfileId;
@@ -107,7 +107,7 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<voi
 
     if (state && botProfileId) {
       console.log("Recording match result to backend with bot profile...");
-      
+
       const matchResult = await fetch('/api/match/result', {
         method: 'POST',
         headers: {
@@ -124,10 +124,10 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<voi
           durationSeconds: 120 // Placeholder, you can track actual time
         }),
       });
-      
+
       const result = await matchResult.json();
       console.log("Match result recorded successfully:", result);
-      
+
       // Update local ratings display
       if (result.newRating) {
         setPlayer1Rating(result.newRating);
@@ -258,6 +258,7 @@ export default function OnlineBotGame() {
   const [player2TileCount, setPlayer2TileCount] = useState(0);
   const [showGameEnd, setShowGameEnd] = useState(false);
   const [handlePlayAgain, setHandlePlayAgain] = useState(() => () => {});
+  const [validMoves, setValidMoves] = useState<Position[]>([]);
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {
@@ -383,7 +384,7 @@ export default function OnlineBotGame() {
 
   useEffect(() => {
     if (!gameState || winner === null) {
-      setValidMoves(new Set());
+      setValidMoves([]);
       return;
     }
 
@@ -411,7 +412,7 @@ export default function OnlineBotGame() {
       });
     }
 
-    const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
+    const moveSet = moves.map(m => `${m.row},${m.col}`);
 
     // HARDCORE MODE: Check if ANY move's path crosses the opponent king
     if (gameState.gameMode === 'hardcore') {
@@ -421,7 +422,7 @@ export default function OnlineBotGame() {
         for (const pathPos of path) {
           if (pathPos.row === opponentPos.row && pathPos.col === opponentPos.col) {
             // This move's path crosses the king - make it valid
-            moveSet.add(`${opponentPos.row},${opponentPos.col}`);
+            moveSet.push(`${opponentPos.row},${opponentPos.col}`);
             console.log('🎯 Hardcore: King position reachable via path through:', move);
             break;
           }
@@ -960,7 +961,7 @@ export default function OnlineBotGame() {
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
 
                     // Determine if this tile is valid to click - use validMoves as source of truth
-                    const isValid = validMoves.has(`${r},${c}`) && gameState.currentPlayer === 1
+                    const isValid = validMoves.includes(`${r},${c}`) && gameState.currentPlayer === 1
 
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);

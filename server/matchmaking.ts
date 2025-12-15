@@ -187,38 +187,31 @@ class MatchmakingQueue {
 
     const bot = botProfile[0];
 
-    // Import gameRoomManager to create actual room
-    const { gameRoomManager } = await import('./game-rooms');
-
-    // Create room with player as host
-    const roomId = await gameRoomManager.createRoom(player.socket);
-
-    console.log(`🤖 Bot match: ${player.playerName} (${player.rating}) vs ${bot.playerName} (${bot.rating}, Level ${botLevel}, mode: ${gameSettings?.gameMode || 'conquest'}) in room ${roomId}`);
-
-    // Wait a bit for room to be fully set up
-    await new Promise(resolve => setTimeout(resolve, 100));
+    console.log(`🤖 Bot match: ${player.playerName} (${player.rating}) vs ${bot.playerName} (${bot.rating}, Level ${botLevel}, mode: ${gameSettings?.gameMode || 'conquest'})`);
 
     if (player.socket.readyState === WebSocket.OPEN) {
-      const fullGameSettings = {
-        ...(gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }),
-        botRating: bot.rating,
-        botProfileId: bot.id,
-        botLevel: botLevel
-      };
       const matchData = {
         type: 'match_found',
-        roomId,
+        roomId: null, // No room needed for bot matches
         isHost: true,
         opponent: {
           name: bot.playerName,
           rating: bot.rating,
           isBot: true,
-          difficulty: `Level ${botLevel}`,
           profileId: bot.id
         },
-        gameSettings: fullGameSettings
+        opponentProfileId: bot.id,
+        gameSettings: {
+          boardSize: gameSettings?.boardSize || 8,
+          gameMode: gameSettings?.gameMode || 'conquest',
+          kingPosition: gameSettings?.kingPosition || 'bottom-right',
+          botName: bot.playerName,
+          botRating: bot.rating,
+          botProfileId: bot.id,
+          botLevel: botLevel
+        }
       };
-      console.log('Sending bot match data with game settings:', matchData);
+      console.log('✅ Sending bot match data:', matchData);
       player.socket.send(JSON.stringify(matchData));
     } else {
       console.error('Player socket closed before bot match could be sent');

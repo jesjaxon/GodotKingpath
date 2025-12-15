@@ -241,18 +241,9 @@ export default function OnlineBotGame() {
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
   const [isBotThinking, setIsBotThinking] = useState(false);
-  const [opponentName, setOpponentName] = useState(() => {
-    const settingsStr = localStorage.getItem('matchGameSettings');
-    if (settingsStr) {
-      try {
-        const settings = JSON.parse(settingsStr);
-        return settings.botName || 'Anonymous0000';
-      } catch (e) {
-        console.error('Failed to parse game settings:', e);
-      }
-    }
-    return 'Anonymous0000';
-  });
+  const [opponentName, setOpponentName] = useState('Anonymous0000');
+  const [opponentRating, setOpponentRating] = useState(500);
+  const [botProfileId, setBotProfileId] = useState<string | null>(null);
   const [isConnected] = useState(true);
   const [currentGameMode, setCurrentGameMode] = useState<GameMode>('conquest');
   const [player1Rating, setPlayer1Rating] = useState(BASE_ELO);
@@ -310,12 +301,28 @@ export default function OnlineBotGame() {
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);
+        console.log('📦 Loaded match settings:', settings);
+        
         // Always use 8x8 grid for online bot games
         setGridSize(8);
+        
         if (settings.gameMode) {
           initialMode = settings.gameMode;
           setCurrentGameMode(settings.gameMode);
         }
+        
+        // Load bot profile data
+        if (settings.botName) {
+          setOpponentName(settings.botName);
+        }
+        if (settings.botRating) {
+          setOpponentRating(settings.botRating);
+          setPlayer2Rating(settings.botRating);
+        }
+        if (settings.botProfileId) {
+          setBotProfileId(settings.botProfileId);
+        }
+        
         // Clear from localStorage after reading
         localStorage.removeItem('matchGameSettings');
       } catch (e) {
@@ -323,11 +330,10 @@ export default function OnlineBotGame() {
       }
     }
 
-    // Fetch and set initial ratings
+    // Fetch and set player rating
     const fetchAndSetRatings = async () => {
-      const { player1Rating: p1, player2Rating: p2 } = await fetchPlayerRatings();
+      const { player1Rating: p1 } = await fetchPlayerRatings();
       setPlayer1Rating(p1);
-      setPlayer2Rating(p2);
     };
     fetchAndSetRatings();
 
@@ -845,16 +851,12 @@ export default function OnlineBotGame() {
               Match Play: You vs{' '}
               <button
                 onClick={async () => {
-                  const settingsStr = localStorage.getItem('matchGameSettings');
-                  if (settingsStr) {
+                  if (botProfileId) {
                     try {
-                      const settings = JSON.parse(settingsStr);
-                      if (settings.botProfileId) {
-                        const response = await fetch(`/api/player/public/${settings.botProfileId}`);
-                        const data = await response.json();
-                        setSelectedPlayer(data);
-                        setShowPlayerProfile(true);
-                      }
+                      const response = await fetch(`/api/player/public/${botProfileId}`);
+                      const data = await response.json();
+                      setSelectedPlayer(data);
+                      setShowPlayerProfile(true);
                     } catch (e) {
                       console.error('Failed to load bot profile:', e);
                     }
@@ -892,16 +894,12 @@ export default function OnlineBotGame() {
             <h2 
               className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
               onClick={async () => {
-                const settingsStr = localStorage.getItem('matchGameSettings');
-                if (settingsStr) {
+                if (botProfileId) {
                   try {
-                    const settings = JSON.parse(settingsStr);
-                    if (settings.botProfileId) {
-                      const response = await fetch(`/api/player/public/${settings.botProfileId}`);
-                      const data = await response.json();
-                      setSelectedPlayer(data);
-                      setShowPlayerProfile(true);
-                    }
+                    const response = await fetch(`/api/player/public/${botProfileId}`);
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
                   } catch (e) {
                     console.error('Failed to load bot profile:', e);
                   }
@@ -913,7 +911,7 @@ export default function OnlineBotGame() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-accent">Rating:</span>
-                <span className="font-bold text-red-500">{Math.round(player2Rating)}</span>
+                <span className="font-bold text-red-500">{Math.round(opponentRating)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-accent">Tiles:</span>
@@ -1106,18 +1104,13 @@ export default function OnlineBotGame() {
                     <div className="flex justify-between items-center">
                       <button
                         onClick={async () => {
-                          // Get bot profile ID from match settings
-                          const settingsStr = localStorage.getItem('matchGameSettings');
-                          if (settingsStr) {
+                          if (botProfileId) {
                             try {
-                              const settings = JSON.parse(settingsStr);
-                              if (settings.botProfileId) {
-                                const response = await fetch(`/api/player/public/${settings.botProfileId}`);
-                                const data = await response.json();
-                                setSelectedPlayer(data);
-                                setShowPlayerProfile(true);
-                                setShowWinDialog(false);
-                              }
+                              const response = await fetch(`/api/player/public/${botProfileId}`);
+                              const data = await response.json();
+                              setSelectedPlayer(data);
+                              setShowPlayerProfile(true);
+                              setShowWinDialog(false);
                             } catch (e) {
                               console.error('Failed to load bot profile:', e);
                             }
@@ -1152,42 +1145,23 @@ export default function OnlineBotGame() {
             </div>
             <Button
               onClick={async () => {
-                try {
-                  const deviceId = localStorage.getItem('deviceId');
-                  const profileResponse = await fetch('/api/player/profile', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ deviceId })
-                  });
-                  const myProfile = await profileResponse.json();
-
-                  // Get bot profile ID from match settings
-                  const settingsStr = localStorage.getItem('matchGameSettings');
-                  if (settingsStr) {
-                    const settings = JSON.parse(settingsStr);
-                    if (settings.botProfileId) {
-                      const response = await fetch('/api/friends/request', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          requesterId: myProfile.id,
-                          addresseeId: settings.botProfileId
-                        })
-                      });
-                      if (response.ok) {
-                        alert('Friend request sent!');
-                      }
-                    }
+                if (botProfileId) {
+                  try {
+                    const response = await fetch(`/api/player/public/${botProfileId}`);
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                    setShowWinDialog(false);
+                  } catch (e) {
+                    console.error('Failed to load bot profile:', e);
                   }
-                } catch (error) {
-                  console.error('Error sending friend request:', error);
                 }
               }}
               variant="outline"
               className="w-full border-primary/50 text-primary hover:bg-primary/10"
             >
               <Users className="w-4 h-4 mr-2" />
-              Add as Friend
+              View {opponentName}'s Profile
             </Button>
           </DialogFooter>
         </DialogContent>

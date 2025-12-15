@@ -12,7 +12,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, User } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, User, UserPlus, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Dialog,
@@ -253,6 +253,8 @@ export default function OnlineBotGame() {
   const [showGameEnd, setShowGameEnd] = useState(false);
   const [handlePlayAgain, setHandlePlayAgain] = useState(() => () => {});
   const [validMoves, setValidMoves] = useState<string[]>([]);
+  const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
+  const [messageContent, setMessageContent] = useState('');
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {
@@ -832,23 +834,40 @@ export default function OnlineBotGame() {
           <Button
             onClick={() => setLocation('/two-player')}
             variant="outline"
+            size="icon"
             className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
           >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
+            <ArrowLeft className="w-5 h-5" />
           </Button>
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex items-center gap-2 px-4 py-2 bg-primary/20 rounded-lg border border-primary/50">
+          
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
               <div className={cn(
                 "w-2 h-2 rounded-full",
                 isConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500"
               )} />
               <Wifi className="w-4 h-4 text-primary" />
-              <span className="text-sm text-primary font-semibold">Online Match</span>
+              <span className="text-xs text-primary font-semibold">Online</span>
             </div>
-            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-              <Users className="w-6 h-6" />
-              Match Play: You vs{' '}
+            
+            <div className="flex items-center gap-2 text-sm">
+              <button
+                onClick={async () => {
+                  const deviceId = localStorage.getItem('deviceId');
+                  const profileResponse = await fetch('/api/player/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId })
+                  });
+                  const myProfile = await profileResponse.json();
+                  setSelectedPlayer({ profile: myProfile, recentMatches: [], dailyScores: [] });
+                  setShowPlayerProfile(true);
+                }}
+                className="text-blue-500 font-semibold hover:underline cursor-pointer"
+              >
+                You
+              </button>
+              <span className="text-accent">vs</span>
               <button
                 onClick={async () => {
                   if (botProfileId) {
@@ -862,17 +881,18 @@ export default function OnlineBotGame() {
                     }
                   }
                 }}
-                className="hover:underline cursor-pointer text-primary"
+                className="text-red-500 font-semibold hover:underline cursor-pointer"
               >
                 {opponentName}
               </button>
-            </h1>
-            {gameState && (
-              <div className="text-sm text-accent px-3 py-1 bg-background/50 rounded-lg border border-border/30">
-                Mode: {gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'}
-              </div>
-            )}
+              {gameState && (
+                <span className="text-xs text-accent ml-2">
+                  ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})
+                </span>
+              )}
+            </div>
           </div>
+          
           <Button 
             variant="outline" 
             onClick={startNewGame}
@@ -1058,8 +1078,131 @@ export default function OnlineBotGame() {
                   </div>
                 </Card>
               </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-2 pt-4 border-t border-border/30">
+                <Button
+                  onClick={async () => {
+                    try {
+                      const deviceId = localStorage.getItem('deviceId');
+                      const profileResponse = await fetch('/api/player/profile', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ deviceId })
+                      });
+                      const myProfile = await profileResponse.json();
+
+                      const response = await fetch('/api/friends/request', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          requesterId: myProfile.id,
+                          addresseeId: selectedPlayer.profile.id
+                        })
+                      });
+                      if (response.ok) {
+                        alert('Friend request sent!');
+                      } else {
+                        const error = await response.json();
+                        alert(error.error || 'Failed to send friend request');
+                      }
+                    } catch (error) {
+                      console.error('Error sending friend request:', error);
+                      alert('Failed to send friend request');
+                    }
+                  }}
+                  variant="outline"
+                  className="flex-1 border-primary/50 text-primary hover:bg-primary/10"
+                >
+                  <UserPlus className="w-4 h-4 mr-2" />
+                  Add Friend
+                </Button>
+                <Button
+                  onClick={() => {
+                    setMessagingPlayerId(selectedPlayer.profile.id);
+                    setShowPlayerProfile(false);
+                  }}
+                  variant="outline"
+                  className="flex-1 border-primary/50 text-primary hover:bg-primary/10"
+                >
+                  <Send className="w-4 h-4 mr-2" />
+                  Send Message
+                </Button>
+              </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Message Compose Dialog */}
+      <Dialog open={!!messagingPlayerId} onOpenChange={() => setMessagingPlayerId(null)}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-primary">Send Message</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <textarea
+              value={messageContent}
+              onChange={(e) => setMessageContent(e.target.value)}
+              placeholder="Type your message..."
+              className="w-full min-h-[120px] p-3 bg-background/50 border border-primary/30 rounded-lg text-primary resize-none"
+              maxLength={500}
+            />
+            <div className="flex justify-between items-center">
+              <span className="text-xs text-accent">{messageContent.length}/500</span>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => {
+                    setMessagingPlayerId(null);
+                    setMessageContent('');
+                  }}
+                  variant="outline"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={async () => {
+                    if (!messageContent.trim() || !messagingPlayerId) return;
+                    try {
+                      const deviceId = localStorage.getItem('deviceId');
+                      const profileResponse = await fetch('/api/player/profile', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ deviceId })
+                      });
+                      const myProfile = await profileResponse.json();
+
+                      const response = await fetch('/api/messages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          senderId: myProfile.id,
+                          receiverId: messagingPlayerId,
+                          content: messageContent.trim()
+                        })
+                      });
+
+                      if (response.ok) {
+                        setMessageContent('');
+                        alert('Message sent!');
+                        setMessagingPlayerId(null);
+                      } else {
+                        alert('Failed to send message');
+                      }
+                    } catch (error) {
+                      console.error('Error sending message:', error);
+                      alert('Failed to send message');
+                    }
+                  }}
+                  disabled={!messageContent.trim()}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Send className="w-4 h-4 mr-2" />
+                  Send
+                </Button>
+              </div>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

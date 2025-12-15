@@ -253,7 +253,7 @@ export default function OnlineBotGame() {
   const [player2TileCount, setPlayer2TileCount] = useState(0);
   const [showGameEnd, setShowGameEnd] = useState(false);
   const [handlePlayAgain, setHandlePlayAgain] = useState(() => () => {});
-  const [validMoves, setValidMoves] = useState<Position[]>([]);
+  const [validMoves, setValidMoves] = useState<string[]>([]);
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {

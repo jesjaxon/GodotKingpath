@@ -1138,86 +1138,79 @@ export default function TwoPlayer() {
       </Dialog>
 
       <div className="relative z-10 w-full max-w-6xl">
-        {!gameState && !isOnline && !isSearchingMatch && (
-          <div className="flex flex-col items-center justify-center space-y-6 py-8">
-            <h1 className="text-4xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-              <Users className="w-8 h-8" />
-              Multiplayer
-            </h1>
-            
-            <div className="flex flex-col gap-4 w-full max-w-md">
-              <Button
-                onClick={handleAutoMatch}
-                className="w-full h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
-              >
-                <Users className="w-6 h-6 mr-3" />
-                <span className="text-lg font-semibold">Quick Match</span>
-              </Button>
-              
-              <Button
-                onClick={handleShowOnlineOptions}
-                variant="outline"
-                className="w-full h-16 border-primary/30 text-primary hover:bg-primary/10"
-              >
-                <Wifi className="w-6 h-6 mr-3" />
-                <span className="text-lg font-semibold">Custom Room</span>
-              </Button>
-
-              <Button
-                onClick={() => setLocation('/')}
-                variant="outline"
-                className="w-full border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-              >
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Home
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {(gameState || isOnline || isSearchingMatch) && (
-          <>
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <Button
-            onClick={() => setLocation('/')}
-            variant="outline"
-            size="icon"
-            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-            title="Back to Menu"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className="flex items-center gap-4">
-            {isOnline && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
-                <div className={cn(
-                  "w-2 h-2 rounded-full",
-                  opponentConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500"
-                )} />
-                <Wifi className="w-4 h-4 text-primary" />
-                <span className="text-xs text-primary font-semibold">Online</span>
+          <div className="flex flex-col gap-2">
+            <Button
+              onClick={() => setLocation('/')}
+              variant="outline"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
+            </Button>
+            {!isOnline && (
+              <Button
+                onClick={() => setLocation('/bot-game')}
+                variant="outline"
+                className="border-primary/50 text-primary hover:bg-primary/10"
+              >
+                🤖
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            {isOnline && roomId && (
+              <div className="flex items-center gap-2 px-4 py-2 bg-primary/20 rounded-lg border border-primary/50">
+                <span className="text-xs text-accent">Room Code:</span>
+                <span className="text-lg font-mono font-bold text-primary tracking-wider">{roomId}</span>
+                <Button
+                  onClick={handleCopyCode}
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0 h-7 w-7 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
+                >
+                  <Copy className="w-3 h-3 text-[#ffbf00]" />
+                </Button>
               </div>
             )}
-
-            <div className="flex items-center gap-2 text-sm">
-              {gameState && (
-                <span className="text-xs text-accent">
-                  ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})
-                </span>
-              )}
-            </div>
+            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
+              <Users className="w-6 h-6" />
+              Two Player Mode
+            </h1>
           </div>
-
-          <Button 
-            variant="outline" 
-            onClick={() => setShowRulesDialog(true)}
-            disabled={isOnline && !opponentConnected}
-            className="border-primary text-primary hover:bg-primary/10"
-          >
-            <RotateCcw className="w-4 h-4 mr-2" />
-            New Game
-          </Button>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowRulesDialog(true)}
+                disabled={isOnline && !opponentConnected}
+                className="border-primary text-primary hover:bg-primary/10"
+              >
+                <RotateCcw className="w-4 h-4 mr-2" />
+                New Game
+              </Button>
+            </div>
+            {!isOnline && (
+              <div className="flex flex-col gap-2">
+                <Button
+                  onClick={handleAutoMatch}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Users className="w-4 h-4 mr-2" />
+                  Auto Match
+                </Button>
+                <Button
+                  onClick={handleShowOnlineOptions}
+                  variant="outline"
+                  className="border-primary text-primary hover:bg-primary/10"
+                >
+                  <Wifi className="w-4 h-4 mr-2" />
+                  Custom Room
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Connection status & Error messages */}
@@ -1568,8 +1561,6 @@ export default function TwoPlayer() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-        </>
-        )}
     </div>
   );
 }

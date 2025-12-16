@@ -181,9 +181,12 @@ export default function TwoPlayer() {
   const [myPlayerNumber, setMyPlayerNumber] = useState<number>(1);
   const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
+  const [opponentName, setOpponentName] = useState<string>(''); // Added opponentName state
+  const [opponentRating, setOpponentRating] = useState<number>(500); // Added opponentRating state
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
+  const [pendingGameMode, setPendingGameMode] = useState<GameMode | null>(null); // Store selected mode for auto-match
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
@@ -324,6 +327,8 @@ export default function TwoPlayer() {
       setMyPlayerNumber(2);
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
+      setOpponentName(data.opponentName || 'Anonymous'); // Set opponent name
+      setOpponentRating(data.opponentRating || 500); // Set opponent rating
 
       // Clear the URL parameters to prevent re-joining on refresh
       const url = new URL(window.location.href);
@@ -348,41 +353,45 @@ export default function TwoPlayer() {
 
     const handleMatchFound = (data: any) => {
       console.log('Match found!', data);
-      setIsSearchingMatch(false);
 
-      // Check if opponent is a bot
+      // Bot match detected
       if (data.opponent?.isBot) {
         console.log('🤖 Match play (bot) detected, redirecting to match play game');
-        // Store complete game settings including bot profile info
-        const settings = {
+
+        // Store game settings for bot match
+        const gameSettings = {
           boardSize: data.gameSettings?.boardSize || 8,
-          gameMode: data.gameSettings?.gameMode || gameMode,
+          gameMode: data.gameSettings?.gameMode || 'conquest',
           kingPosition: data.gameSettings?.kingPosition || 'bottom-right',
           botName: data.opponent.name,
           botRating: data.opponent.rating,
           botProfileId: data.opponent.profileId
         };
-        console.log('📦 Storing match settings:', settings);
-        localStorage.setItem('matchGameSettings', JSON.stringify(settings));
-        setLocation('/match-play-game');
+        console.log('📦 Storing match settings:', gameSettings);
+        localStorage.setItem('matchGameSettings', JSON.stringify(gameSettings));
+
+        setLocation('/bot-game');
         return;
       }
 
-      // Regular PvP match
-      console.log('👥 PvP match detected');
-      setRoomId(data.roomId);
-      setIsHost(data.isHost);
-      setMyPlayerNumber(data.isHost ? 1 : 2);
-      setIsOnline(true);
-      setOpponentConnected(true);
-      setOpponentProfileId(data.opponentProfileId || null);
+      // PvP match - redirect to PvP game instead
+      console.log('👥 PvP match found, redirecting to PvP game');
 
-      // Store room state
-      if (data.isHost) {
-        localStorage.setItem('activeRoomId', data.roomId);
-        localStorage.setItem('isRoomHost', 'true');
-        localStorage.setItem('roomCreatedAt', Date.now().toString());
-      }
+      const pvpSettings = {
+        roomId: data.roomId,
+        isHost: data.isHost,
+        opponentName: data.opponent?.name || 'Anonymous',
+        opponentRating: data.opponent?.rating || 500,
+        opponentProfileId: data.opponent?.profileId,
+        gameMode: pendingGameMode || 'conquest',
+        myPlayerNumber: data.isHost ? 1 : 2
+      };
+
+      console.log('📦 Storing PvP settings:', pvpSettings);
+      localStorage.setItem('matchGameSettings', JSON.stringify(pvpSettings));
+
+      setLocation('/pvp-game');
+      setIsSearchingMatch(false);
     };
 
     const handleOpponentDisconnected = () => {
@@ -459,7 +468,7 @@ export default function TwoPlayer() {
       let gameWinner = receivedWinner;
 
       if (isHardcoreWin && receivedState.gameMode === 'hardcore') {
-        console.log('🎯 HARDCORE MODE WIN detected from guest move! King captured at:', capturedKingPos);
+        console.log('🎯 HARDCORE MODE WIN from guest move! King captured at:', capturedKingPos);
         // Guest (player 2) made the move that captured player 1's king
         gameWinner = 2;
       }
@@ -661,6 +670,7 @@ export default function TwoPlayer() {
     setIsSearchingMatch(true);
     setError(null);
     setIsOnline(true);
+    setPendingGameMode(selectedMode); // Store the selected mode
 
     if (!gameWebSocket.isConnected()) {
       console.log('WebSocket not connected, connecting...');

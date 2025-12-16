@@ -892,23 +892,6 @@ export default function OnlineBotGame() {
                 You
               </button>
               <span className="text-accent">vs</span>
-              <button
-                onClick={async () => {
-                  if (botProfileId) {
-                    try {
-                      const response = await fetch(`/api/player/public/${botProfileId}`);
-                      const data = await response.json();
-                      setSelectedPlayer(data);
-                      setShowPlayerProfile(true);
-                    } catch (e) {
-                      console.error('Failed to load bot profile:', e);
-                    }
-                  }
-                }}
-                className="text-red-500 font-semibold hover:underline cursor-pointer"
-              >
-                {opponentName}
-              </button>
               {gameState && (
                 <span className="text-xs text-accent ml-2">
                   ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})

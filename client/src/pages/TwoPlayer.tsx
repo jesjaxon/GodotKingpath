@@ -188,7 +188,6 @@ export default function TwoPlayer() {
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
   const [gameStartTime, setGameStartTime] = useState(Date.now());
-  const [isAutoMatch, setIsAutoMatch] = useState(false);
 
   // Reconnection state
   const [reconnectionTimer, setReconnectionTimer] = useState(0);
@@ -662,7 +661,6 @@ export default function TwoPlayer() {
     setIsSearchingMatch(true);
     setError(null);
     setIsOnline(true);
-    setIsAutoMatch(true);
 
     if (!gameWebSocket.isConnected()) {
       console.log('WebSocket not connected, connecting...');
@@ -706,7 +704,6 @@ export default function TwoPlayer() {
   const handleCancelMatch = () => {
     console.log('Canceling match search...');
     setIsSearchingMatch(false);
-    setIsAutoMatch(false); // Reset auto-match flag
     gameWebSocket.send('cancel_match', {});
   };
 
@@ -1141,86 +1138,79 @@ export default function TwoPlayer() {
       </Dialog>
 
       <div className="relative z-10 w-full max-w-6xl">
-        {!gameState && !isOnline && !isSearchingMatch && (
-          <div className="flex flex-col items-center justify-center space-y-6 py-8">
-            <h1 className="text-4xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-              <Users className="w-8 h-8" />
-              Multiplayer
-            </h1>
-
-            <div className="flex flex-col gap-4 w-full max-w-md">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col gap-2">
+            <Button
+              onClick={() => setLocation('/')}
+              variant="outline"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
+            </Button>
+            {!isOnline && (
               <Button
-                onClick={handleAutoMatch}
-                className="w-full h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
-              >
-                <Users className="w-6 h-6 mr-3" />
-                <span className="text-lg font-semibold">Quick Match</span>
-              </Button>
-
-              <Button
-                onClick={handleShowOnlineOptions}
+                onClick={() => setLocation('/bot-game')}
                 variant="outline"
-                className="w-full h-16 border-primary/30 text-primary hover:bg-primary/10"
+                className="border-primary/50 text-primary hover:bg-primary/10"
               >
-                <Wifi className="w-6 h-6 mr-3" />
-                <span className="text-lg font-semibold">Custom Room</span>
+                🤖
               </Button>
-
-              <Button
-                onClick={() => setLocation('/')}
-                variant="outline"
-                className="w-full border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-              >
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Home
-              </Button>
-            </div>
+            )}
           </div>
-        )}
-
-        {(gameState || isOnline || isSearchingMatch) && (
-          <>
-            {/* Header */}
-            <div className="flex items-center justify-between mb-4">
-          <Button
-            onClick={() => setLocation('/')}
-            variant="outline"
-            size="icon"
-            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-            title="Back to Menu"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className="flex items-center gap-4">
-            {isOnline && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
-                <div className={cn(
-                  "w-2 h-2 rounded-full",
-                  opponentConnected ? "bg-green-500 animate-pulse" : "bg-yellow-500"
-                )} />
-                <Wifi className="w-4 h-4 text-primary" />
-                <span className="text-xs text-primary font-semibold">Online</span>
+          <div className="flex flex-col items-center gap-2">
+            {isOnline && roomId && (
+              <div className="flex items-center gap-2 px-4 py-2 bg-primary/20 rounded-lg border border-primary/50">
+                <span className="text-xs text-accent">Room Code:</span>
+                <span className="text-lg font-mono font-bold text-primary tracking-wider">{roomId}</span>
+                <Button
+                  onClick={handleCopyCode}
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0 h-7 w-7 border-[#ffbf00]/50 hover:bg-[#ffbf00]/10"
+                >
+                  <Copy className="w-3 h-3 text-[#ffbf00]" />
+                </Button>
               </div>
             )}
-
-            <div className="flex items-center gap-2 text-sm">
-              {gameState && (
-                <span className="text-xs text-accent">
-                  ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})
-                </span>
-              )}
-            </div>
+            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
+              <Users className="w-6 h-6" />
+              Two Player Mode
+            </h1>
           </div>
-
-          <Button
-            variant="outline"
-            onClick={() => setShowRulesDialog(true)}
-            disabled={isOnline && !opponentConnected}
-            className="border-primary text-primary hover:bg-primary/10"
-          >
-            <RotateCcw className="w-4 h-4 mr-2" />
-            New Game
-          </Button>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowRulesDialog(true)}
+                disabled={isOnline && !opponentConnected}
+                className="border-primary text-primary hover:bg-primary/10"
+              >
+                <RotateCcw className="w-4 h-4 mr-2" />
+                New Game
+              </Button>
+            </div>
+            {!isOnline && (
+              <div className="flex flex-col gap-2">
+                <Button
+                  onClick={handleAutoMatch}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Users className="w-4 h-4 mr-2" />
+                  Auto Match
+                </Button>
+                <Button
+                  onClick={handleShowOnlineOptions}
+                  variant="outline"
+                  className="border-primary text-primary hover:bg-primary/10"
+                >
+                  <Wifi className="w-4 h-4 mr-2" />
+                  Custom Room
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Connection status & Error messages */}
@@ -1256,72 +1246,6 @@ export default function TwoPlayer() {
           </div>
         )}
 
-        {/* Waiting for opponent - room code (only for custom rooms) */}
-            {isOnline && !opponentConnected && roomId && !isSearchingMatch && !gameState && !isAutoMatch && (
-              <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50 max-w-md w-full mx-auto">
-                <h2 className="text-xl font-bold text-center text-primary mb-4">
-                  Waiting for Opponent
-                </h2>
-                <div className="space-y-4">
-                  <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-                    <p className="text-sm text-primary mb-2">Room Code:</p>
-                    <div className="flex gap-2">
-                      <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
-                        <p className="text-2xl font-mono font-bold text-primary text-center tracking-wider">
-                          {roomId}
-                        </p>
-                      </div>
-                      <Button
-                        onClick={() => navigator.clipboard.writeText(roomId)}
-                        variant="outline"
-                        size="icon"
-                        className="shrink-0"
-                      >
-                        <Copy className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
-                    <p className="text-sm text-primary mb-2">Share Link:</p>
-                    <Button
-                      onClick={() => {
-                        const shareableLink = `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`;
-                        navigator.clipboard.writeText(shareableLink);
-                      }}
-                      variant="outline"
-                      className="w-full justify-start text-left"
-                    >
-                      <Copy className="w-4 h-4 mr-2 shrink-0" />
-                      <span className="truncate text-xs">
-                        {`${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
-                      </span>
-                    </Button>
-                  </div>
-
-                  <p className="text-sm text-accent text-center">
-                    Share this code with your opponent to start playing
-                  </p>
-                </div>
-              </Card>
-            )}
-
-            {/* Waiting for opponent - auto-match (no room code shown) */}
-            {isOnline && !opponentConnected && roomId && !isSearchingMatch && !gameState && isAutoMatch && (
-              <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50 max-w-md w-full mx-auto">
-                <h2 className="text-xl font-bold text-center text-primary mb-4">
-                  Waiting for Opponent
-                </h2>
-                <div className="space-y-4">
-                  <div className="flex flex-col items-center justify-center py-8">
-                    <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
-                    <p className="text-accent text-center">
-                      Finding an opponent for you...
-                    </p>
-                  </div>
-                </div>
-              </Card>
-            )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 2 Stats - Red in top-left */}
@@ -1438,11 +1362,10 @@ export default function TwoPlayer() {
             </div>
           </Card>
         </div>
-          </>
-        )}
+      </div>
 
-        {/* Rules Dialog - New Game Mode Selection */}
-        <Dialog open={showRulesDialog} onOpenChange={(open) => {
+      {/* Rules Dialog - New Game Mode Selection */}
+      <Dialog open={showRulesDialog} onOpenChange={(open) => {
         setShowRulesDialog(open);
         if (!open) setPendingAutoMatch(false);
       }}>
@@ -1638,7 +1561,6 @@ export default function TwoPlayer() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      </div>
     </div>
   );
 }

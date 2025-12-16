@@ -28,6 +28,35 @@ import { ChessPiece } from '@/components/game/ChessPiece';
 type Player = 1 | 2;
 type GameMode = 'conquest' | 'hardcore' | 'casual';
 
+// Generate a symmetrical chess board
+function generateSymmetricalBoard(size: number): BoardState {
+  const pieces: PieceType[] = ['R', 'N', 'B', 'Q', 'P'];
+  const board: BoardState = [];
+
+  for (let row = 0; row < size; row++) {
+    const boardRow = [];
+    for (let col = 0; col < size; col++) {
+      // Generate random piece type
+      const type = pieces[Math.floor(Math.random() * pieces.length)];
+      boardRow.push({
+        row,
+        col,
+        type,
+        isKing: false,
+      });
+    }
+    board.push(boardRow);
+  }
+
+  // Set king positions (mirrored corners)
+  board[0][0].type = 'K';
+  board[0][0].isKing = true;
+  board[size - 1][size - 1].type = 'K';
+  board[size - 1][size - 1].isKing = true;
+
+  return board;
+}
+
 interface GameState {
   board: BoardState;
   player1Pos: Position;
@@ -48,6 +77,48 @@ interface GameState {
     rating: number;
     isBot?: boolean;
   };
+}
+
+// Helper function to check if move is valid for a specific player
+function isValidMoveForPlayer(
+  from: Position,
+  to: Position,
+  ability: PieceType,
+  player: Player,
+  gridSize: number,
+  gameState?: GameState,
+  opponentPos?: Position
+): boolean {
+  // Same position is not valid
+  if (from.row === to.row && from.col === to.col) return false;
+
+  // Basic valid move check
+  if (!isValidMove(from, to, ability)) return false;
+
+  return true;
+}
+
+// Helper function to get all valid moves for a player
+function getValidMovesForPlayer(
+  board: BoardState,
+  pos: Position,
+  ability: PieceType,
+  player: Player,
+  gridSize: number,
+  gameState?: GameState,
+  opponentPos?: Position
+): Position[] {
+  const moves: Position[] = [];
+  const size = board.length;
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState, opponentPos)) {
+        moves.push({ row: r, col: c });
+      }
+    }
+  }
+  return moves;
 }
 
 // ELO calculation constants

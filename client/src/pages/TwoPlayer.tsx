@@ -188,6 +188,7 @@ export default function TwoPlayer() {
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
   const [gameStartTime, setGameStartTime] = useState(Date.now());
+  const [isAutoMatch, setIsAutoMatch] = useState(false);
 
   // Reconnection state
   const [reconnectionTimer, setReconnectionTimer] = useState(0);
@@ -661,6 +662,7 @@ export default function TwoPlayer() {
     setIsSearchingMatch(true);
     setError(null);
     setIsOnline(true);
+    setIsAutoMatch(true);
 
     if (!gameWebSocket.isConnected()) {
       console.log('WebSocket not connected, connecting...');
@@ -704,6 +706,7 @@ export default function TwoPlayer() {
   const handleCancelMatch = () => {
     console.log('Canceling match search...');
     setIsSearchingMatch(false);
+    setIsAutoMatch(false); // Reset auto-match flag
     gameWebSocket.send('cancel_match', {});
   };
 
@@ -1252,6 +1255,73 @@ export default function TwoPlayer() {
             <div className="font-mono font-bold">{reconnectionTimer}s</div>
           </div>
         )}
+
+        {/* Waiting for opponent - room code (only for custom rooms) */}
+            {isOnline && !opponentConnected && roomId && !isSearchingMatch && !gameState && !isAutoMatch && (
+              <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50 max-w-md w-full mx-auto">
+                <h2 className="text-xl font-bold text-center text-primary mb-4">
+                  Waiting for Opponent
+                </h2>
+                <div className="space-y-4">
+                  <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+                    <p className="text-sm text-primary mb-2">Room Code:</p>
+                    <div className="flex gap-2">
+                      <div className="flex-1 bg-background/80 p-3 rounded-lg border border-border/50">
+                        <p className="text-2xl font-mono font-bold text-primary text-center tracking-wider">
+                          {roomId}
+                        </p>
+                      </div>
+                      <Button
+                        onClick={() => navigator.clipboard.writeText(roomId)}
+                        variant="outline"
+                        size="icon"
+                        className="shrink-0"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+                    <p className="text-sm text-primary mb-2">Share Link:</p>
+                    <Button
+                      onClick={() => {
+                        const shareableLink = `${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`;
+                        navigator.clipboard.writeText(shareableLink);
+                      }}
+                      variant="outline"
+                      className="w-full justify-start text-left"
+                    >
+                      <Copy className="w-4 h-4 mr-2 shrink-0" />
+                      <span className="truncate text-xs">
+                        {`${window.location.origin}/two-player?online=true&roomId=${roomId}&isHost=false`}
+                      </span>
+                    </Button>
+                  </div>
+
+                  <p className="text-sm text-accent text-center">
+                    Share this code with your opponent to start playing
+                  </p>
+                </div>
+              </Card>
+            )}
+
+            {/* Waiting for opponent - auto-match (no room code shown) */}
+            {isOnline && !opponentConnected && roomId && !isSearchingMatch && !gameState && isAutoMatch && (
+              <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50 max-w-md w-full mx-auto">
+                <h2 className="text-xl font-bold text-center text-primary mb-4">
+                  Waiting for Opponent
+                </h2>
+                <div className="space-y-4">
+                  <div className="flex flex-col items-center justify-center py-8">
+                    <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4" />
+                    <p className="text-accent text-center">
+                      Finding an opponent for you...
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 2 Stats - Red in top-left */}

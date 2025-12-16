@@ -1306,6 +1306,6 @@ export default function OnlineBotGame() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

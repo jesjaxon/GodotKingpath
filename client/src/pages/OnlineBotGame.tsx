@@ -875,25 +875,8 @@ export default function OnlineBotGame() {
             </div>
 
             <div className="flex items-center gap-2 text-sm">
-              <button
-                onClick={async () => {
-                  const deviceId = localStorage.getItem('deviceId');
-                  const profileResponse = await fetch('/api/player/profile', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ deviceId })
-                  });
-                  const myProfile = await profileResponse.json();
-                  setSelectedPlayer({ profile: myProfile, recentMatches: [], dailyScores: [] });
-                  setShowPlayerProfile(true);
-                }}
-                className="text-blue-500 font-semibold hover:underline cursor-pointer"
-              >
-                You
-              </button>
-              <span className="text-accent">vs</span>
               {gameState && (
-                <span className="text-xs text-accent ml-2">
+                <span className="text-xs text-accent">
                   ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})
                 </span>
               )}

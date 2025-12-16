@@ -255,9 +255,6 @@ export default function OnlineBotGame() {
   const [validMoves, setValidMoves] = useState<string[]>([]);
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
   const [messageContent, setMessageContent] = useState('');
-  const [playerName, setPlayerName] = useState<string | null>(null);
-  const [ratingChange, setRatingChange] = useState(0);
-
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {
@@ -307,15 +304,15 @@ export default function OnlineBotGame() {
       try {
         const settings = JSON.parse(settingsStr);
         console.log('📦 Loaded match settings:', settings);
-
+        
         // Always use 8x8 grid for online bot games
         setGridSize(8);
-
+        
         if (settings.gameMode) {
           initialMode = settings.gameMode;
           setCurrentGameMode(settings.gameMode);
         }
-
+        
         // Load bot profile data
         if (settings.botName) {
           setOpponentName(settings.botName);
@@ -327,7 +324,7 @@ export default function OnlineBotGame() {
         if (settings.botProfileId) {
           setBotProfileId(settings.botProfileId);
         }
-
+        
         // Clear from localStorage after reading
         localStorage.removeItem('matchGameSettings');
       } catch (e) {
@@ -335,21 +332,12 @@ export default function OnlineBotGame() {
       }
     }
 
-    // Fetch and set player rating and name
-    const fetchAndSetPlayerInfo = async () => {
+    // Fetch and set player rating
+    const fetchAndSetRatings = async () => {
       const { player1Rating: p1 } = await fetchPlayerRatings();
       setPlayer1Rating(p1);
-
-      const deviceId = localStorage.getItem('deviceId');
-      const profileResponse = await fetch('/api/player/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deviceId })
-      });
-      const myProfile = await profileResponse.json();
-      setPlayerName(myProfile.playerName);
     };
-    fetchAndSetPlayerInfo();
+    fetchAndSetRatings();
 
     // Start game with the correct mode
     const board = generateSymmetricalBoard(8);
@@ -834,7 +822,7 @@ export default function OnlineBotGame() {
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>
-
+          
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
               <div className={cn(
@@ -844,43 +832,58 @@ export default function OnlineBotGame() {
               <Wifi className="w-4 h-4 text-primary" />
               <span className="text-xs text-primary font-semibold">Online</span>
             </div>
-
-            <div className="flex items-center gap-2">
-            <button
-              onClick={async () => {
-                const deviceId = localStorage.getItem('deviceId');
-                const profileResponse = await fetch('/api/player/profile', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ deviceId })
-                });
-                const myProfile = await profileResponse.json();
-                setSelectedPlayer(myProfile);
-                setShowPlayerProfile(true);
-              }}
-              className="text-sm text-blue-500 hover:underline cursor-pointer font-semibold"
-            >
-              {playerName || 'You'}
-            </button>
-            <span className="text-sm text-accent">vs</span>
-            <button
-              onClick={async () => {
-                if (botProfileId) {
-                  try {
-                    const response = await fetch(`/api/player/public/${botProfileId}`);
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load bot profile:', e);
+            
+            <div className="flex items-center gap-2 text-sm">
+              <button
+                onClick={async () => {
+                  const deviceId = localStorage.getItem('deviceId');
+                  const profileResponse = await fetch('/api/player/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId })
+                  });
+                  const myProfile = await profileResponse.json();
+                  setSelectedPlayer({ profile: myProfile, recentMatches: [], dailyScores: [] });
+                  setShowPlayerProfile(true);
+                }}
+                className="text-blue-500 font-semibold hover:underline cursor-pointer"
+              >
+                You
+              </button>
+              <span className="text-accent">vs</span>
+              <button
+                onClick={async () => {
+                  if (botProfileId) {
+                    try {
+                      const response = await fetch(`/api/player/public/${botProfileId}`);
+                      const data = await response.json();
+                      setSelectedPlayer(data);
+                      setShowPlayerProfile(true);
+                    } catch (e) {
+                      console.error('Failed to load bot profile:', e);
+                    }
                   }
-                }
-              }}
-              className="text-sm text-red-500 hover:underline cursor-pointer font-semibold"
-            >
-              {opponentName}
-            </button>
+                }}
+                className="text-red-500 font-semibold hover:underline cursor-pointer"
+              >
+                {opponentName}
+              </button>
+              {gameState && (
+                <span className="text-xs text-accent ml-2">
+                  ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})
+                </span>
+              )}
+            </div>
           </div>
+          
+          <Button 
+            variant="outline" 
+            onClick={startNewGame}
+            className="border-primary text-primary hover:bg-primary/10"
+          >
+            <RotateCcw className="w-4 h-4 mr-2" />
+            New Game
+          </Button>
         </div>
 
         {isBotThinking && (
@@ -995,25 +998,8 @@ export default function OnlineBotGame() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 
-              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
-              onClick={async () => {
-                const deviceId = localStorage.getItem('deviceId');
-                try {
-                  const response = await fetch('/api/player/profile', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ deviceId })
-                  });
-                  const data = await response.json();
-                  setSelectedPlayer(data);
-                  setShowPlayerProfile(true);
-                } catch (e) {
-                  console.error('Failed to load player profile:', e);
-                }
-              }}
-            >
-              {playerName || 'You'}
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
+              You
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1306,6 +1292,6 @@ export default function OnlineBotGame() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

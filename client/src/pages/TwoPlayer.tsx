@@ -1253,7 +1253,6 @@ export default function TwoPlayer() {
           </div>
         )}
 
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 2 Stats - Red in top-left */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
@@ -1369,7 +1368,8 @@ export default function TwoPlayer() {
             </div>
           </Card>
         </div>
-      </div>
+        </>
+        )}
 
       {/* Rules Dialog - New Game Mode Selection */}
       <Dialog open={showRulesDialog} onOpenChange={(open) => {

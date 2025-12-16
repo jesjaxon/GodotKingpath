@@ -211,6 +211,8 @@ export default function TwoPlayer() {
 
         // Auto-join room if not host (coming from shareable link)
         if (!willBeHost) {
+          console.log('🔗 Guest joining from shareable link, connecting to WebSocket...');
+          
           if (!gameWebSocket.isConnected()) {
             gameWebSocket.connect();
           }
@@ -218,13 +220,13 @@ export default function TwoPlayer() {
           // Wait for connection then auto-join with retry logic
           let attempts = 0;
           let joinAttempts = 0;
-          const maxAttempts = 120; // 2 minutes total for connection
-          const maxJoinAttempts = 5; // Retry join 5 times
+          const maxAttempts = 120;
+          const maxJoinAttempts = 5;
 
           const autoJoinInterval = setInterval(() => {
             if (gameWebSocket.isConnected()) {
               if (joinAttempts < maxJoinAttempts) {
-                console.log(`Auto-joining room as guest (attempt ${joinAttempts + 1}/${maxJoinAttempts}):`, roomIdParam);
+                console.log(`🚪 Auto-joining room as guest (attempt ${joinAttempts + 1}/${maxJoinAttempts}):`, roomIdParam);
                 gameWebSocket.send('join_room', { roomId: roomIdParam });
                 joinAttempts++;
 

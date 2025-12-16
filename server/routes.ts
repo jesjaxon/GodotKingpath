@@ -286,10 +286,10 @@ export async function registerRoutes(
     const baseRatings = [200, 400, 600, 700, 700, 800, 1000, 1200, 1400, 1600];
 
     const bots = [];
-    
+
     for (let i = 0; i < 10; i++) {
       const botDeviceId = `bot_level_${i + 1}`;
-      
+
       // Check if bot already exists
       let botProfile = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.deviceId, botDeviceId))
@@ -309,7 +309,7 @@ export async function registerRoutes(
           gamesWon: 0
         }).returning();
       }
-      
+
       bots.push(botProfile[0]);
     }
 
@@ -319,13 +319,13 @@ export async function registerRoutes(
   // Get all bot profiles
   app.get("/api/bots/profiles", async (req, res) => {
     const bots = [];
-    
+
     for (let i = 1; i <= 10; i++) {
       const botDeviceId = `bot_level_${i}`;
       const botProfile = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.deviceId, botDeviceId))
         .limit(1);
-      
+
       if (botProfile.length > 0) {
         // Get match history for this bot
         const matches = await db.select().from(matchHistory)
@@ -352,7 +352,7 @@ export async function registerRoutes(
   app.get("/api/bots/profile/:level", async (req, res) => {
     const level = parseInt(req.params.level);
     const botDeviceId = `bot_level_${level}`;
-    
+
     const botProfile = await db.select().from(playerProfiles)
       .where(eq(playerProfiles.deviceId, botDeviceId))
       .limit(1);
@@ -397,7 +397,7 @@ export async function registerRoutes(
   app.post("/api/bots/update-rating", async (req, res) => {
     const { botLevel, ratingChange, won } = req.body;
     const botDeviceId = `bot_level_${botLevel}`;
-    
+
     const botProfile = await db.select().from(playerProfiles)
       .where(eq(playerProfiles.deviceId, botDeviceId))
       .limit(1);
@@ -407,7 +407,7 @@ export async function registerRoutes(
     }
 
     const newRating = Math.max(100, botProfile[0].rating + ratingChange);
-    
+
     const updated = await db.update(playerProfiles)
       .set({
         rating: newRating,
@@ -518,100 +518,136 @@ export async function registerRoutes(
 
   // Record match result
   app.post("/api/match/result", async (req, res) => {
-    const {
-      player1Id,
-      player2Id,
-      isBot,
-      botRating,
-      winnerId,
-      gameMode,
-      movesPlayed,
-      durationSeconds
-    } = req.body;
+    try {
+      const {
+        player1Id,
+        player2Id,
+        isBot,
+        botRating, // This is the initial rating of the bot before the match
+        winnerId,
+        gameMode,
+        movesPlayed,
+        durationSeconds
+      } = req.body;
 
-    // Get current ratings
-    const player1Profile = await db.select().from(playerProfiles)
-      .where(eq(playerProfiles.id, player1Id))
-      .limit(1);
-
-    if (player1Profile.length === 0) {
-      return res.status(404).json({ error: 'Player profile not found' });
-    }
-
-    let player2Rating = 500;
-    if (isBot) {
-      // Use provided bot rating
-      player2Rating = botRating || 500;
-    } else if (player2Id) {
-      const player2Profile = await db.select().from(playerProfiles)
-        .where(eq(playerProfiles.id, player2Id))
+      // Get current ratings
+      const player1Profile = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.id, player1Id))
         .limit(1);
-      player2Rating = player2Profile[0]?.rating || 500;
-    }
 
-    const player1Rating = player1Profile[0].rating;
+      if (player1Profile.length === 0) {
+        return res.status(404).json({ error: 'Player 1 profile not found' });
+      }
 
-    // Calculate ELO changes with proper rating differential
-    const K = 32; // K-factor
-    const expected1 = 1 / (1 + Math.pow(10, (player2Rating - player1Rating) / 400));
-    const expected2 = 1 / (1 + Math.pow(10, (player1Rating - player2Rating) / 400));
+      let player2ProfileData = null;
+      let player2Rating = 500; // Default rating
 
-    const score1 = winnerId === player1Id ? 1 : (winnerId ? 0 : 0.5);
-    const score2 = isBot ? (winnerId === player1Id ? 0 : 1) : (winnerId === player2Id ? 1 : (winnerId ? 0 : 0.5));
+      if (isBot && player2Id) {
+        // If player 2 is a bot, use the provided botRating
+        player2Rating = botRating || 500;
+        // Fetch bot profile to update its stats later
+        player2ProfileData = await db.select().from(playerProfiles)
+          .where(eq(playerProfiles.id, player2Id))
+          .limit(1);
+        if (player2ProfileData.length === 0) {
+          return res.status(404).json({ error: 'Bot profile not found' });
+        }
+      } else if (!isBot && player2Id) {
+        // If player 2 is a human player
+        const player2Profile = await db.select().from(playerProfiles)
+          .where(eq(playerProfiles.id, player2Id))
+          .limit(1);
+        if (player2Profile.length === 0) {
+          return res.status(404).json({ error: 'Player 2 profile not found' });
+        }
+        player2Rating = player2Profile[0].rating;
+        player2ProfileData = player2Profile; // Store for stats update
+      } else if (!player2Id && !isBot) {
+        // This case should not happen in a 1v1 game, but handle defensively
+        return res.status(400).json({ error: 'Player 2 ID missing for non-bot opponent' });
+      }
 
-    const ratingChange1 = Math.round(K * (score1 - expected1));
-    const ratingChange2 = isBot ? 0 : Math.round(K * (score2 - expected2));
 
-    console.log(`📊 Rating calculation: Player ${player1Rating} vs ${isBot ? 'Bot' : 'Player'} ${player2Rating}`);
-    console.log(`📊 Expected: ${expected1.toFixed(3)} | Actual: ${score1} | Change: ${ratingChange1 > 0 ? '+' : ''}${ratingChange1}`);
+      const player1Rating = player1Profile[0].rating;
 
-    // Update player 1 rating
-    const newRating = Math.max(100, player1Rating + ratingChange1); // Min rating 100
-    await db.update(playerProfiles)
-      .set({
-        rating: newRating,
-        gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
-        gamesWon: winnerId === player1Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
-        updatedAt: sql`now()`
-      })
-      .where(eq(playerProfiles.id, player1Id));
+      // Calculate ELO changes with proper rating differential
+      const K = 32; // K-factor
+      const expected1 = 1 / (1 + Math.pow(10, (player2Rating - player1Rating) / 400));
+      const expected2 = 1 / (1 + Math.pow(10, (player1Rating - player2Rating) / 400));
 
-    // Update player 2 rating (including bots)
-    if (player2Id) {
-      const newPlayer2Rating = Math.max(100, player2Rating + ratingChange2);
+      const score1 = winnerId === player1Id ? 1 : (winnerId === null ? 0.5 : 0); // Handle draw
+      const score2 = winnerId === player2Id ? 1 : (winnerId === null ? 0.5 : 0); // Handle draw
+
+      const ratingChange1 = Math.round(K * (score1 - expected1));
+      const ratingChange2 = Math.round(K * (score2 - expected2)); // Bots also get rating changes now
+
+      console.log(`📊 Rating calculation: Player ${player1Id} (${player1Rating}) vs ${isBot ? `Bot ${player2Id}` : `Player ${player2Id}`} (${player2Rating})`);
+      console.log(`📊 Expected for P1: ${expected1.toFixed(3)} | Actual for P1: ${score1} | Change for P1: ${ratingChange1 > 0 ? '+' : ''}${ratingChange1}`);
+      if (player2Id) {
+        console.log(`📊 Expected for P2: ${expected2.toFixed(3)} | Actual for P2: ${score2} | Change for P2: ${ratingChange2 > 0 ? '+' : ''}${ratingChange2}`);
+      }
+
+      // Save match history
+      await db.insert(matchHistory).values({
+        player1Id,
+        player2Id: player2Id || null, // Ensure player2Id is null if not applicable
+        isBot,
+        winnerId: winnerId || null,
+        player1Rating,
+        player2Rating: isBot ? botRating : player2Rating, // Use botRating for bots, actual rating for players
+        player1RatingChange: ratingChange1,
+        player2RatingChange: ratingChange2, // This will be calculated for bots too
+        gameMode,
+        movesPlayed,
+        durationSeconds
+      });
+
+      // Update player 1 rating and game stats
+      const newRating1 = player1Rating + ratingChange1;
+      const player1Won = winnerId === player1Id;
+      const player1Lost = winnerId !== null && winnerId !== player1Id;
       await db.update(playerProfiles)
         .set({
-          rating: newPlayer2Rating,
-          gamesPlayed: sql`${playerProfiles.gamesPlayed} + 1`,
-          gamesWon: winnerId === player2Id ? sql`${playerProfiles.gamesWon} + 1` : playerProfiles.gamesWon,
+          rating: Math.max(100, newRating1), // Ensure rating doesn't go below 100
+          gamesPlayed: player1Profile[0].gamesPlayed + 1,
+          gamesWon: player1Won ? player1Profile[0].gamesWon + 1 : player1Profile[0].gamesWon,
           updatedAt: sql`now()`
         })
-        .where(eq(playerProfiles.id, player2Id));
-      
-      console.log(`📊 Bot rating updated: ${player2Rating} → ${newPlayer2Rating} (${ratingChange2 > 0 ? '+' : ''}${ratingChange2})`);
+        .where(eq(playerProfiles.id, player1Id));
+
+      console.log(`✅ Player 1 (${player1Id}) updated: Games ${player1Profile[0].gamesPlayed} → ${player1Profile[0].gamesPlayed + 1}, Wins ${player1Profile[0].gamesWon} → ${player1Won ? player1Profile[0].gamesWon + 1 : player1Profile[0].gamesWon}, Rating ${player1Rating} → ${Math.max(100, newRating1)}`);
+
+      // Update player 2 rating and game stats (including bots)
+      let newRating2 = player2Rating; // Initialize with current rating
+      if (player2Id) { // Only update if player2Id exists
+        const botProfileData = player2ProfileData ? player2ProfileData[0] : null;
+        const player2Won = winnerId === player2Id;
+        const player2Lost = winnerId !== null && winnerId !== player2Id;
+
+        newRating2 = player2Rating + ratingChange2;
+        await db.update(playerProfiles)
+          .set({
+            rating: Math.max(100, newRating2), // Ensure rating doesn't go below 100
+            gamesPlayed: (botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed) + 1,
+            gamesWon: player2Won ? (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon) + 1 : (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon),
+            updatedAt: sql`now()`
+          })
+          .where(eq(playerProfiles.id, player2Id));
+
+        console.log(`✅ Player 2 (${player2Id}) updated: Games ${(botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed)} → ${(botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed) + 1}, Wins ${(botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon)} → ${player2Won ? (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon) + 1 : (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon)}, Rating ${player2Rating} → ${Math.max(100, newRating2)}`);
+      }
+
+      res.json({
+        success: true,
+        player1RatingChange: ratingChange1,
+        player2RatingChange: ratingChange2,
+        newRating1: Math.max(100, newRating1),
+        newRating2: player2Id ? Math.max(100, newRating2) : null
+      });
+    } catch (error) {
+      console.error('Error recording match result:', error);
+      res.status(500).json({ error: 'Failed to record match result' });
     }
-
-    // Record match
-    await db.insert(matchHistory).values({
-      player1Id,
-      player2Id: player2Id || null,
-      isBot,
-      winnerId: winnerId || null,
-      player1Rating,
-      player2Rating: player2Rating,
-      player1RatingChange: ratingChange1,
-      player2RatingChange: isBot ? null : ratingChange2,
-      gameMode,
-      movesPlayed,
-      durationSeconds
-    });
-
-    res.json({
-      success: true,
-      ratingChange1,
-      ratingChange2: isBot ? null : ratingChange2,
-      newRating: newRating
-    });
   });
 
   // Get player stats
@@ -628,7 +664,10 @@ export async function registerRoutes(
     }
 
     const recentMatches = await db.select().from(matchHistory)
-      .where(eq(matchHistory.player1Id, profile[0].id))
+      .where(or(
+        eq(matchHistory.player1Id, profile[0].id),
+        eq(matchHistory.player2Id, profile[0].id)
+      ))
       .orderBy(desc(matchHistory.createdAt))
       .limit(10);
 
@@ -710,7 +749,10 @@ export async function registerRoutes(
     }
 
     const recentMatches = await db.select().from(matchHistory)
-      .where(eq(matchHistory.player1Id, playerId))
+      .where(or(
+        eq(matchHistory.player1Id, playerId),
+        eq(matchHistory.player2Id, playerId)
+      ))
       .orderBy(desc(matchHistory.createdAt))
       .limit(10);
 
@@ -786,7 +828,7 @@ export async function registerRoutes(
       ));
 
     // Get friend profiles
-    const friendIds = friendsList.map(f => 
+    const friendIds = friendsList.map(f =>
       f.requesterId === playerId ? f.addresseeId : f.requesterId
     );
 

@@ -83,7 +83,7 @@ async function savePlayerRatings(player1Rating: number, player2Rating: number): 
 }
 
 // Function to record match result and update ELO ratings
-async function recordMatchResult(winner: Player, state?: GameState): Promise<void> {
+async function recordMatchResult(winner: Player, state?: GameState): Promise<any> {
   try {
     // Get player profile
     const deviceId = localStorage.getItem('deviceId');
@@ -127,10 +127,16 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<voi
 
       const result = await matchResult.json();
       console.log("Match result recorded successfully:", result);
+      
+      // Return rating updates if available
+      if (result.player1NewRating || result.player2NewRating) {
+        return result;
+      }
     }
   } catch (error) {
     console.error("Failed to record match result:", error);
   }
+  return {}; // Return empty object if no rating updates
 }
 
 function generateSymmetricalBoard(size: number = 8): BoardState {
@@ -304,15 +310,15 @@ export default function OnlineBotGame() {
       try {
         const settings = JSON.parse(settingsStr);
         console.log('📦 Loaded match settings:', settings);
-        
+
         // Always use 8x8 grid for online bot games
         setGridSize(8);
-        
+
         if (settings.gameMode) {
           initialMode = settings.gameMode;
           setCurrentGameMode(settings.gameMode);
         }
-        
+
         // Load bot profile data
         if (settings.botName) {
           setOpponentName(settings.botName);
@@ -324,7 +330,7 @@ export default function OnlineBotGame() {
         if (settings.botProfileId) {
           setBotProfileId(settings.botProfileId);
         }
-        
+
         // Clear from localStorage after reading
         localStorage.removeItem('matchGameSettings');
       } catch (e) {
@@ -669,8 +675,15 @@ export default function OnlineBotGame() {
       setShowWinDialog(true);
       setGameState(newState);
 
-      // Record match result
-      await recordMatchResult(gameWinner, newState);
+      // Record match result and get new ratings
+      const ratingUpdate = await recordMatchResult(gameWinner, newState);
+      if (ratingUpdate.player1NewRating) {
+        setPlayer1Rating(ratingUpdate.player1NewRating);
+      }
+      if (ratingUpdate.player2NewRating) {
+        setPlayer2Rating(ratingUpdate.player2NewRating);
+        setOpponentRating(ratingUpdate.player2NewRating);
+      }
 
       confetti({
         particleCount: 150,
@@ -822,7 +835,7 @@ export default function OnlineBotGame() {
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>
-          
+
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
               <div className={cn(
@@ -832,7 +845,7 @@ export default function OnlineBotGame() {
               <Wifi className="w-4 h-4 text-primary" />
               <span className="text-xs text-primary font-semibold">Online</span>
             </div>
-            
+
             <div className="flex items-center gap-2 text-sm">
               <button
                 onClick={async () => {
@@ -875,7 +888,7 @@ export default function OnlineBotGame() {
               )}
             </div>
           </div>
-          
+
           <Button 
             variant="outline" 
             onClick={startNewGame}

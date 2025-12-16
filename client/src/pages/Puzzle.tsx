@@ -37,6 +37,209 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
+// Helper component for bot friend requests
+function BotFriendRequests({ botId }: { botId: string }) {
+  const [friendRequests, setFriendRequests] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    loadFriendRequests();
+  }, [botId]);
+
+  const loadFriendRequests = async () => {
+    try {
+      const response = await fetch(`/api/player/${botId}/friend-requests`);
+      const data = await response.json();
+      setFriendRequests(data);
+    } catch (error) {
+      console.error('Error loading friend requests:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const respondToRequest = async (friendshipId: string, status: 'accepted' | 'rejected') => {
+    try {
+      await fetch(`/api/friends/${friendshipId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      loadFriendRequests();
+    } catch (error) {
+      console.error('Error responding to friend request:', error);
+    }
+  };
+
+  if (loading) return <div className="text-accent text-sm">Loading friend requests...</div>;
+  if (friendRequests.length === 0) return null;
+
+  return (
+    <div className="pt-4 border-t border-border/30">
+      <h3 className="text-sm font-semibold text-primary mb-2">Friend Requests ({friendRequests.length})</h3>
+      <div className="space-y-2 max-h-48 overflow-y-auto">
+        {friendRequests.map((request) => (
+          <Card key={request.id} className="p-3 bg-background/30 border-yellow-500/20">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-semibold text-primary">{request.requester?.playerName}</div>
+                <div className="text-xs text-accent">Rating: {request.requester?.rating}</div>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => respondToRequest(request.id, 'accepted')}
+                  size="sm"
+                  className="bg-green-500/20 border-green-500/50 text-green-500 hover:bg-green-500/30"
+                  variant="outline"
+                >
+                  Accept
+                </Button>
+                <Button
+                  onClick={() => respondToRequest(request.id, 'rejected')}
+                  size="sm"
+                  className="bg-red-500/20 border-red-500/50 text-red-500 hover:bg-red-500/30"
+                  variant="outline"
+                >
+                  Reject
+                </Button>
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Helper component for bot messages
+function BotMessages({ botId }: { botId: string }) {
+  const [messages, setMessages] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [replyTo, setReplyTo] = React.useState<string | null>(null);
+  const [replyContent, setReplyContent] = React.useState('');
+
+  React.useEffect(() => {
+    loadMessages();
+  }, [botId]);
+
+  const loadMessages = async () => {
+    try {
+      const response = await fetch(`/api/player/${botId}/inbox`);
+      const data = await response.json();
+      setMessages(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error loading messages:', error);
+      setMessages([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markAsRead = async (messageId: string) => {
+    try {
+      await fetch(`/api/messages/${messageId}/read`, { method: 'PUT' });
+      loadMessages();
+    } catch (error) {
+      console.error('Error marking as read:', error);
+    }
+  };
+
+  const sendReply = async (receiverId: string) => {
+    if (!replyContent.trim()) return;
+    try {
+      await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderId: botId,
+          receiverId,
+          content: replyContent.trim()
+        })
+      });
+      setReplyContent('');
+      setReplyTo(null);
+      alert('Reply sent!');
+    } catch (error) {
+      console.error('Error sending reply:', error);
+    }
+  };
+
+  if (loading) return <div className="text-accent text-sm">Loading messages...</div>;
+  if (messages.length === 0) return null;
+
+  return (
+    <div className="pt-4 border-t border-border/30">
+      <h3 className="text-sm font-semibold text-primary mb-2">Messages ({messages.length})</h3>
+      <div className="space-y-2 max-h-64 overflow-y-auto">
+        {messages.map((msg) => (
+          <Card
+            key={msg.id}
+            className={`p-3 ${msg.isRead ? 'bg-background/30 border-primary/20' : 'bg-primary/10 border-primary/40'}`}
+          >
+            <div className="flex justify-between items-start mb-2">
+              <div className="font-semibold text-primary flex items-center gap-2">
+                {msg.sender?.playerName || 'Unknown'}
+                {!msg.isRead && <span className="w-2 h-2 bg-red-500 rounded-full" />}
+              </div>
+              <span className="text-xs text-accent">
+                {new Date(msg.createdAt).toLocaleDateString()}
+              </span>
+            </div>
+            <p className="text-sm text-accent mb-2">{msg.content}</p>
+            <div className="flex gap-2">
+              {!msg.isRead && (
+                <Button
+                  onClick={() => markAsRead(msg.id)}
+                  size="sm"
+                  variant="ghost"
+                  className="text-primary hover:text-primary/80"
+                >
+                  Mark Read
+                </Button>
+              )}
+              <Button
+                onClick={() => setReplyTo(msg.senderId)}
+                size="sm"
+                variant="ghost"
+                className="text-primary hover:text-primary/80"
+              >
+                Reply
+              </Button>
+            </div>
+            {replyTo === msg.senderId && (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  value={replyContent}
+                  onChange={(e) => setReplyContent(e.target.value)}
+                  placeholder="Type your reply..."
+                  className="w-full min-h-[80px] p-2 bg-background/50 border border-primary/30 rounded text-primary text-sm resize-none"
+                  maxLength={500}
+                />
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => setReplyTo(null)}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => sendReply(msg.senderId)}
+                    size="sm"
+                    disabled={!replyContent.trim()}
+                  >
+                    Send Reply
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface LeaderboardEntry {
   id: string;
   playerName: string;
@@ -899,7 +1102,7 @@ export default function Puzzle() {
                   <span className="text-sm text-accent font-normal">Level {selectedBot.level || selectedBot.skillLevel}</span>
                 </DialogTitle>
                 <DialogDescription>
-                  Detailed statistics and match history
+                  Detailed statistics, messages, and friend requests
                 </DialogDescription>
               </DialogHeader>
 
@@ -934,6 +1137,12 @@ export default function Puzzle() {
                     />
                   </div>
                 </div>
+
+                {/* Friend Requests Section */}
+                <BotFriendRequests botId={selectedBot.id} />
+
+                {/* Messages Section */}
+                <BotMessages botId={selectedBot.id} />
 
                 {/* Recent Matches */}
                 {selectedBot.recentMatches && selectedBot.recentMatches.length > 0 && (

@@ -85,6 +85,7 @@ export default function Puzzle() {
   const [botProfiles, setBotProfiles] = useState<any[]>([]);
   const [selectedBot, setSelectedBot] = useState<any>(null);
   const [loadingBots, setLoadingBots] = useState(false);
+  const [showBotProfile, setShowBotProfile] = useState(false); // State to control bot profile dialog visibility
 
   const loadBotProfiles = async () => {
     setLoadingBots(true);
@@ -325,7 +326,7 @@ export default function Puzzle() {
     }, 100);
 
     if (!isDaily) {
-      fetch(`/api/levels/${level.id}/play`, { method: 'POST' }).catch(console.error);
+      fetch(`/api/levels/${currentLevel.id}/play`, { method: 'POST' }).catch(console.error);
     }
   };
 
@@ -814,61 +815,31 @@ export default function Puzzle() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {botProfiles.map((bot: any) => (
-                  <Card 
-                    key={bot.id}
-                    className="p-4 bg-background/50 border-primary/30 cursor-pointer hover:bg-primary/5 transition-colors"
-                    onClick={() => setSelectedBot(bot)}
+                  <Button
+                    onClick={() => {
+                      setSelectedBot(bot);
+                      setShowBotProfile(true);
+                    }}
+                    variant="outline"
+                    className="w-full justify-start text-left hover:bg-primary/10 relative"
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-bold text-primary flex items-center gap-2">
-                          🤖 {bot.playerName}
-                          <span className="text-xs text-accent font-normal">Level {bot.level || bot.skillLevel}</span>
-                        </h3>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-accent">Rating:</span>
-                          <span className="text-lg font-bold text-primary">{bot.rating}</span>
-                        </div>
+                    <div className="flex items-center gap-3 w-full">
+                      <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                        <span className="text-lg font-bold text-primary">L{bot.level}</span>
                       </div>
-
-                      <div className="grid grid-cols-3 gap-2 text-sm">
-                        <div className="bg-primary/10 rounded p-2">
-                          <div className="text-accent text-xs">Games</div>
-                          <div className="text-primary font-bold">{bot.gamesPlayed}</div>
-                        </div>
-                        <div className="bg-green-500/10 rounded p-2">
-                          <div className="text-accent text-xs">Wins</div>
-                          <div className="text-green-500 font-bold">{bot.gamesWon}</div>
-                        </div>
-                        <div className="bg-primary/10 rounded p-2">
-                          <div className="text-accent text-xs">Win Rate</div>
-                          <div className="text-primary font-bold">
-                            {bot.gamesPlayed > 0 ? Math.round((bot.gamesWon / bot.gamesPlayed) * 100) : 0}%
-                          </div>
-                        </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-primary truncate">{bot.playerName}</div>
+                        <div className="text-xs text-accent">Rating: {bot.rating}</div>
                       </div>
-
-                      <div className="pt-2 border-t border-border/30">
-                        <div className="text-xs text-accent mb-1">Skill Level</div>
-                        <div className="w-full bg-background rounded-full h-2">
-                          <div 
-                            className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all"
-                            style={{ width: `${((bot.level || bot.skillLevel) / 10) * 100}%` }}
-                          />
-                        </div>
-                        <div className="flex justify-between text-xs text-accent mt-1">
-                          <span>Beginner</span>
-                          <span>Grandmaster</span>
-                        </div>
-                      </div>
-
-                      {bot.recentMatches && bot.recentMatches.length > 0 && (
-                        <div className="text-xs text-accent">
-                          Last match: {new Date(bot.recentMatches[0].createdAt).toLocaleDateString()}
+                      {(bot.unreadMessages > 0 || bot.pendingRequests > 0) && (
+                        <div className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
+                          <span className="text-xs font-bold text-white">
+                            {bot.unreadMessages + bot.pendingRequests}
+                          </span>
                         </div>
                       )}
                     </div>
-                  </Card>
+                  </Button>
                 ))}
               </div>
 
@@ -918,7 +889,7 @@ export default function Puzzle() {
       </Dialog>
 
       {/* Bot Detail Dialog */}
-      <Dialog open={!!selectedBot} onOpenChange={() => setSelectedBot(null)}>
+      <Dialog open={showBotProfile} onOpenChange={() => { setSelectedBot(null); setShowBotProfile(false); }}>
         <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
           {selectedBot && (
             <>
@@ -1002,6 +973,7 @@ export default function Puzzle() {
                           const updated = await response.json();
                           alert(`Bot reset! New name: ${updated.playerName}`);
                           setSelectedBot(null);
+                          setShowBotProfile(false);
                           loadBotProfiles();
                         } else {
                           throw new Error(`HTTP error! status: ${response.status}`);
@@ -1068,7 +1040,7 @@ export default function Puzzle() {
             {/* Interactive Demo */}
             {tutorialLevel && tutorialBoard.length > 0 && (
               <div className="bg-background/50 p-2 rounded-lg border border-primary/30 mb-2">
-                <h3 className="font-bold text-primary text-sm mb-0.5 text-center">🎮 Watch a Solution</h3>
+                <h3 className="font-bold text-primary text-sm mb-0.5 text-center">Watch a Solution</h3>
                 <p className="text-accent text-[10px] mb-0.5 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
@@ -1097,7 +1069,7 @@ export default function Puzzle() {
             )}
             {/* Game Objective */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">🎯 Objective</h3>
+              <h3 className="font-bold text-primary text-base mb-2">Objective</h3>
               <p className="text-accent">
                 Convert every tile on the board to a King piece by moving across them. Win when all tiles show the golden crown!
               </p>
@@ -1105,7 +1077,7 @@ export default function Puzzle() {
 
             {/* How to Move */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">🎮 How to Move</h3>
+              <h3 className="font-bold text-primary text-base mb-2">How to Move</h3>
               <ul className="space-y-2 text-accent">
                 <li>• <span className="text-primary font-semibold">Click any valid tile</span> to move your piece</li>
                 <li>• Your movement pattern changes based on the piece you land on</li>
@@ -1120,7 +1092,7 @@ export default function Puzzle() {
 
             {/* Conversion Rules */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">👑 Conversion Rules</h3>
+              <h3 className="font-bold text-primary text-base mb-2">Conversion Rules</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Every tile you move through converts to a King piece</li>
                 <li>• <span className="text-primary font-semibold">Exception:</span> Knights jump over tiles without converting them</li>
@@ -1130,7 +1102,7 @@ export default function Puzzle() {
 
             {/* Daily Challenge */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">📅 Daily Challenge Mode</h3>
+              <h3 className="font-bold text-primary text-base mb-2">Daily Challenge Mode</h3>
               <ul className="space-y-2 text-accent">
                 <li>• A new puzzle is generated each day for everyone</li>
                 <li>• Complete it to submit your score to the leaderboard</li>
@@ -1142,7 +1114,7 @@ export default function Puzzle() {
 
             {/* Practice Mode */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">🎯 Practice Mode</h3>
+              <h3 className="font-bold text-primary text-base mb-2">Practice Mode</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Access all previous daily puzzles and custom levels</li>
                 <li>• Use <span className="text-primary font-semibold">Auto-Solve</span> to watch the optimal solution</li>
@@ -1153,7 +1125,7 @@ export default function Puzzle() {
 
             {/* Tips */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">💡 Tips</h3>
+              <h3 className="font-bold text-primary text-base mb-2">Tips</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Plan your route carefully to avoid getting stuck</li>
                 <li>• Knights can jump to hard-to-reach areas</li>

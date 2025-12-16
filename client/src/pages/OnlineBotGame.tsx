@@ -82,156 +82,6 @@ async function savePlayerRatings(player1Rating: number, player2Rating: number): 
   console.log(`Ratings saved: Player 1 - ${player1Rating}, Player 2 - ${player2Rating}`);
 }
 
-// Function to record match result and update ELO ratings
-async function recordMatchResult(winner: Player, state?: GameState): Promise<void> {
-  try {
-    // Get player profile
-    const deviceId = localStorage.getItem('deviceId');
-    const profileResponse = await fetch('/api/player/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId })
-    });
-    const playerProfile = await profileResponse.json();
-
-    // Get bot profile from match settings
-    const settingsStr = localStorage.getItem('matchGameSettings');
-    let botProfileId = null;
-    let botRating = 500;
-
-    if (settingsStr) {
-      const settings = JSON.parse(settingsStr);
-      botProfileId = settings.botProfileId;
-      botRating = settings.botRating || 500;
-    }
-
-    if (state && botProfileId) {
-      console.log("Recording match result to backend with bot profile...");
-
-      const matchResult = await fetch('/api/match/result', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          player1Id: playerProfile.id,
-          player2Id: botProfileId,
-          isBot: true,
-          botRating: botRating,
-          winnerId: winner === 1 ? playerProfile.id : botProfileId,
-          gameMode: state.gameMode,
-          movesPlayed: state.player1Moves + state.player2Moves,
-          durationSeconds: 120 // Placeholder, you can track actual time
-        }),
-      });
-
-      const result = await matchResult.json();
-      console.log("Match result recorded successfully:", result);
-    }
-  } catch (error) {
-    console.error("Failed to record match result:", error);
-  }
-}
-
-function generateSymmetricalBoard(size: number = 8): BoardState {
-  const board: BoardState = [];
-  const pieceTypes: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
-
-  for (let r = 0; r < size; r++) {
-    const row: any[] = [];
-    for (let c = 0; c < size; c++) {
-      row.push({ row: r, col: c, type: 'K', isKing: false });
-    }
-    board.push(row);
-  }
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if ((r === 0 && c === 0) || (r === size - 1 && c === size - 1)) {
-        continue;
-      }
-
-      if (r <= c) {
-        const hash = (r * 13 + c * 17) % 5;
-        let piece = pieceTypes[hash];
-
-        if ((r === 0 || r === size - 1) && piece === 'P') {
-          piece = 'R';
-        }
-        if ((c === 0 || c === size - 1) && piece === 'P') {
-          piece = 'B';
-        }
-
-        board[r][c].type = piece;
-        if (r !== c) {
-          board[c][r].type = piece;
-        }
-      }
-    }
-  }
-
-  board[0][0] = { row: 0, col: 0, type: 'K', isKing: false };
-  board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false };
-
-  return board;
-}
-
-function isValidMoveForPlayer(from: Position, to: Position, ability: PieceType, player: Player, gridSize: number, gameState?: GameState, opponentPos?: Position): boolean {
-  // In hardcore mode, allow moving to opponent's king position (instant win)
-  if (gameState && opponentPos && gameState.gameMode === 'hardcore') {
-    if (to.row === opponentPos.row && to.col === opponentPos.col) {
-      // Check if the move would be valid to reach that position
-      if (ability !== 'P') {
-        return isValidMove(from, to, ability);
-      }
-      // For pawns, check direction (Player 1 moves down, Player 2 moves up)
-      const dr = to.row - from.row;
-      const dc = Math.abs(to.col - from.col);
-      if (player === 1) {
-        return dr === 1 && dc <= 1;
-      } else {
-        return dr === -1 && dc <= 1;
-      }
-    }
-  }
-
-  if (ability !== 'P') {
-    return isValidMove(from, to, ability);
-  }
-
-  // Pawn movement: Player 1 moves down (increasing row), Player 2 moves up (decreasing row)
-  const dr = to.row - from.row;
-  const dc = Math.abs(to.col - from.col);
-
-  if (player === 1) {
-    return dr === 1 && dc <= 1;
-  } else {
-    return dr === -1 && dc <= 1;
-  }
-}
-
-function getValidMovesForPlayer(
-  board: BoardState,
-  pos: Position,
-  ability: PieceType,
-  player: Player,
-  gridSize: number,
-  gameState?: GameState,
-  opponentPos?: Position
-): Position[] {
-  const moves: Position[] = [];
-  const size = board.length;
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState, opponentPos)) {
-        moves.push({ row: r, col: c });
-      }
-    }
-  }
-  return moves;
-}
-
 export default function OnlineBotGame() {
   const [, setLocation] = useLocation();
   const [gridSize, setGridSize] = useState(8);
@@ -255,6 +105,65 @@ export default function OnlineBotGame() {
   const [validMoves, setValidMoves] = useState<string[]>([]);
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
   const [messageContent, setMessageContent] = useState('');
+  const [playerName, setPlayerName] = useState<string>('You'); // State for player name
+
+  // Function to record match result and update ELO ratings
+  const recordMatchResult = async (winner: Player, state?: GameState): Promise<void> => {
+    try {
+      // Get player profile
+      const deviceId = localStorage.getItem('deviceId');
+      const profileResponse = await fetch('/api/player/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId })
+      });
+      const playerProfile = await profileResponse.json();
+
+      if (state && botProfileId) {
+        console.log("Recording match result to backend with bot profile...");
+
+        const matchResult = await fetch('/api/match/result', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            player1Id: playerProfile.id,
+            player2Id: botProfileId,
+            isBot: true,
+            botRating: player2Rating,
+            winnerId: winner === 1 ? playerProfile.id : botProfileId,
+            gameMode: state.gameMode,
+            movesPlayed: state.player1Moves + state.player2Moves,
+            durationSeconds: 120 // Placeholder, you can track actual time
+          }),
+        });
+
+        const result = await matchResult.json();
+        console.log("Match result recorded successfully:", result);
+
+        // Update displayed ratings with new values from server
+        if (result.newRating) {
+          setPlayer1Rating(result.newRating);
+        }
+        if (result.newBotRating) {
+          setPlayer2Rating(result.newBotRating);
+          setOpponentRating(result.newBotRating);
+        }
+
+        // Refresh player profile to get updated stats
+        const updatedProfileResponse = await fetch('/api/player/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId })
+        });
+        const updatedProfile = await updatedProfileResponse.json();
+        setPlayerName(updatedProfile.playerName);
+      }
+    } catch (error) {
+      console.error("Failed to record match result:", error);
+    }
+  };
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {
@@ -304,15 +213,15 @@ export default function OnlineBotGame() {
       try {
         const settings = JSON.parse(settingsStr);
         console.log('📦 Loaded match settings:', settings);
-        
+
         // Always use 8x8 grid for online bot games
         setGridSize(8);
-        
+
         if (settings.gameMode) {
           initialMode = settings.gameMode;
           setCurrentGameMode(settings.gameMode);
         }
-        
+
         // Load bot profile data
         if (settings.botName) {
           setOpponentName(settings.botName);
@@ -324,7 +233,7 @@ export default function OnlineBotGame() {
         if (settings.botProfileId) {
           setBotProfileId(settings.botProfileId);
         }
-        
+
         // Clear from localStorage after reading
         localStorage.removeItem('matchGameSettings');
       } catch (e) {
@@ -332,12 +241,19 @@ export default function OnlineBotGame() {
       }
     }
 
-    // Fetch and set player rating
-    const fetchAndSetRatings = async () => {
-      const { player1Rating: p1 } = await fetchPlayerRatings();
-      setPlayer1Rating(p1);
+    // Fetch and set player rating and name
+    const fetchAndSetPlayerInfo = async () => {
+      const deviceId = localStorage.getItem('deviceId');
+      const profileResponse = await fetch('/api/player/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId })
+      });
+      const myProfile = await profileResponse.json();
+      setPlayer1Rating(myProfile.rating || BASE_ELO);
+      setPlayerName(myProfile.playerName || 'You');
     };
-    fetchAndSetRatings();
+    fetchAndSetPlayerInfo();
 
     // Start game with the correct mode
     const board = generateSymmetricalBoard(8);
@@ -822,7 +738,7 @@ export default function OnlineBotGame() {
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>
-          
+
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
               <div className={cn(
@@ -832,7 +748,7 @@ export default function OnlineBotGame() {
               <Wifi className="w-4 h-4 text-primary" />
               <span className="text-xs text-primary font-semibold">Online</span>
             </div>
-            
+
             <div className="flex items-center gap-2 text-sm">
               <button
                 onClick={async () => {
@@ -848,7 +764,7 @@ export default function OnlineBotGame() {
                 }}
                 className="text-blue-500 font-semibold hover:underline cursor-pointer"
               >
-                You
+                {playerName} {/* Display player's name here */}
               </button>
               <span className="text-accent">vs</span>
               <button
@@ -875,7 +791,7 @@ export default function OnlineBotGame() {
               )}
             </div>
           </div>
-          
+
           <Button 
             variant="outline" 
             onClick={startNewGame}
@@ -1201,14 +1117,14 @@ export default function OnlineBotGame() {
               <div className="space-y-3">
                 <div className="text-lg">
                   <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
-                    {winner === 1 ? 'You' : opponentName}
+                    {winner === 1 ? playerName : opponentName} {/* Use playerName here */}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
                     {winner === 1 ? player1TileCount : player2TileCount}
                   </span> tiles
                 </div>
                 <div className="text-sm text-accent">
-                  <span className="text-blue-500">You: {player1TileCount}</span>
+                  <span className="text-blue-500">{playerName}: {player1TileCount}</span> {/* Use playerName here */}
                   {' - '}
                   <span className="text-red-500">{opponentName}: {player2TileCount}</span>
                 </div>
@@ -1218,7 +1134,7 @@ export default function OnlineBotGame() {
                   <div className="text-sm font-semibold text-primary mb-2">Rating Changes</div>
                   <div className="space-y-1">
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-blue-500">You:</span>
+                      <span className="text-sm text-blue-500">{playerName}:</span> {/* Use playerName here */}
                       <div className="flex items-center gap-2">
                         <span className="text-sm text-accent">{Math.round(player1Rating - (winner === 1 ? calculateEloChange(player1Rating, player2Rating, true) : calculateEloChange(player1Rating, player2Rating, false)))}</span>
                         <span className={cn("text-sm font-bold", winner === 1 ? "text-green-500" : "text-red-500")}>

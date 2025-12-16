@@ -265,6 +265,28 @@ export default function OnlineBotGame() {
   const [validMoves, setValidMoves] = useState<string[]>([]);
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
   const [messageContent, setMessageContent] = useState('');
+  const [playerName, setPlayerName] = useState('You');
+
+  // Load player name on mount
+  useEffect(() => {
+    const loadPlayerName = async () => {
+      try {
+        const deviceId = localStorage.getItem('deviceId');
+        const profileResponse = await fetch('/api/player/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId })
+        });
+        const profile = await profileResponse.json();
+        if (profile.playerName) {
+          setPlayerName(profile.playerName);
+        }
+      } catch (error) {
+        console.error('Failed to load player name:', error);
+      }
+    };
+    loadPlayerName();
+  }, []);
 
   // Function to check win condition and record match result
   const checkWinCondition = async (state: GameState): Promise<Player | null> => {
@@ -1006,7 +1028,7 @@ export default function OnlineBotGame() {
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
             <h2 className="text-xl font-bold text-blue-500 mb-2">
-              You
+              {playerName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

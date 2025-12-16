@@ -1177,8 +1177,8 @@ export default function TwoPlayer() {
 
         {(gameState || isOnline || isSearchingMatch) && (
           <>
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-4">
           <Button
             onClick={() => setLocation('/')}
             variant="outline"
@@ -1368,11 +1368,11 @@ export default function TwoPlayer() {
             </div>
           </Card>
         </div>
-        </>
+          </>
         )}
 
-      {/* Rules Dialog - New Game Mode Selection */}
-      <Dialog open={showRulesDialog} onOpenChange={(open) => {
+        {/* Rules Dialog - New Game Mode Selection */}
+        <Dialog open={showRulesDialog} onOpenChange={(open) => {
         setShowRulesDialog(open);
         if (!open) setPendingAutoMatch(false);
       }}>
@@ -1568,8 +1568,7 @@ export default function TwoPlayer() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-        </>
-        )}
+      </div>
     </div>
   );
 }

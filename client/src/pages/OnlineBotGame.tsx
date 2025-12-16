@@ -128,7 +128,7 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
       const result = await matchResult.json();
       console.log("Match result recorded successfully:", result);
       console.log("New ratings - Player:", result.newRating1, "Bot:", result.newRating2);
-      
+
       // Return rating updates
       return {
         player1NewRating: result.newRating1,
@@ -630,14 +630,14 @@ export default function OnlineBotGame() {
 
     // NORMAL GAME FLOW: Process tile conversion (for all modes if no king was captured)
     // Get the path of this move for normal tile conversion
-    const path = getPath(from, to, currentAbility);
+    const movePath = getPath(from, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
 
     // Convert tiles along path - capturing opponent's tiles based on game mode
     const player1Converted = new Set(gameState.player1Converted);
     const player2Converted = new Set(gameState.player2Converted);
 
-    path.forEach(pos => {
+    movePath.forEach(pos => {
       const key = `${pos.row},${pos.col}`;
       // CASUAL MODE: Don't capture opponent tiles, only neutral tiles
       if (gameState.gameMode === 'casual') {

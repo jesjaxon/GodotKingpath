@@ -1144,7 +1144,7 @@ export default function TwoPlayer() {
               <Users className="w-8 h-8" />
               Multiplayer
             </h1>
-            
+
             <div className="flex flex-col gap-4 w-full max-w-md">
               <Button
                 onClick={handleAutoMatch}
@@ -1153,7 +1153,7 @@ export default function TwoPlayer() {
                 <Users className="w-6 h-6 mr-3" />
                 <span className="text-lg font-semibold">Quick Match</span>
               </Button>
-              
+
               <Button
                 onClick={handleShowOnlineOptions}
                 variant="outline"
@@ -1209,8 +1209,8 @@ export default function TwoPlayer() {
             </div>
           </div>
 
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             onClick={() => setShowRulesDialog(true)}
             disabled={isOnline && !opponentConnected}
             className="border-primary text-primary hover:bg-primary/10"

@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { BotFriendRequests } from '@/components/BotFriendRequests'; // Imported as per changes
+import { BotMessagesInbox } from '@/components/BotMessagesInbox'; // Imported as per changes
 
 // Helper component for bot friend requests
 function BotFriendRequests({ botId }: { botId: string }) {
@@ -803,7 +805,7 @@ export const getBotMove = (boardState: any) => {
 
 // Placeholder for the two-player mode setup
 // This component would handle rendering the board and managing turns for two human players.
-// It would also need to correctly orient the board based on player color.
+// It would also need to correctly orient the board based on player selection.
 
 // Example of how board orientation might be handled in a two-player component:
 /*

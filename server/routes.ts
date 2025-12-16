@@ -576,9 +576,11 @@ export async function registerRoutes(
       })
       .where(eq(playerProfiles.id, player1Id));
 
-    // Update player 2 rating (including bots)
+    // Update player 2 rating (including bots) - bots ALWAYS get rating changes
     if (player2Id) {
-      const newPlayer2Rating = Math.max(100, player2Rating + ratingChange2);
+      const actualRatingChange2 = isBot ? Math.round(K * (score2 - expected2)) : ratingChange2;
+      const newPlayer2Rating = Math.max(100, player2Rating + actualRatingChange2);
+      
       await db.update(playerProfiles)
         .set({
           rating: newPlayer2Rating,
@@ -588,10 +590,12 @@ export async function registerRoutes(
         })
         .where(eq(playerProfiles.id, player2Id));
       
-      console.log(`📊 Bot rating updated: ${player2Rating} → ${newPlayer2Rating} (${ratingChange2 > 0 ? '+' : ''}${ratingChange2})`);
+      console.log(`📊 ${isBot ? 'Bot' : 'Player 2'} rating updated: ${player2Rating} → ${newPlayer2Rating} (${actualRatingChange2 > 0 ? '+' : ''}${actualRatingChange2})`);
     }
 
-    // Record match
+    // Record match - save bot rating changes too
+    const actualRatingChange2 = isBot ? Math.round(K * (score2 - expected2)) : ratingChange2;
+    
     await db.insert(matchHistory).values({
       player1Id,
       player2Id: player2Id || null,
@@ -600,7 +604,7 @@ export async function registerRoutes(
       player1Rating,
       player2Rating: player2Rating,
       player1RatingChange: ratingChange1,
-      player2RatingChange: isBot ? null : ratingChange2,
+      player2RatingChange: actualRatingChange2,
       gameMode,
       movesPlayed,
       durationSeconds

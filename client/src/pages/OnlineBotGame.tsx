@@ -127,11 +127,15 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
 
       const result = await matchResult.json();
       console.log("Match result recorded successfully:", result);
+      console.log("New ratings - Player:", result.newRating1, "Bot:", result.newRating2);
       
-      // Return rating updates if available
-      if (result.player1NewRating || result.player2NewRating) {
-        return result;
-      }
+      // Return rating updates
+      return {
+        player1NewRating: result.newRating1,
+        player2NewRating: result.newRating2,
+        player1RatingChange: result.player1RatingChange,
+        player2RatingChange: result.player2RatingChange
+      };
     }
   } catch (error) {
     console.error("Failed to record match result:", error);
@@ -602,8 +606,15 @@ export default function OnlineBotGame() {
         setWinner(2);
         setShowWinDialog(true);
 
-        // Record match result
-        await recordMatchResult(2, gameState);
+        // Record match result and update ratings
+        const ratingUpdate = await recordMatchResult(2, gameState);
+        if (ratingUpdate.player1NewRating) {
+          setPlayer1Rating(ratingUpdate.player1NewRating);
+        }
+        if (ratingUpdate.player2NewRating) {
+          setPlayer2Rating(ratingUpdate.player2NewRating);
+          setOpponentRating(ratingUpdate.player2NewRating);
+        }
 
         confetti({
           particleCount: 150,
@@ -675,12 +686,15 @@ export default function OnlineBotGame() {
       setShowWinDialog(true);
       setGameState(newState);
 
-      // Record match result and get new ratings
+      // Record match result and update ratings
       const ratingUpdate = await recordMatchResult(gameWinner, newState);
+      console.log("Rating update received:", ratingUpdate);
       if (ratingUpdate.player1NewRating) {
+        console.log("Updating player 1 rating to:", ratingUpdate.player1NewRating);
         setPlayer1Rating(ratingUpdate.player1NewRating);
       }
       if (ratingUpdate.player2NewRating) {
+        console.log("Updating player 2 rating to:", ratingUpdate.player2NewRating);
         setPlayer2Rating(ratingUpdate.player2NewRating);
         setOpponentRating(ratingUpdate.player2NewRating);
       }
@@ -723,8 +737,15 @@ export default function OnlineBotGame() {
         setWinner(1);
         setShowWinDialog(true);
 
-        // Record match result
-        await recordMatchResult(1, gameState);
+        // Record match result and update ratings
+        const ratingUpdate = await recordMatchResult(1, gameState);
+        if (ratingUpdate.player1NewRating) {
+          setPlayer1Rating(ratingUpdate.player1NewRating);
+        }
+        if (ratingUpdate.player2NewRating) {
+          setPlayer2Rating(ratingUpdate.player2NewRating);
+          setOpponentRating(ratingUpdate.player2NewRating);
+        }
 
         confetti({
           particleCount: 150,
@@ -792,8 +813,15 @@ export default function OnlineBotGame() {
       setShowWinDialog(true);
       setGameState(newState);
 
-      // Record match result
-      await recordMatchResult(gameWinner, newState);
+      // Record match result and update ratings
+      const ratingUpdate = await recordMatchResult(gameWinner, newState);
+      if (ratingUpdate.player1NewRating) {
+        setPlayer1Rating(ratingUpdate.player1NewRating);
+      }
+      if (ratingUpdate.player2NewRating) {
+        setPlayer2Rating(ratingUpdate.player2NewRating);
+        setOpponentRating(ratingUpdate.player2NewRating);
+      }
 
       confetti({
         particleCount: 150,

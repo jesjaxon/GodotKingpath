@@ -59,7 +59,7 @@
 
   /* Muted text - Gold tinted */
   --muted: 220 10% 30%;
-  --muted-foreground: 45 80% 65%;
+  --muted-foreground: 45 100% 70%;
 
   /* Borders */
   --border: 220 15% 25%;
@@ -83,6 +83,14 @@
   [role="listbox"] {
     background-color: hsl(var(--card));
     border: 1px solid hsl(var(--border));
+    color: hsl(var(--foreground));
+  }
+  /* Ensure all text on dark backgrounds is gold */
+  input, textarea, select, button {
+    color: hsl(var(--foreground));
+  }
+  input::placeholder, textarea::placeholder {
+    color: hsl(var(--muted-foreground));
   }
 }
 

@@ -8,7 +8,6 @@ import Puzzle from '@/pages/Puzzle';
 import TwoPlayer from '@/pages/TwoPlayer';
 import BotGame from '@/pages/BotGame';
 import OnlineBotGame from '@/pages/OnlineBotGame';
-import OnlinePvPGame from '@/pages/OnlinePvPGame';
 import GameMode4x4 from '@/pages/GameMode4x4';
 import GameMode6x6 from '@/pages/GameMode6x6';
 import PuzzleCreator from '@/pages/PuzzleCreator';
@@ -31,8 +30,6 @@ function Router() {
       return <BotGame />;
     case '/online':
       return <OnlineMultiplayer />;
-    case '/pvp-game':
-      return <OnlinePvPGame />;
     case '/account':
       return <Account />;
     case '/puzzle-creator':

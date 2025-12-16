@@ -154,8 +154,8 @@ function BotMessages({ botId }: { botId: string }) {
       <h3 className="text-sm font-semibold text-primary mb-2">Messages ({messages.length})</h3>
       <div className="space-y-2 max-h-64 overflow-y-auto">
         {messages.map((msg) => (
-          <Card
-            key={msg.id}
+          <Card 
+            key={msg.id} 
             className={`p-3 ${msg.isRead ? 'bg-background/30 border-primary/20' : 'bg-primary/10 border-primary/40'}`}
           >
             <div className="flex justify-between items-start mb-2">
@@ -244,8 +244,6 @@ interface BotProfile {
   gamesPlayed: number;
   gamesWon: number;
   recentMatches?: Match[];
-  unreadMessages?: number;
-  pendingRequests?: number;
 }
 
 // Placeholder for Match type
@@ -272,9 +270,6 @@ export default function Home() {
   const [showBotTools, setShowBotTools] = useState(false);
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>([]);
   const [selectedBot, setSelectedBot] = useState<BotProfile | null>(null);
-  const [showBotProfile, setShowBotProfile] = useState(false);
-  const [bots, setBots] = useState<BotProfile[]>([]);
-  const [botNotifications, setBotNotifications] = useState<Record<string, { messages: number; requests: number }>>({});
   const [loadingBots, setLoadingBots] = useState(false);
   const [showDevCalendar, setShowDevCalendar] = useState(false);
 
@@ -297,61 +292,28 @@ export default function Home() {
     checkProfile();
   }, []);
 
-  // Load bot profiles on mount
   useEffect(() => {
-    const loadBots = async () => {
-      setLoadingBots(true);
-      try {
-        // Initialize bots if needed
-        await fetch('/api/bots/initialize', { method: 'POST' });
+    if (showBotTools) {
+      loadBotProfiles();
+    }
+  }, [showBotTools]);
 
-        // Fetch bot profiles
-        const response = await fetch('/api/bots/profiles');
-        const data = await response.json();
+  const loadBotProfiles = async () => {
+    setLoadingBots(true);
+    try {
+      // Initialize bots if needed
+      await fetch('/api/bots/initialize', { method: 'POST' });
 
-        // Fetch notifications for each bot
-        const notificationPromises = data.map(async (bot: any) => {
-          try {
-            const unreadRes = await fetch(`/api/player/${bot.id}/unread-count`);
-            const unreadData = await unreadRes.json();
-            const requestsRes = await fetch(`/api/player/${bot.id}/friend-requests`);
-            const requestsData = await requestsRes.json();
-            return {
-              botId: bot.id,
-              messages: unreadData.count || 0,
-              requests: requestsData.length || 0
-            };
-          } catch {
-            return { botId: bot.id, messages: 0, requests: 0 };
-          }
-        });
-
-        const notifications = await Promise.all(notificationPromises);
-        const notifMap: Record<string, { messages: number; requests: number }> = {};
-        notifications.forEach(n => {
-          notifMap[n.botId] = { messages: n.messages, requests: n.requests };
-        });
-        setBotNotifications(notifMap);
-
-        // Add notification counts to bot objects
-        const botsWithNotifications = data.map((bot: any) => ({
-          ...bot,
-          unreadMessages: notifMap[bot.id]?.messages || 0,
-          pendingRequests: notifMap[bot.id]?.requests || 0
-        }));
-        setBotProfiles(botsWithNotifications);
-      } catch (error) {
-        console.error('Failed to load bots:', error);
-      } finally {
-        setLoadingBots(false);
-      }
-    };
-    loadBots();
-
-    // Refresh notifications every 30 seconds
-    const interval = setInterval(loadBots, 30000);
-    return () => clearInterval(interval);
-  }, []);
+      // Load all bot profiles
+      const response = await fetch('/api/bots/profiles');
+      const data = await response.json();
+      setBotProfiles(data);
+    } catch (error) {
+      console.error('Error loading bot profiles:', error);
+    } finally {
+      setLoadingBots(false);
+    }
+  };
 
 
   return (
@@ -491,7 +453,7 @@ export default function Home() {
             <div className="border-t border-primary/20 pt-4 mt-4">
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
               <div className="space-y-2">
-                <Button
+                <Button 
                   onClick={() => setShowBotTools(true)} // Open Bot Tools dialog
                   className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
                   variant="outline"
@@ -542,88 +504,74 @@ export default function Home() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {botProfiles.map((bot) => (
-                  <Button
-                    onClick={() => {
-                      setSelectedBot(bot);
-                      setShowBotProfile(true);
-                    }}
-                    variant="outline"
-                    className="w-full justify-start text-left hover:bg-primary/10 relative"
+                  <Card 
+                    key={bot.id}
+                    className="p-4 bg-background/50 border-primary/30 cursor-pointer hover:bg-primary/5 transition-colors"
+                    onClick={() => setSelectedBot(bot)}
                   >
-                    <div className="flex items-center gap-3 w-full">
-                      <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                        <span className="text-lg font-bold text-primary">L{bot.level}</span>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold text-primary flex items-center gap-2">
+                          🤖 {bot.playerName}
+                          <span className="text-xs text-accent font-normal">Level {bot.level}</span>
+                        </h3>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-accent">Rating:</span>
+                          <span className="text-lg font-bold text-primary">{bot.rating}</span>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-primary truncate">{bot.playerName}</div>
-                        <div className="text-xs text-accent">Rating: {bot.rating}</div>
+
+                      <div className="grid grid-cols-3 gap-2 text-sm">
+                        <div className="bg-primary/10 rounded p-2">
+                          <div className="text-accent text-xs">Games</div>
+                          <div className="text-primary font-bold">{bot.gamesPlayed}</div>
+                        </div>
+                        <div className="bg-green-500/10 rounded p-2">
+                          <div className="text-accent text-xs">Wins</div>
+                          <div className="text-green-500 font-bold">{bot.gamesWon}</div>
+                        </div>
+                        <div className="bg-primary/10 rounded p-2">
+                          <div className="text-accent text-xs">Win Rate</div>
+                          <div className="text-primary font-bold">
+                            {bot.gamesPlayed > 0 ? Math.round((bot.gamesWon / bot.gamesPlayed) * 100) : 0}%
+                          </div>
+                        </div>
                       </div>
-                      {(bot.unreadMessages > 0 || bot.pendingRequests > 0) && (
-                        <div className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
-                          <span className="text-xs font-bold text-white">
-                            {bot.unreadMessages + bot.pendingRequests}
-                          </span>
+
+                      <div className="pt-2 border-t border-border/30">
+                        <div className="text-xs text-accent mb-1">Skill Level</div>
+                        <div className="w-full bg-background rounded-full h-2">
+                          <div 
+                            className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all"
+                            style={{ width: `${(bot.level / 10) * 100}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs text-accent mt-1">
+                          <span>Beginner</span>
+                          <span>Grandmaster</span>
+                        </div>
+                      </div>
+
+                      {bot.recentMatches && bot.recentMatches.length > 0 && (
+                        <div className="text-xs text-accent">
+                          Last match: {new Date(bot.recentMatches[0].createdAt).toLocaleDateString()}
                         </div>
                       )}
                     </div>
-                  </Button>
+                  </Card>
                 ))}
               </div>
 
               <div className="flex flex-col gap-2">
                 <div className="flex gap-2">
-                  <Button
-                    onClick={() => {
-                      // Reload bot profiles and notifications
-                      const loadBots = async () => {
-                        setLoadingBots(true);
-                        try {
-                          const response = await fetch('/api/bots/profiles');
-                          const data = await response.json();
-
-                          const notificationPromises = data.map(async (bot: any) => {
-                            try {
-                              const unreadRes = await fetch(`/api/player/${bot.id}/unread-count`);
-                              const unreadData = await unreadRes.json();
-                              const requestsRes = await fetch(`/api/player/${bot.id}/friend-requests`);
-                              const requestsData = await requestsRes.json();
-                              return {
-                                botId: bot.id,
-                                messages: unreadData.count || 0,
-                                requests: requestsData.length || 0
-                              };
-                            } catch {
-                              return { botId: bot.id, messages: 0, requests: 0 };
-                            }
-                          });
-
-                          const notifications = await Promise.all(notificationPromises);
-                          const notifMap: Record<string, { messages: number; requests: number }> = {};
-                          notifications.forEach(n => {
-                            notifMap[n.botId] = { messages: n.messages, requests: n.requests };
-                          });
-                          setBotNotifications(notifMap);
-
-                          const botsWithNotifications = data.map((bot: any) => ({
-                            ...bot,
-                            unreadMessages: notifMap[bot.id]?.messages || 0,
-                            pendingRequests: notifMap[bot.id]?.requests || 0
-                          }));
-                          setBotProfiles(botsWithNotifications);
-                        } catch (error) {
-                          console.error('Failed to load bots:', error);
-                        } finally {
-                          setLoadingBots(false);
-                        }
-                      };
-                      loadBots();
-                    }}
+                  <Button 
+                    onClick={loadBotProfiles}
                     variant="outline"
                     className="flex-1"
                   >
                     Refresh Profiles
                   </Button>
-                  <Button
+                  <Button 
                     onClick={async () => {
                       if (!confirm('Reset ALL bots? This will reset all bot stats, names, and match history.')) {
                         return;
@@ -634,46 +582,7 @@ export default function Home() {
                         });
                         if (response.ok) {
                           alert('All bots reset successfully!');
-                          // Reload bots after reset
-                          const loadBots = async () => {
-                            setLoadingBots(true);
-                            try {
-                              const response = await fetch('/api/bots/profiles');
-                              const data = await response.json();
-                              const notificationPromises = data.map(async (bot: any) => {
-                                try {
-                                  const unreadRes = await fetch(`/api/player/${bot.id}/unread-count`);
-                                  const unreadData = await unreadRes.json();
-                                  const requestsRes = await fetch(`/api/player/${bot.id}/friend-requests`);
-                                  const requestsData = await requestsRes.json();
-                                  return {
-                                    botId: bot.id,
-                                    messages: unreadData.count || 0,
-                                    requests: requestsData.length || 0
-                                  };
-                                } catch {
-                                  return { botId: bot.id, messages: 0, requests: 0 };
-                                }
-                              });
-                              const notifications = await Promise.all(notificationPromises);
-                              const notifMap: Record<string, { messages: number; requests: number }> = {};
-                              notifications.forEach(n => {
-                                notifMap[n.botId] = { messages: n.messages, requests: n.requests };
-                              });
-                              setBotNotifications(notifMap);
-                              const botsWithNotifications = data.map((bot: any) => ({
-                                ...bot,
-                                unreadMessages: notifMap[bot.id]?.messages || 0,
-                                pendingRequests: notifMap[bot.id]?.requests || 0
-                              }));
-                              setBotProfiles(botsWithNotifications);
-                            } catch (error) {
-                              console.error('Failed to load bots:', error);
-                            } finally {
-                              setLoadingBots(false);
-                            }
-                          };
-                          loadBots();
+                          loadBotProfiles();
                         }
                       } catch (error) {
                         console.error('Error resetting all bots:', error);
@@ -686,7 +595,7 @@ export default function Home() {
                     Reset All Bots
                   </Button>
                 </div>
-                <Button
+                <Button 
                   onClick={() => setShowBotTools(false)}
                   className="w-full"
                 >
@@ -744,7 +653,7 @@ export default function Home() {
                 <div>
                   <h3 className="text-lg font-bold text-primary mb-2">Skill Level: {selectedBot.level}/10</h3>
                   <div className="w-full bg-background rounded-full h-3">
-                    <div
+                    <div 
                       className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all"
                       style={{ width: `${(selectedBot.level / 10) * 100}%` }}
                     />
@@ -789,46 +698,7 @@ export default function Home() {
                           const updated = await response.json();
                           alert(`Bot reset! New name: ${updated.playerName}`);
                           setSelectedBot(null);
-                          // Reload bots after reset
-                          const loadBots = async () => {
-                            setLoadingBots(true);
-                            try {
-                              const response = await fetch('/api/bots/profiles');
-                              const data = await response.json();
-                              const notificationPromises = data.map(async (bot: any) => {
-                                try {
-                                  const unreadRes = await fetch(`/api/player/${bot.id}/unread-count`);
-                                  const unreadData = await unreadRes.json();
-                                  const requestsRes = await fetch(`/api/player/${bot.id}/friend-requests`);
-                                  const requestsData = await requestsRes.json();
-                                  return {
-                                    botId: bot.id,
-                                    messages: unreadData.count || 0,
-                                    requests: requestsData.length || 0
-                                  };
-                                } catch {
-                                  return { botId: bot.id, messages: 0, requests: 0 };
-                                }
-                              });
-                              const notifications = await Promise.all(notificationPromises);
-                              const notifMap: Record<string, { messages: number; requests: number }> = {};
-                              notifications.forEach(n => {
-                                notifMap[n.botId] = { messages: n.messages, requests: n.requests };
-                              });
-                              setBotNotifications(notifMap);
-                              const botsWithNotifications = data.map((bot: any) => ({
-                                ...bot,
-                                unreadMessages: notifMap[bot.id]?.messages || 0,
-                                pendingRequests: notifMap[bot.id]?.requests || 0
-                              }));
-                              setBotProfiles(botsWithNotifications);
-                            } catch (error) {
-                              console.error('Failed to load bots:', error);
-                            } finally {
-                              setLoadingBots(false);
-                            }
-                          };
-                          loadBots();
+                          loadBotProfiles();
                         }
                       } catch (error) {
                         console.error('Error resetting bot:', error);

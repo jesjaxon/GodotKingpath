@@ -44,33 +44,37 @@ export class GameWebSocket {
   }
 
   connect() {
+    // Set up visibility handler once
     this.setupVisibilityHandler();
 
+    // Don't create multiple connections
     if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
-      console.log('✅ WebSocket already connected or connecting');
+      console.log('WebSocket already connected or connecting');
       return;
     }
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
     
-    console.log('🔌 Connecting to WebSocket:', wsUrl);
-    console.log('📡 Protocol:', window.location.protocol, '| Host:', window.location.host);
+    console.log('Connecting to WebSocket:', wsUrl);
+    console.log('Current protocol:', window.location.protocol);
+    console.log('Current host:', window.location.host);
+    console.log('Browser:', navigator.userAgent);
     
     try {
       this.ws = new WebSocket(wsUrl);
       
+      // Add connection timeout for very slow connections
       const connectionTimeout = setTimeout(() => {
         if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
-          console.error('❌ WebSocket connection timeout after 60 seconds');
+          console.error('WebSocket connection timeout after 60 seconds');
           this.ws.close();
-          this.emit('error', { message: 'Connection timeout' });
         }
-      }, 60000);
+      }, 60000); // 60 second timeout for slow connections
       
       this.ws.onopen = () => {
         clearTimeout(connectionTimeout);
-        console.log('✅ WebSocket connected successfully');
+        console.log('WebSocket connected successfully');
         if (this.reconnectTimeout) {
           clearTimeout(this.reconnectTimeout);
           this.reconnectTimeout = null;
@@ -79,28 +83,30 @@ export class GameWebSocket {
         this.emit('connected');
       };
     } catch (error) {
-      console.error('❌ Failed to create WebSocket connection:', error);
+      console.error('Failed to create WebSocket connection:', error);
       this.emit('error', { message: 'Failed to create WebSocket connection' });
       return;
     }
 
     this.ws.onmessage = (event) => {
-      this.resetHeartbeat();
+      this.resetHeartbeat(); // Reset heartbeat on any message
       try {
         const message = JSON.parse(event.data);
-        console.log('📨 WebSocket message received:', message.type);
         this.emit(message.type, message);
       } catch (error) {
-        console.error('❌ Failed to parse WebSocket message:', error);
+        console.error('Failed to parse WebSocket message:', error);
       }
     };
 
     this.ws.onclose = (event) => {
-      console.log('🔌 WebSocket disconnected | Code:', event.code, '| Clean:', event.wasClean);
+      console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
       this.emit('disconnected');
       
+      // Auto-reconnect on abnormal closure with longer delay for international connections
+      // Code 1006 means abnormal closure, 1005 means no status received
+      // Don't reconnect if connection was manually closed (code 1000)
       if ((event.code === 1006 || event.code === 1005) && !this.reconnectTimeout && event.code !== 1000) {
-        console.log('🔄 Reconnecting in 3 seconds...');
+        console.log('Reconnecting in 3 seconds...');
         this.reconnectTimeout = setTimeout(() => {
           this.reconnectTimeout = null;
           this.connect();
@@ -109,9 +115,9 @@ export class GameWebSocket {
     };
 
     this.ws.onerror = (error) => {
-      console.error('❌ WebSocket error:', error);
-      console.error('📍 WebSocket URL:', wsUrl);
-      console.error('📊 ReadyState:', this.ws?.readyState);
+      console.error('WebSocket error:', error);
+      console.error('WebSocket URL was:', wsUrl);
+      console.error('WebSocket readyState:', this.ws?.readyState);
       this.emit('error', { message: 'WebSocket connection error' });
     };
   }
@@ -131,11 +137,7 @@ export class GameWebSocket {
 
   send(type: string, data: any = {}) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      const message = { type, ...data };
-      console.log('📤 Sending WebSocket message:', type);
-      this.ws.send(JSON.stringify(message));
-    } else {
-      console.error('❌ Cannot send message, WebSocket not open. Type:', type, '| State:', this.ws?.readyState);
+      this.ws.send(JSON.stringify({ type, ...data }));
     }
   }
 

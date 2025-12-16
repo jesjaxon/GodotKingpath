@@ -37,209 +37,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
-// Helper component for bot friend requests
-function BotFriendRequests({ botId }: { botId: string }) {
-  const [friendRequests, setFriendRequests] = React.useState<any[]>([]);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    loadFriendRequests();
-  }, [botId]);
-
-  const loadFriendRequests = async () => {
-    try {
-      const response = await fetch(`/api/player/${botId}/friend-requests`);
-      const data = await response.json();
-      setFriendRequests(data);
-    } catch (error) {
-      console.error('Error loading friend requests:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const respondToRequest = async (friendshipId: string, status: 'accepted' | 'rejected') => {
-    try {
-      await fetch(`/api/friends/${friendshipId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-      });
-      loadFriendRequests();
-    } catch (error) {
-      console.error('Error responding to friend request:', error);
-    }
-  };
-
-  if (loading) return <div className="text-accent text-sm">Loading friend requests...</div>;
-  if (friendRequests.length === 0) return null;
-
-  return (
-    <div className="pt-4 border-t border-border/30">
-      <h3 className="text-sm font-semibold text-primary mb-2">Friend Requests ({friendRequests.length})</h3>
-      <div className="space-y-2 max-h-48 overflow-y-auto">
-        {friendRequests.map((request) => (
-          <Card key={request.id} className="p-3 bg-background/30 border-yellow-500/20">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-semibold text-primary">{request.requester?.playerName}</div>
-                <div className="text-xs text-accent">Rating: {request.requester?.rating}</div>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => respondToRequest(request.id, 'accepted')}
-                  size="sm"
-                  className="bg-green-500/20 border-green-500/50 text-green-500 hover:bg-green-500/30"
-                  variant="outline"
-                >
-                  Accept
-                </Button>
-                <Button
-                  onClick={() => respondToRequest(request.id, 'rejected')}
-                  size="sm"
-                  className="bg-red-500/20 border-red-500/50 text-red-500 hover:bg-red-500/30"
-                  variant="outline"
-                >
-                  Reject
-                </Button>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// Helper component for bot messages
-function BotMessages({ botId }: { botId: string }) {
-  const [messages, setMessages] = React.useState<any[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [replyTo, setReplyTo] = React.useState<string | null>(null);
-  const [replyContent, setReplyContent] = React.useState('');
-
-  React.useEffect(() => {
-    loadMessages();
-  }, [botId]);
-
-  const loadMessages = async () => {
-    try {
-      const response = await fetch(`/api/player/${botId}/inbox`);
-      const data = await response.json();
-      setMessages(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Error loading messages:', error);
-      setMessages([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const markAsRead = async (messageId: string) => {
-    try {
-      await fetch(`/api/messages/${messageId}/read`, { method: 'PUT' });
-      loadMessages();
-    } catch (error) {
-      console.error('Error marking as read:', error);
-    }
-  };
-
-  const sendReply = async (receiverId: string) => {
-    if (!replyContent.trim()) return;
-    try {
-      await fetch('/api/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          senderId: botId,
-          receiverId,
-          content: replyContent.trim()
-        })
-      });
-      setReplyContent('');
-      setReplyTo(null);
-      alert('Reply sent!');
-    } catch (error) {
-      console.error('Error sending reply:', error);
-    }
-  };
-
-  if (loading) return <div className="text-accent text-sm">Loading messages...</div>;
-  if (messages.length === 0) return null;
-
-  return (
-    <div className="pt-4 border-t border-border/30">
-      <h3 className="text-sm font-semibold text-primary mb-2">Messages ({messages.length})</h3>
-      <div className="space-y-2 max-h-64 overflow-y-auto">
-        {messages.map((msg) => (
-          <Card
-            key={msg.id}
-            className={`p-3 ${msg.isRead ? 'bg-background/30 border-primary/20' : 'bg-primary/10 border-primary/40'}`}
-          >
-            <div className="flex justify-between items-start mb-2">
-              <div className="font-semibold text-primary flex items-center gap-2">
-                {msg.sender?.playerName || 'Unknown'}
-                {!msg.isRead && <span className="w-2 h-2 bg-red-500 rounded-full" />}
-              </div>
-              <span className="text-xs text-accent">
-                {new Date(msg.createdAt).toLocaleDateString()}
-              </span>
-            </div>
-            <p className="text-sm text-accent mb-2">{msg.content}</p>
-            <div className="flex gap-2">
-              {!msg.isRead && (
-                <Button
-                  onClick={() => markAsRead(msg.id)}
-                  size="sm"
-                  variant="ghost"
-                  className="text-primary hover:text-primary/80"
-                >
-                  Mark Read
-                </Button>
-              )}
-              <Button
-                onClick={() => setReplyTo(msg.senderId)}
-                size="sm"
-                variant="ghost"
-                className="text-primary hover:text-primary/80"
-              >
-                Reply
-              </Button>
-            </div>
-            {replyTo === msg.senderId && (
-              <div className="mt-2 space-y-2">
-                <textarea
-                  value={replyContent}
-                  onChange={(e) => setReplyContent(e.target.value)}
-                  placeholder="Type your reply..."
-                  className="w-full min-h-[80px] p-2 bg-background/50 border border-primary/30 rounded text-primary text-sm resize-none"
-                  maxLength={500}
-                />
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => setReplyTo(null)}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={() => sendReply(msg.senderId)}
-                    size="sm"
-                    disabled={!replyContent.trim()}
-                  >
-                    Send Reply
-                  </Button>
-                </div>
-              </div>
-            )}
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 interface LeaderboardEntry {
   id: string;
   playerName: string;
@@ -288,7 +85,6 @@ export default function Puzzle() {
   const [botProfiles, setBotProfiles] = useState<any[]>([]);
   const [selectedBot, setSelectedBot] = useState<any>(null);
   const [loadingBots, setLoadingBots] = useState(false);
-  const [showBotProfile, setShowBotProfile] = useState(false); // State to control bot profile dialog visibility
 
   const loadBotProfiles = async () => {
     setLoadingBots(true);
@@ -529,7 +325,7 @@ export default function Puzzle() {
     }, 100);
 
     if (!isDaily) {
-      fetch(`/api/levels/${currentLevel.id}/play`, { method: 'POST' }).catch(console.error);
+      fetch(`/api/levels/${level.id}/play`, { method: 'POST' }).catch(console.error);
     }
   };
 
@@ -1018,31 +814,61 @@ export default function Puzzle() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {botProfiles.map((bot: any) => (
-                  <Button
-                    onClick={() => {
-                      setSelectedBot(bot);
-                      setShowBotProfile(true);
-                    }}
-                    variant="outline"
-                    className="w-full justify-start text-left hover:bg-primary/10 relative"
+                  <Card 
+                    key={bot.id}
+                    className="p-4 bg-background/50 border-primary/30 cursor-pointer hover:bg-primary/5 transition-colors"
+                    onClick={() => setSelectedBot(bot)}
                   >
-                    <div className="flex items-center gap-3 w-full">
-                      <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                        <span className="text-lg font-bold text-primary">L{bot.level}</span>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold text-primary flex items-center gap-2">
+                          🤖 {bot.playerName}
+                          <span className="text-xs text-accent font-normal">Level {bot.level || bot.skillLevel}</span>
+                        </h3>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-accent">Rating:</span>
+                          <span className="text-lg font-bold text-primary">{bot.rating}</span>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-primary truncate">{bot.playerName}</div>
-                        <div className="text-xs text-accent">Rating: {bot.rating}</div>
+
+                      <div className="grid grid-cols-3 gap-2 text-sm">
+                        <div className="bg-primary/10 rounded p-2">
+                          <div className="text-accent text-xs">Games</div>
+                          <div className="text-primary font-bold">{bot.gamesPlayed}</div>
+                        </div>
+                        <div className="bg-green-500/10 rounded p-2">
+                          <div className="text-accent text-xs">Wins</div>
+                          <div className="text-green-500 font-bold">{bot.gamesWon}</div>
+                        </div>
+                        <div className="bg-primary/10 rounded p-2">
+                          <div className="text-accent text-xs">Win Rate</div>
+                          <div className="text-primary font-bold">
+                            {bot.gamesPlayed > 0 ? Math.round((bot.gamesWon / bot.gamesPlayed) * 100) : 0}%
+                          </div>
+                        </div>
                       </div>
-                      {(bot.unreadMessages > 0 || bot.pendingRequests > 0) && (
-                        <div className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
-                          <span className="text-xs font-bold text-white">
-                            {bot.unreadMessages + bot.pendingRequests}
-                          </span>
+
+                      <div className="pt-2 border-t border-border/30">
+                        <div className="text-xs text-accent mb-1">Skill Level</div>
+                        <div className="w-full bg-background rounded-full h-2">
+                          <div 
+                            className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all"
+                            style={{ width: `${((bot.level || bot.skillLevel) / 10) * 100}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs text-accent mt-1">
+                          <span>Beginner</span>
+                          <span>Grandmaster</span>
+                        </div>
+                      </div>
+
+                      {bot.recentMatches && bot.recentMatches.length > 0 && (
+                        <div className="text-xs text-accent">
+                          Last match: {new Date(bot.recentMatches[0].createdAt).toLocaleDateString()}
                         </div>
                       )}
                     </div>
-                  </Button>
+                  </Card>
                 ))}
               </div>
 
@@ -1092,7 +918,7 @@ export default function Puzzle() {
       </Dialog>
 
       {/* Bot Detail Dialog */}
-      <Dialog open={showBotProfile} onOpenChange={() => { setSelectedBot(null); setShowBotProfile(false); }}>
+      <Dialog open={!!selectedBot} onOpenChange={() => setSelectedBot(null)}>
         <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
           {selectedBot && (
             <>
@@ -1102,7 +928,7 @@ export default function Puzzle() {
                   <span className="text-sm text-accent font-normal">Level {selectedBot.level || selectedBot.skillLevel}</span>
                 </DialogTitle>
                 <DialogDescription>
-                  Detailed statistics, messages, and friend requests
+                  Detailed statistics and match history
                 </DialogDescription>
               </DialogHeader>
 
@@ -1137,12 +963,6 @@ export default function Puzzle() {
                     />
                   </div>
                 </div>
-
-                {/* Friend Requests Section */}
-                <BotFriendRequests botId={selectedBot.id} />
-
-                {/* Messages Section */}
-                <BotMessages botId={selectedBot.id} />
 
                 {/* Recent Matches */}
                 {selectedBot.recentMatches && selectedBot.recentMatches.length > 0 && (
@@ -1182,7 +1002,6 @@ export default function Puzzle() {
                           const updated = await response.json();
                           alert(`Bot reset! New name: ${updated.playerName}`);
                           setSelectedBot(null);
-                          setShowBotProfile(false);
                           loadBotProfiles();
                         } else {
                           throw new Error(`HTTP error! status: ${response.status}`);
@@ -1249,7 +1068,7 @@ export default function Puzzle() {
             {/* Interactive Demo */}
             {tutorialLevel && tutorialBoard.length > 0 && (
               <div className="bg-background/50 p-2 rounded-lg border border-primary/30 mb-2">
-                <h3 className="font-bold text-primary text-sm mb-0.5 text-center">Watch a Solution</h3>
+                <h3 className="font-bold text-primary text-sm mb-0.5 text-center">🎮 Watch a Solution</h3>
                 <p className="text-accent text-[10px] mb-0.5 text-center">
                   {tutorialLevel.name} - {tutorialMoves} moves
                 </p>
@@ -1278,7 +1097,7 @@ export default function Puzzle() {
             )}
             {/* Game Objective */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">Objective</h3>
+              <h3 className="font-bold text-primary text-base mb-2">🎯 Objective</h3>
               <p className="text-accent">
                 Convert every tile on the board to a King piece by moving across them. Win when all tiles show the golden crown!
               </p>
@@ -1286,7 +1105,7 @@ export default function Puzzle() {
 
             {/* How to Move */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">How to Move</h3>
+              <h3 className="font-bold text-primary text-base mb-2">🎮 How to Move</h3>
               <ul className="space-y-2 text-accent">
                 <li>• <span className="text-primary font-semibold">Click any valid tile</span> to move your piece</li>
                 <li>• Your movement pattern changes based on the piece you land on</li>
@@ -1301,7 +1120,7 @@ export default function Puzzle() {
 
             {/* Conversion Rules */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">Conversion Rules</h3>
+              <h3 className="font-bold text-primary text-base mb-2">👑 Conversion Rules</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Every tile you move through converts to a King piece</li>
                 <li>• <span className="text-primary font-semibold">Exception:</span> Knights jump over tiles without converting them</li>
@@ -1311,7 +1130,7 @@ export default function Puzzle() {
 
             {/* Daily Challenge */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">Daily Challenge Mode</h3>
+              <h3 className="font-bold text-primary text-base mb-2">📅 Daily Challenge Mode</h3>
               <ul className="space-y-2 text-accent">
                 <li>• A new puzzle is generated each day for everyone</li>
                 <li>• Complete it to submit your score to the leaderboard</li>
@@ -1323,7 +1142,7 @@ export default function Puzzle() {
 
             {/* Practice Mode */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">Practice Mode</h3>
+              <h3 className="font-bold text-primary text-base mb-2">🎯 Practice Mode</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Access all previous daily puzzles and custom levels</li>
                 <li>• Use <span className="text-primary font-semibold">Auto-Solve</span> to watch the optimal solution</li>
@@ -1334,7 +1153,7 @@ export default function Puzzle() {
 
             {/* Tips */}
             <div className="bg-background/50 p-3 rounded-lg border border-primary/30">
-              <h3 className="font-bold text-primary text-base mb-2">Tips</h3>
+              <h3 className="font-bold text-primary text-base mb-2">💡 Tips</h3>
               <ul className="space-y-2 text-accent">
                 <li>• Plan your route carefully to avoid getting stuck</li>
                 <li>• Knights can jump to hard-to-reach areas</li>

@@ -57,13 +57,19 @@ export default function GameMode4x4() {
       let dailyPuzzle = await res.json();
       
       if (!dailyPuzzle) {
+        // Generate new daily puzzle for today
         const { board: newBoard, startPos } = generateBoard(4);
         const result = solveBoard(newBoard, startPos);
         if (result) {
+          // Generate unique seed based on date and grid size
+          const dateObj = new Date(today);
+          const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
+          const seed = dateObj.getFullYear() * 1000 + dayOfYear + 4; // +4 for 4x4 grid
+          
           const nameRes = await fetch('/api/levels/generate-name', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gridSize: 4, optimalMoves: result.moves, seed: Date.now(), boardState: newBoard })
+            body: JSON.stringify({ gridSize: 4, optimalMoves: result.moves, seed, boardState: newBoard })
           });
           const { name, difficulty } = await nameRes.json();
           
@@ -71,7 +77,7 @@ export default function GameMode4x4() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              name: `Daily ${today}`,
+              name: `Daily ${today}: ${name}`,
               boardState: newBoard,
               startPos,
               optimalMoves: result.moves,
@@ -222,7 +228,7 @@ export default function GameMode4x4() {
           </Button>
           
           <h1 className="text-lg sm:text-2xl font-display font-bold text-primary text-shadow-glow">
-            {isDailyMode && currentLevel?.dailyDate ? `Daily ${currentLevel.dailyDate}` : '4x4 Grid Mode'}
+            {isDailyMode && currentLevel ? currentLevel.name : '4x4 Grid Mode'}
           </h1>
 
           <div className="flex gap-2">

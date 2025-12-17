@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Board } from '@/components/game/Board';
 import { 
   generateBoard, 
@@ -14,16 +15,25 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, ArrowLeft, Eye, Settings, Calendar } from 'lucide-react';
+import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
+
+interface LeaderboardEntry {
+  id: string;
+  playerName: string;
+  moves: number;
+  timeSeconds: number;
+  createdAt: string;
+}
 
 export default function GameMode6x6() {
   const [, setLocation] = useLocation();
@@ -39,10 +49,16 @@ export default function GameMode6x6() {
   const [isAutoSolving, setIsAutoSolving] = useState(false);
   const [initialBoard, setInitialBoard] = useState<BoardState>([]);
   const [showSettings, setShowSettings] = useState(false);
-  const [isDailyMode, setIsDailyMode] = useState(false);
+  const [isDailyMode, setIsDailyMode] = useState(true);
   const [currentLevel, setCurrentLevel] = useState<any | null>(null);
   const [showLevelDatabase, setShowLevelDatabase] = useState(false);
   const [levels, setLevels] = useState<any[]>([]);
+  const [hasPlayedToday, setHasPlayedToday] = useState(false);
+  const [showNameEntry, setShowNameEntry] = useState(false);
+  const [playerName, setPlayerName] = useState('');
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
 
   const gridSize = 6;
 
@@ -50,20 +66,31 @@ export default function GameMode6x6() {
     loadTodaysDaily();
   }, []);
 
-  const loadTodaysDaily = async () => {
-    const today = new Date().toISOString().split('T')[0];
+  const loadTodaysDaily = async (date?: string) => {
+    const targetDate = date || new Date().toISOString().split('T')[0];
+    setCurrentDailyDate(targetDate);
+    
     try {
-      const res = await fetch(`/api/daily-puzzle/6?date=${today}`);
+      const res = await fetch(`/api/daily-puzzle/6?date=${targetDate}`);
       let dailyPuzzle = await res.json();
+      
+      // Check if player already played this date
+      const playedKey = `played_6x6_${targetDate}`;
+      const playedToday = localStorage.getItem(playedKey);
+      setHasPlayedToday(!!playedToday);
       
       if (!dailyPuzzle) {
         const { board: newBoard, startPos } = generateBoard(6);
         const result = solveBoard(newBoard, startPos);
         if (result) {
+          const dateObj = new Date(targetDate);
+          const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
+          const seed = dateObj.getFullYear() * 1000 + dayOfYear + 600; // +600 to differentiate from other grid sizes
+          
           const nameRes = await fetch('/api/levels/generate-name', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gridSize: 6, optimalMoves: result.moves, seed: Date.now(), boardState: newBoard })
+            body: JSON.stringify({ gridSize: 6, optimalMoves: result.moves, seed, boardState: newBoard })
           });
           const { name, difficulty } = await nameRes.json();
           
@@ -71,12 +98,12 @@ export default function GameMode6x6() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              name: `Daily 6x6 ${today}: ${name}`,
+              name: `Daily 6x6 ${targetDate}: ${name}`,
               boardState: newBoard,
               startPos,
               optimalMoves: result.moves,
               difficulty,
-              date: today
+              date: targetDate
             })
           });
           dailyPuzzle = await createRes.json();
@@ -85,7 +112,7 @@ export default function GameMode6x6() {
       
       if (dailyPuzzle) {
         setCurrentLevel(dailyPuzzle);
-        setIsDailyMode(true);
+        setIsDailyMode(dailyPuzzle.isDaily || false);
         setBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
         setInitialBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
         setCurrentPos(dailyPuzzle.startPos);
@@ -97,12 +124,54 @@ export default function GameMode6x6() {
         
         const result = solveBoard(dailyPuzzle.boardState, dailyPuzzle.startPos);
         setSolverResult(result);
+        
+        if (dailyPuzzle.id) {
+          loadLeaderboardForLevel(dailyPuzzle.id);
+        }
       } else {
         startNewGame();
       }
     } catch (error) {
       console.error('Failed to load daily puzzle:', error);
       startNewGame();
+    }
+  };
+  
+  const loadLeaderboardForLevel = async (levelId: string) => {
+    try {
+      const res = await fetch(`/api/leaderboard/${levelId}`);
+      const scores = await res.json();
+      setLeaderboard(scores);
+    } catch (error) {
+      console.error('Failed to load leaderboard:', error);
+    }
+  };
+  
+  const submitScore = async () => {
+    if (!playerName.trim() || !currentLevel) return;
+
+    try {
+      await fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          levelId: currentLevel.id,
+          playerName: playerName.trim(),
+          moves: moves,
+          timeSeconds: time
+        })
+      });
+
+      if (isDailyMode) {
+        localStorage.setItem(`played_6x6_${currentDailyDate}`, 'true');
+        setHasPlayedToday(true);
+      }
+
+      setShowNameEntry(false);
+      await loadLeaderboardForLevel(currentLevel.id);
+      setShowLeaderboard(true);
+    } catch (error) {
+      console.error('Failed to submit score:', error);
     }
   };
 
@@ -150,6 +219,15 @@ export default function GameMode6x6() {
         origin: { y: 0.6 },
         colors: ['#fbbf24', '#f59e0b', '#d97706', '#ffffff']
       });
+      
+      if (currentLevel?.id) {
+        fetch(`/api/levels/6/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
+      }
+      
+      // Show name entry for daily puzzle (if not played today) or practice mode (always)
+      if ((isDailyMode && !hasPlayedToday) || !isDailyMode) {
+        setShowNameEntry(true);
+      }
     }
   };
 
@@ -221,10 +299,19 @@ export default function GameMode6x6() {
           </Button>
           
           <h1 className="text-lg sm:text-2xl font-display font-bold text-primary text-shadow-glow">
-            6x6 Grid Mode
+            6x6 {isDailyMode ? 'Daily Challenge' : 'Practice Mode'}
           </h1>
 
           <div className="flex gap-2">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setShowLeaderboard(true)}
+              className="text-primary hover:text-primary/80"
+              title="Leaderboard"
+            >
+              <Award className="w-5 h-5" />
+            </Button>
             <Button 
               variant="ghost" 
               size="icon"
@@ -310,7 +397,7 @@ export default function GameMode6x6() {
                     key={level.id}
                     onClick={() => {
                       setCurrentLevel(level);
-                      setIsDailyMode(level.isDaily || false);
+                      setIsDailyMode(false); // Practice mode when loading from database
                       setBoard(JSON.parse(JSON.stringify(level.boardState)));
                       setInitialBoard(JSON.parse(JSON.stringify(level.boardState)));
                       setCurrentPos(level.startPos);
@@ -319,9 +406,15 @@ export default function GameMode6x6() {
                       setTime(0);
                       setIsWon(false);
                       setGameStarted(true);
+                      setHasPlayedToday(false); // Allow submitting scores in practice mode
                       
                       const result = solveBoard(level.boardState, level.startPos);
                       setSolverResult(result);
+                      
+                      if (level.id) {
+                        loadLeaderboardForLevel(level.id);
+                      }
+                      
                       setShowLevelDatabase(false);
                     }}
                     className="w-full p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/50 hover:bg-background/80 active:scale-95 transition-all text-left cursor-pointer"
@@ -341,6 +434,76 @@ export default function GameMode6x6() {
               )}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Name Entry Dialog */}
+      <Dialog open={showNameEntry} onOpenChange={setShowNameEntry}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              🎉 {isDailyMode ? '6x6 Daily Challenge' : '6x6 Puzzle'} Complete!
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              Enter your name for the leaderboard
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4">
+            <Input
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+              placeholder="Your name..."
+              maxLength={20}
+              autoFocus
+              className="text-center text-primary placeholder:text-muted-foreground"
+              onKeyPress={(e) => e.key === 'Enter' && submitScore()}
+            />
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={submitScore} disabled={!playerName.trim()}>
+              Submit Score
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Leaderboard Dialog */}
+      <Dialog open={showLeaderboard} onOpenChange={setShowLeaderboard}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <Award className="w-6 h-6" />
+              {currentLevel?.name || '6x6'} Leaderboard
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="overflow-y-auto flex-1 pr-2">
+            {leaderboard.length > 0 ? (
+              <div className="space-y-2">
+                {leaderboard.map((entry, idx) => (
+                  <div key={entry.id} className="flex items-center gap-3 p-3 bg-background/50 rounded-lg border border-primary/30">
+                    <span className="text-2xl font-bold text-primary w-8">#{idx + 1}</span>
+                    <div className="flex-1">
+                      <div className="font-bold text-primary text-lg">{entry.playerName}</div>
+                      <div className="text-xs text-accent">
+                        {entry.moves} moves · {Math.floor(entry.timeSeconds / 60)}:{(entry.timeSeconds % 60).toString().padStart(2, '0')}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-accent">
+                No scores yet. Be the first!
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={() => setShowLeaderboard(false)}>Close</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -365,13 +528,15 @@ export default function GameMode6x6() {
           <div className="space-y-4 py-4">
             <Button 
               onClick={() => {
+                const today = new Date().toISOString().split('T')[0];
+                loadTodaysDaily(today);
                 setShowSettings(false);
-                setLocation('/puzzle-creator-6x6');
               }}
               className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
               variant="outline"
             >
-              Create Custom Puzzle
+              <Calendar className="w-4 h-4 mr-2" />
+              Today's Daily Challenge
             </Button>
 
             <Button 
@@ -382,19 +547,18 @@ export default function GameMode6x6() {
               className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
               variant="outline"
             >
-              Browse 6x6 Puzzles Database
+              Practice Previous Puzzles
             </Button>
 
             <Button 
               onClick={() => {
-                loadTodaysDaily();
                 setShowSettings(false);
+                setLocation('/puzzle-creator-6x6');
               }}
               className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
               variant="outline"
             >
-              <Calendar className="w-4 h-4 mr-2" />
-              Play Today's Daily Challenge
+              Create Custom Puzzle
             </Button>
           </div>
         </DialogContent>

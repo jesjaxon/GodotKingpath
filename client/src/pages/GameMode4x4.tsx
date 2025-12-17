@@ -15,6 +15,7 @@ import {
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
 import { RotateCcw, ArrowLeft, Eye } from 'lucide-react';
+import { Skeleton } from "@/components/ui/skeleton";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
 export default function GameMode4x4() {
@@ -176,9 +177,16 @@ export default function GameMode4x4() {
             <span className="font-black text-primary text-sm">{Math.floor(time / 60)}:{(time % 60).toString().padStart(2, '0')}</span>
           </div>
 
-          <div className="flex items-center gap-1 whitespace-nowrap">
-            <span className="font-bold text-accent">⭐⭐⭐</span>
-            <span className="font-bold text-primary">{solverResult ? `${solverResult.moves}` : "..."}</span>
+          <div className="flex items-center gap-1 whitespace-nowrap px-2 py-1">
+            {isSolving ? (
+              <Skeleton className="h-1.5 w-16 bg-primary/20" />
+            ) : (
+              <>
+                <span className="font-bold text-accent uppercase tracking-wide text-[10px]">AI solved in:</span>
+                <span className="font-black text-primary text-sm">{solverResult ? `${solverResult.moves}` : "..."}</span>
+                <span className="font-bold text-accent text-[10px]">moves</span>
+              </>
+            )}
           </div>
 
           <Button 

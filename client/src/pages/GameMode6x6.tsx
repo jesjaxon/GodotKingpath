@@ -79,40 +79,14 @@ export default function GameMode6x6() {
       const playedToday = localStorage.getItem(playedKey);
       setHasPlayedToday(!!playedToday);
 
+      // Generate and save if doesn't exist
       if (!dailyPuzzle) {
-        const { board: newBoard, startPos } = generateBoard(6);
-        const result = solveBoard(newBoard, startPos);
-        if (result) {
-          const dateObj = new Date(targetDate);
-          const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
-          const seed = dateObj.getFullYear() * 1000 + dayOfYear + 600; // +600 to differentiate from other grid sizes
-
-          const nameRes = await fetch('/api/levels/generate-name', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gridSize: 6, optimalMoves: result.moves, seed, boardState: newBoard })
-          });
-          const { name, difficulty } = await nameRes.json();
-
-          const createRes = await fetch('/api/daily-puzzle/6', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name: `Daily 6x6 ${targetDate}: ${name}`,
-              boardState: newBoard,
-              startPos,
-              optimalMoves: result.moves,
-              difficulty,
-              date: targetDate
-            })
-          });
-          dailyPuzzle = await createRes.json();
-        }
+        dailyPuzzle = await generateAndSaveDailyPuzzle(targetDate);
       }
 
       if (dailyPuzzle) {
         setCurrentLevel(dailyPuzzle);
-        setIsDailyMode(dailyPuzzle.isDaily || false);
+        setIsDailyMode(true);
         setBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
         setInitialBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
         setCurrentPos(dailyPuzzle.startPos);
@@ -135,6 +109,44 @@ export default function GameMode6x6() {
       console.error('Failed to load daily puzzle:', error);
       startNewGame();
     }
+  };
+
+  const generateAndSaveDailyPuzzle = async (date: string) => {
+    const { board: newBoard, startPos } = generateBoard(6);
+    const result = solveBoard(newBoard, startPos);
+
+    if (result) {
+      const dateObj = new Date(date);
+      const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
+      const seed = dateObj.getFullYear() * 1000 + dayOfYear + 600;
+
+      const nameRes = await fetch('/api/levels/generate-name', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          gridSize: 6, 
+          optimalMoves: result.moves,
+          seed,
+          boardState: newBoard
+        })
+      });
+      const { name, difficulty } = await nameRes.json();
+
+      const levelRes = await fetch('/api/daily-puzzle/6', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `Daily 6x6 ${date}: ${name}`,
+          boardState: newBoard,
+          startPos,
+          optimalMoves: result.moves,
+          difficulty,
+          date
+        })
+      });
+      return await levelRes.json();
+    }
+    return null;
   };
 
   const loadLeaderboardForLevel = async (levelId: string) => {

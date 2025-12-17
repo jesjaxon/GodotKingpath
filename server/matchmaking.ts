@@ -76,48 +76,58 @@ class MatchmakingQueue {
     this.removeFromQueue(player1.playerId);
     this.removeFromQueue(player2.playerId);
 
-    console.log(`🎯 Match found: ${player1.playerName} vs ${player2.playerName}`);
+    console.log(`🎯 PvP Match found: ${player1.playerName} vs ${player2.playerName}`);
 
-    // Import gameRoomManager to create actual room
-    const { gameRoomManager } = await import('./game-rooms');
-
-    // Create room with player1 as host
-    const roomId = await gameRoomManager.createRoom(player1.socket);
-    console.log(`🏠 Created room ${roomId} for matched players`);
-
-    // Notify player1 (host)
+    // For PvP matches, we DON'T use rooms - we use direct WebSocket pairing like bot games
+    // This gives a clean interface without room codes
+    
+    // Notify player1
     if (player1.socket.readyState === WebSocket.OPEN) {
       player1.socket.send(JSON.stringify({
         type: 'match_found',
-        roomId,
-        isHost: true,
+        roomId: null, // No room for PvP auto-match
+        isHost: false, // Not using room system
         opponent: {
           name: player2.playerName,
-          rating: player2.rating
+          rating: player2.rating,
+          isBot: false,
+          isPvP: true
+        },
+        gameSettings: {
+          boardSize: 8,
+          gameMode: 'conquest',
+          kingPosition: 'bottom-right',
+          isPvP: true,
+          opponentName: player2.playerName,
+          opponentRating: player2.rating
         }
       }));
     }
 
-    // Have player2 join the room as guest
-    const joinResult = await gameRoomManager.joinRoom(roomId, player2.socket);
-
-    if (joinResult.success) {
-      // Notify player2 (guest)
-      if (player2.socket.readyState === WebSocket.OPEN) {
-        player2.socket.send(JSON.stringify({
-          type: 'match_found',
-          roomId,
-          isHost: false,
-          opponent: {
-            name: player1.playerName,
-            rating: player1.rating
-          }
-        }));
-      }
-      console.log(`✅ Both players connected to room ${roomId}`);
-    } else {
-      console.error(`❌ Failed to join player2 to room: ${joinResult.error}`);
+    // Notify player2
+    if (player2.socket.readyState === WebSocket.OPEN) {
+      player2.socket.send(JSON.stringify({
+        type: 'match_found',
+        roomId: null, // No room for PvP auto-match
+        isHost: false, // Not using room system
+        opponent: {
+          name: player1.playerName,
+          rating: player1.rating,
+          isBot: false,
+          isPvP: true
+        },
+        gameSettings: {
+          boardSize: 8,
+          gameMode: 'conquest',
+          kingPosition: 'bottom-right',
+          isPvP: true,
+          opponentName: player1.playerName,
+          opponentRating: player1.rating
+        }
+      }));
     }
+
+    console.log(`✅ Both players notified of PvP match`);
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {

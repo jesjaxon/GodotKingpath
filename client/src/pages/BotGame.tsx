@@ -143,7 +143,8 @@ function getValidMovesForPlayer(
 
 export default function BotGame() {
   const [, setLocation] = useLocation();
-  const [gridSize] = useState(8);
+  const [gridSize, setBoardSize] = useState(8);
+  const [gameMode, setGameMode] = useState<GameMode>('conquest');
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [validMoves, setValidMoves] = useState<Set<string>>(new Set());
   const [winner, setWinner] = useState<Player | null>(null);
@@ -151,6 +152,10 @@ export default function BotGame() {
   const [showDifficultyDialog, setShowDifficultyDialog] = useState(true);
   const [botDifficulty, setBotDifficulty] = useState(5);
   const [isBotThinking, setIsBotThinking] = useState(false);
+  const [opponentName, setOpponentName] = useState<string>('Bot');
+  const [opponentRating, setOpponentRating] = useState<number>(1000);
+  const [botProfileId, setBotProfileId] = useState<string | null>(null);
+  const [isPvP, setIsPvP] = useState<boolean>(false);
 
   const startNewGame = (mode: GameMode = 'conquest') => {
     const board = generateSymmetricalBoard(gridSize);
@@ -177,6 +182,34 @@ export default function BotGame() {
     setShowDifficultyDialog(false);
     startNewGame(mode);
   };
+
+  useEffect(() => {
+    const settings = localStorage.getItem('matchGameSettings');
+    if (settings) {
+      const parsedSettings = JSON.parse(settings);
+      console.log('📦 Loaded match settings:', parsedSettings);
+      setBoardSize(parsedSettings.boardSize || 8);
+      setGameMode(parsedSettings.gameMode || 'conquest');
+
+      // Check if this is a PvP match
+      if (parsedSettings.isPvP) {
+        console.log('👥 PvP match mode enabled');
+        setIsPvP(true);
+        setOpponentName(parsedSettings.opponentName || 'Opponent');
+        setOpponentRating(parsedSettings.opponentRating || 1000);
+        // No bot AI for PvP
+      } else {
+        // Bot opponent info
+        if (parsedSettings.botName) {
+          setOpponentName(parsedSettings.botName);
+          setOpponentRating(parsedSettings.botRating || 1000);
+          setBotProfileId(parsedSettings.botProfileId);
+        }
+      }
+
+      localStorage.removeItem('matchGameSettings');
+    }
+  }, []);
 
   useEffect(() => {
     if (!gameState || winner) {
@@ -206,8 +239,8 @@ export default function BotGame() {
   useEffect(() => {
     if (!gameState || winner) return;
 
-    // Only make bot move if it's bot's turn (player 2)
-    if (gameState.currentPlayer === 2) {
+    // Only make bot move if it's bot's turn (player 2) AND it's not a PvP match
+    if (gameState.currentPlayer === 2 && !isPvP) {
       console.log('Bot\'s turn detected - making move...');
       setIsBotThinking(true);
       const timer = setTimeout(() => {
@@ -215,7 +248,7 @@ export default function BotGame() {
       }, 800);
       return () => clearTimeout(timer);
     }
-  }, [gameState?.currentPlayer, winner]);
+  }, [gameState?.currentPlayer, winner, isPvP]);
 
   const makeBotMove = () => {
     if (!gameState || winner || gameState.currentPlayer !== 2) {
@@ -565,10 +598,10 @@ export default function BotGame() {
           <DialogContent className="sm:max-w-md bg-card border-primary/20">
             <DialogHeader>
               <DialogTitle className="text-center text-2xl font-display text-primary">
-                🤖 Select Game Mode & Difficulty
+                {isPvP ? 'Duel Mode' : '🤖 Select Game Mode & Difficulty'}
               </DialogTitle>
               <DialogDescription className="text-center text-accent pt-2">
-                Choose your game mode and bot difficulty
+                {isPvP ? 'Prepare for battle!' : 'Choose your game mode and bot difficulty'}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
@@ -577,9 +610,9 @@ export default function BotGame() {
                 <select
                   onChange={(e) => {
                     const selectedMode = e.target.value as GameMode;
-                    // Update internal state or pass to handleStartGame
-                    // For now, we'll assume handleStartGame will receive it
+                    setGameMode(selectedMode); // Update internal state
                   }}
+                  value={gameMode} // Control the select with state
                   className="p-2 rounded-md border border-primary/30 bg-card text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                 >
                   <option value="conquest">Conquest</option>
@@ -587,23 +620,27 @@ export default function BotGame() {
                   <option value="hardcore">Hardcore</option>
                 </select>
               </div>
-              <div className="flex justify-center">
-                <div className="text-4xl font-bold text-primary">{botDifficulty}</div>
-              </div>
-              <Slider
-                value={[botDifficulty]}
-                onValueChange={(values) => setBotDifficulty(values[0])}
-                min={1}
-                max={10}
-                step={1}
-                className="w-full"
-              />
-              <div className="flex justify-between text-xs text-accent px-1">
-                <span>Easy</span>
-                <span>Medium</span>
-                <span>Hard</span>
-                <span>Expert</span>
-              </div>
+              {!isPvP && ( // Only show difficulty slider for bot games
+                <>
+                  <div className="flex justify-center">
+                    <div className="text-4xl font-bold text-primary">{botDifficulty}</div>
+                  </div>
+                  <Slider
+                    value={[botDifficulty]}
+                    onValueChange={(values) => setBotDifficulty(values[0])}
+                    min={1}
+                    max={10}
+                    step={1}
+                    className="w-full"
+                  />
+                  <div className="flex justify-between text-xs text-accent px-1">
+                    <span>Easy</span>
+                    <span>Medium</span>
+                    <span>Hard</span>
+                    <span>Expert</span>
+                  </div>
+                </>
+              )}
             </div>
             <DialogFooter className="sm:justify-center gap-2">
               <Button
@@ -617,8 +654,7 @@ export default function BotGame() {
               </Button>
               <Button
                 onClick={() => {
-                  const modeSelect = document.querySelector('select') as HTMLSelectElement;
-                  handleStartGame(modeSelect.value as GameMode);
+                  handleStartGame(gameMode);
                 }}
                 className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
@@ -658,9 +694,10 @@ export default function BotGame() {
             </Button>
           </div>
           <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-            {gameState.gameMode === 'hardcore' && '🔥 Hardcore Mode'}
-            {gameState.gameMode === 'casual' && ' eSports Mode'}
-            {gameState.gameMode === 'conquest' && '🤖 Bot Game'}
+            {isPvP && `⚔️ PvP Match vs ${opponentName}`}
+            {!isPvP && gameState.gameMode === 'hardcore' && '🔥 Hardcore Mode'}
+            {!isPvP && gameState.gameMode === 'casual' && ' eSports Mode'}
+            {!isPvP && gameState.gameMode === 'conquest' && '🤖 Bot Game'}
           </h1>
           <Button 
             variant="outline" 
@@ -719,7 +756,7 @@ export default function BotGame() {
                     const isP2 = r === gameState.player2Pos.row && c === gameState.player2Pos.col;
 
                     let isValid = validMoves.has(`${r},${c}`);
-                    
+
                     // In hardcore mode, allow clicking opponent's king
                     const isHardcoreMode = gameState.gameMode === 'hardcore';
                     if (!isHardcoreMode) {
@@ -776,7 +813,7 @@ export default function BotGame() {
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
             <h2 className="text-xl font-bold text-red-500 mb-2">
-              Bot (Player 2)
+              {opponentName} (Player 2)
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -793,7 +830,7 @@ export default function BotGame() {
               </div>
               {gameState.currentPlayer === 2 && (
                 <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
-                  <span className="font-bold text-red-500">BOT'S TURN</span>
+                  <span className="font-bold text-red-500">{isPvP ? "OPPONENT'S TURN" : "BOT'S TURN"}</span>
                 </div>
               )}
             </div>
@@ -806,13 +843,13 @@ export default function BotGame() {
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
               <Trophy className="w-8 h-8" />
-              {winner === 1 ? 'You Win!' : 'Bot Wins!'}
+              {winner === 1 ? 'You Win!' : `${opponentName} Wins!`}
             </DialogTitle>
             <DialogDescription className="text-center pt-4">
               <div className="space-y-2">
                 <div className="text-lg">
                   <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
-                    {winner === 1 ? 'You' : 'Bot'}
+                    {winner === 1 ? 'You' : opponentName}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
                     {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
@@ -821,7 +858,7 @@ export default function BotGame() {
                 <div className="text-sm text-accent">
                   <span className="text-blue-500">You: {gameState.player1Converted.size}</span>
                   {' - '}
-                  <span className="text-red-500">Bot: {gameState.player2Converted.size}</span>
+                  <span className="text-red-500">{opponentName}: {gameState.player2Converted.size}</span>
                 </div>
               </div>
             </DialogDescription>

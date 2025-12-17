@@ -421,8 +421,26 @@ export default function TwoPlayer() {
         return;
       }
 
-      // Regular PvP match
-      console.log('👥 PvP match detected');
+      // Check if this is a PvP auto-match (no room)
+      if (data.opponent?.isPvP || data.gameSettings?.isPvP) {
+        console.log('👥 PvP auto-match detected, redirecting to clean PvP game');
+        // Store PvP game settings
+        const settings = {
+          boardSize: data.gameSettings?.boardSize || 8,
+          gameMode: data.gameSettings?.gameMode || 'conquest',
+          kingPosition: data.gameSettings?.kingPosition || 'bottom-right',
+          isPvP: true,
+          opponentName: data.opponent.name,
+          opponentRating: data.opponent.rating
+        };
+        console.log('📦 Storing PvP match settings:', settings);
+        localStorage.setItem('matchGameSettings', JSON.stringify(settings));
+        setLocation('/match-play-game');
+        return;
+      }
+
+      // Regular room-based PvP match (custom room)
+      console.log('👥 Room-based PvP match detected');
       setRoomId(data.roomId);
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);

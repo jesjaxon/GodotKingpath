@@ -11,6 +11,8 @@ import OnlineBotGame from '@/pages/OnlineBotGame';
 import GameMode4x4 from '@/pages/GameMode4x4';
 import GameMode6x6 from '@/pages/GameMode6x6';
 import PuzzleCreator from '@/pages/PuzzleCreator';
+import PuzzleCreator4x4 from "@/pages/PuzzleCreator4x4";
+import PuzzleCreator6x6 from "@/pages/PuzzleCreator6x6";
 import OnlineMultiplayer from '@/pages/OnlineMultiplayer';
 import Account from '@/pages/Account';
 import NotFound from '@/pages/not-found';
@@ -40,6 +42,10 @@ function Router() {
       return <GameMode6x6 />;
     case '/match-play-game':
       return <OnlineBotGame />;
+    case '/puzzle-creator-4x4':
+      return <PuzzleCreator4x4 />;
+    case '/puzzle-creator-6x6':
+      return <PuzzleCreator6x6 />;
     default:
       return <NotFound />;
   }

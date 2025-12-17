@@ -14,7 +14,14 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, ArrowLeft, Eye } from 'lucide-react';
+import { RotateCcw, ArrowLeft, Eye, Settings, Calendar } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
@@ -31,6 +38,9 @@ export default function GameMode6x6() {
   const [isSolving, setIsSolving] = useState(false);
   const [isAutoSolving, setIsAutoSolving] = useState(false);
   const [initialBoard, setInitialBoard] = useState<BoardState>([]);
+  const [showSettings, setShowSettings] = useState(false);
+  const [isDailyMode, setIsDailyMode] = useState(false);
+  const [currentLevel, setCurrentLevel] = useState<any | null>(null);
 
   const gridSize = 6;
 
@@ -156,14 +166,24 @@ export default function GameMode6x6() {
             6x6 Grid Mode
           </h1>
 
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={startNewGame}
-            className="text-primary hover:text-primary/80"
-          >
-            <RotateCcw className="w-5 h-5" />
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setShowSettings(true)}
+              className="text-primary hover:text-primary/80"
+            >
+              <Settings className="w-5 h-5" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={startNewGame}
+              className="text-primary hover:text-primary/80"
+            >
+              <RotateCcw className="w-5 h-5" />
+            </Button>
+          </div>
         </div>
 
         <div className="mb-2 w-full flex flex-row items-center gap-2 bg-primary/10 px-2 py-1 rounded-lg border border-primary/20 text-xs flex-wrap">
@@ -212,6 +232,91 @@ export default function GameMode6x6() {
           />
         </div>
       </div>
+
+      {/* Settings Dialog */}
+      <Dialog open={showSettings} onOpenChange={setShowSettings}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              6x6 Mode Settings
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <Button 
+              onClick={() => {
+                setShowSettings(false);
+                setLocation('/puzzle-creator-6x6');
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              Create Custom Puzzle
+            </Button>
+
+            <Button 
+              onClick={async () => {
+                const today = new Date().toISOString().split('T')[0];
+                try {
+                  const res = await fetch(`/api/daily-puzzle/6?date=${today}`);
+                  let dailyPuzzle = await res.json();
+                  
+                  if (!dailyPuzzle) {
+                    const { board: newBoard, startPos } = generateBoard(6);
+                    const result = solveBoard(newBoard, startPos);
+                    if (result) {
+                      const nameRes = await fetch('/api/levels/generate-name', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ gridSize: 6, optimalMoves: result.moves, seed: Date.now(), boardState: newBoard })
+                      });
+                      const { name, difficulty } = await nameRes.json();
+                      
+                      const createRes = await fetch('/api/daily-puzzle/6', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          name: `Daily 6x6 ${today}: ${name}`,
+                          boardState: newBoard,
+                          startPos,
+                          optimalMoves: result.moves,
+                          difficulty,
+                          date: today
+                        })
+                      });
+                      dailyPuzzle = await createRes.json();
+                    }
+                  }
+                  
+                  if (dailyPuzzle) {
+                    setCurrentLevel(dailyPuzzle);
+                    setIsDailyMode(true);
+                    setBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
+                    setInitialBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
+                    setCurrentPos(dailyPuzzle.startPos);
+                    setCurrentAbility('K');
+                    setMoves(0);
+                    setTime(0);
+                    setIsWon(false);
+                    setGameStarted(true);
+                    
+                    const result = solveBoard(dailyPuzzle.boardState, dailyPuzzle.startPos);
+                    setSolverResult(result);
+                  }
+                } catch (error) {
+                  console.error('Failed to load daily puzzle:', error);
+                }
+                setShowSettings(false);
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              <Calendar className="w-4 h-4 mr-2" />
+              Play Daily Challenge
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

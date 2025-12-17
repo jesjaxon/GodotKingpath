@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertGameAttemptSchema, insertLevelSchema } from "@shared/schema";
 import { generateLevelName, calculateDifficulty } from "./level-names";
 import { db } from "./db";
-import { gameAttempts, levels, leaderboardScores, playerProfiles, matchHistory, dailyScores, friendships, messages } from "../shared/schema";
+import { gameAttempts, levels, levels4x4, levels6x6, levels8x8, leaderboardScores, playerProfiles, matchHistory, dailyScores, friendships, messages } from "../shared/schema";
 import { eq, desc, asc, and, sql, or, like } from "drizzle-orm";
 
 export async function registerRoutes(
@@ -422,6 +422,158 @@ export async function registerRoutes(
   });
 
   // Reset bot profile
+
+  // Get daily puzzle for specific grid size
+  app.get("/api/daily-puzzle/:gridSize", async (req, res) => {
+    try {
+      const { gridSize } = req.params;
+      const { date } = req.query;
+      const targetDate = date || new Date().toISOString().split('T')[0];
+      
+      let table;
+      if (gridSize === '4') table = levels4x4;
+      else if (gridSize === '6') table = levels6x6;
+      else if (gridSize === '8') table = levels8x8;
+      else return res.status(400).json({ error: "Invalid grid size" });
+
+      const [level] = await db.select()
+        .from(table)
+        .where(and(
+          eq(table.isDaily, true),
+          eq(table.dailyDate, targetDate)
+        ))
+        .limit(1);
+      
+      res.json(level || null);
+    } catch (error) {
+      console.error("Error fetching daily puzzle:", error);
+      res.status(500).json({ error: "Failed to fetch daily puzzle" });
+    }
+  });
+
+  // Create daily puzzle for specific grid size
+  app.post("/api/daily-puzzle/:gridSize", async (req, res) => {
+    try {
+      const { gridSize } = req.params;
+      const { date, ...levelData } = req.body;
+      const targetDate = date || new Date().toISOString().split('T')[0];
+
+      let table;
+      if (gridSize === '4') table = levels4x4;
+      else if (gridSize === '6') table = levels6x6;
+      else if (gridSize === '8') table = levels8x8;
+      else return res.status(400).json({ error: "Invalid grid size" });
+
+      // Check if already exists
+      const [existing] = await db.select()
+        .from(table)
+        .where(and(
+          eq(table.isDaily, true),
+          eq(table.dailyDate, targetDate)
+        ))
+        .limit(1);
+
+      if (existing) {
+        return res.json(existing);
+      }
+
+      const [dailyPuzzle] = await db.insert(table).values({
+        ...levelData,
+        isDaily: true,
+        dailyDate: targetDate
+      }).returning();
+      
+      res.json(dailyPuzzle);
+    } catch (error) {
+      console.error("Error creating daily puzzle:", error);
+      res.status(500).json({ error: "Failed to create daily puzzle" });
+    }
+  });
+
+  // Get all levels for specific grid size
+  app.get("/api/levels/:gridSize", async (req, res) => {
+    try {
+      const { gridSize } = req.params;
+      
+      let table;
+      if (gridSize === '4') table = levels4x4;
+      else if (gridSize === '6') table = levels6x6;
+      else if (gridSize === '8') table = levels8x8;
+      else return res.status(400).json({ error: "Invalid grid size" });
+
+      const allLevels = await db.select().from(table).orderBy(desc(table.createdAt));
+      res.json(allLevels);
+    } catch (error) {
+      console.error("Error fetching levels:", error);
+      res.status(500).json({ error: "Failed to fetch levels" });
+    }
+  });
+
+  // Create level for specific grid size
+  app.post("/api/levels/:gridSize", async (req, res) => {
+    try {
+      const { gridSize } = req.params;
+      const levelData = req.body;
+
+      let table;
+      if (gridSize === '4') table = levels4x4;
+      else if (gridSize === '6') table = levels6x6;
+      else if (gridSize === '8') table = levels8x8;
+      else return res.status(400).json({ error: "Invalid grid size" });
+
+      const [level] = await db.insert(table).values(levelData).returning();
+      res.json(level);
+    } catch (error) {
+      console.error("Error saving level:", error);
+      res.status(500).json({ error: "Failed to save level" });
+    }
+  });
+
+  // Increment level played count for specific grid size
+  app.post("/api/levels/:gridSize/:levelId/play", async (req, res) => {
+    try {
+      const { gridSize, levelId } = req.params;
+      
+      let table;
+      if (gridSize === '4') table = levels4x4;
+      else if (gridSize === '6') table = levels6x6;
+      else if (gridSize === '8') table = levels8x8;
+      else return res.status(400).json({ error: "Invalid grid size" });
+
+      await db.update(table)
+        .set({ playedCount: sql`${table.playedCount} + 1` })
+        .where(eq(table.id, levelId));
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating level:", error);
+      res.status(500).json({ error: "Failed to update level" });
+    }
+  });
+
+  // Increment level completed count for specific grid size
+  app.post("/api/levels/:gridSize/:levelId/complete", async (req, res) => {
+    try {
+      const { gridSize, levelId } = req.params;
+      
+      let table;
+      if (gridSize === '4') table = levels4x4;
+      else if (gridSize === '6') table = levels6x6;
+      else if (gridSize === '8') table = levels8x8;
+      else return res.status(400).json({ error: "Invalid grid size" });
+
+      await db.update(table)
+        .set({ completedCount: sql`${table.completedCount} + 1` })
+        .where(eq(table.id, levelId));
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating level:", error);
+      res.status(500).json({ error: "Failed to update level" });
+    }
+  });
+
+
   app.post("/api/bots/profile/:botId/reset", async (req, res) => {
     const { botId } = req.params;
 

@@ -99,6 +99,48 @@ export const levels = pgTable("levels", {
   createdAt: text("created_at").notNull().default(sql`now()`),
 });
 
+export const levels4x4 = pgTable("levels_4x4", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  boardState: json("board_state").notNull(),
+  startPos: json("start_pos").notNull(),
+  optimalMoves: integer("optimal_moves").notNull(),
+  difficulty: integer("difficulty").notNull(),
+  playedCount: integer("played_count").notNull().default(0),
+  completedCount: integer("completed_count").notNull().default(0),
+  isDaily: boolean("is_daily").notNull().default(false),
+  dailyDate: text("daily_date"),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
+export const levels6x6 = pgTable("levels_6x6", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  boardState: json("board_state").notNull(),
+  startPos: json("start_pos").notNull(),
+  optimalMoves: integer("optimal_moves").notNull(),
+  difficulty: integer("difficulty").notNull(),
+  playedCount: integer("played_count").notNull().default(0),
+  completedCount: integer("completed_count").notNull().default(0),
+  isDaily: boolean("is_daily").notNull().default(false),
+  dailyDate: text("daily_date"),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
+export const levels8x8 = pgTable("levels_8x8", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  boardState: json("board_state").notNull(),
+  startPos: json("start_pos").notNull(),
+  optimalMoves: integer("optimal_moves").notNull(),
+  difficulty: integer("difficulty").notNull(),
+  playedCount: integer("played_count").notNull().default(0),
+  completedCount: integer("completed_count").notNull().default(0),
+  isDaily: boolean("is_daily").notNull().default(false),
+  dailyDate: text("daily_date"),
+  createdAt: text("created_at").notNull().default(sql`now()`),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -110,6 +152,27 @@ export const insertGameAttemptSchema = createInsertSchema(gameAttempts).omit({
 });
 
 export const insertLevelSchema = createInsertSchema(levels).omit({
+  id: true,
+  createdAt: true,
+  playedCount: true,
+  completedCount: true,
+});
+
+export const insertLevel4x4Schema = createInsertSchema(levels4x4).omit({
+  id: true,
+  createdAt: true,
+  playedCount: true,
+  completedCount: true,
+});
+
+export const insertLevel6x6Schema = createInsertSchema(levels6x6).omit({
+  id: true,
+  createdAt: true,
+  playedCount: true,
+  completedCount: true,
+});
+
+export const insertLevel8x8Schema = createInsertSchema(levels8x8).omit({
   id: true,
   createdAt: true,
   playedCount: true,
@@ -154,6 +217,12 @@ export type InsertGameAttempt = z.infer<typeof insertGameAttemptSchema>;
 export type GameAttempt = typeof gameAttempts.$inferSelect;
 export type InsertLevel = z.infer<typeof insertLevelSchema>;
 export type Level = typeof levels.$inferSelect;
+export type InsertLevel4x4 = z.infer<typeof insertLevel4x4Schema>;
+export type Level4x4 = typeof levels4x4.$inferSelect;
+export type InsertLevel6x6 = z.infer<typeof insertLevel6x6Schema>;
+export type Level6x6 = typeof levels6x6.$inferSelect;
+export type InsertLevel8x8 = z.infer<typeof insertLevel8x8Schema>;
+export type Level8x8 = typeof levels8x8.$inferSelect;
 export type InsertLeaderboardScore = z.infer<typeof insertLeaderboardScoreSchema>;
 export type LeaderboardScore = typeof leaderboardScores.$inferSelect;
 export type InsertPlayerProfile = z.infer<typeof insertPlayerProfileSchema>;

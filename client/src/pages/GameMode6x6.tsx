@@ -41,12 +41,70 @@ export default function GameMode6x6() {
   const [showSettings, setShowSettings] = useState(false);
   const [isDailyMode, setIsDailyMode] = useState(false);
   const [currentLevel, setCurrentLevel] = useState<any | null>(null);
+  const [showLevelDatabase, setShowLevelDatabase] = useState(false);
+  const [levels, setLevels] = useState<any[]>([]);
 
   const gridSize = 6;
 
   useEffect(() => {
-    startNewGame();
+    loadTodaysDaily();
   }, []);
+
+  const loadTodaysDaily = async () => {
+    const today = new Date().toISOString().split('T')[0];
+    try {
+      const res = await fetch(`/api/daily-puzzle/6?date=${today}`);
+      let dailyPuzzle = await res.json();
+      
+      if (!dailyPuzzle) {
+        const { board: newBoard, startPos } = generateBoard(6);
+        const result = solveBoard(newBoard, startPos);
+        if (result) {
+          const nameRes = await fetch('/api/levels/generate-name', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gridSize: 6, optimalMoves: result.moves, seed: Date.now(), boardState: newBoard })
+          });
+          const { name, difficulty } = await nameRes.json();
+          
+          const createRes = await fetch('/api/daily-puzzle/6', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: `Daily 6x6 ${today}: ${name}`,
+              boardState: newBoard,
+              startPos,
+              optimalMoves: result.moves,
+              difficulty,
+              date: today
+            })
+          });
+          dailyPuzzle = await createRes.json();
+        }
+      }
+      
+      if (dailyPuzzle) {
+        setCurrentLevel(dailyPuzzle);
+        setIsDailyMode(true);
+        setBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
+        setInitialBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
+        setCurrentPos(dailyPuzzle.startPos);
+        setCurrentAbility('K');
+        setMoves(0);
+        setTime(0);
+        setIsWon(false);
+        setGameStarted(true);
+        
+        const result = solveBoard(dailyPuzzle.boardState, dailyPuzzle.startPos);
+        setSolverResult(result);
+      } else {
+        startNewGame();
+      }
+    } catch (error) {
+      console.error('Failed to load daily puzzle:', error);
+      startNewGame();
+    }
+  };
 
   const startNewGame = () => {
     const { board: newBoard, startPos } = generateBoard(gridSize);
@@ -233,8 +291,70 @@ export default function GameMode6x6() {
         </div>
       </div>
 
+      {/* Level Database Dialog */}
+      <Dialog open={showLevelDatabase} onOpenChange={setShowLevelDatabase}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              6x6 Puzzles Database
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="overflow-y-auto flex-1 pr-2">
+            <div className="space-y-2">
+              {levels.length === 0 ? (
+                <p className="text-center text-accent py-8">Loading puzzles...</p>
+              ) : (
+                levels.map((level) => (
+                  <button
+                    key={level.id}
+                    onClick={() => {
+                      setCurrentLevel(level);
+                      setIsDailyMode(level.isDaily || false);
+                      setBoard(JSON.parse(JSON.stringify(level.boardState)));
+                      setInitialBoard(JSON.parse(JSON.stringify(level.boardState)));
+                      setCurrentPos(level.startPos);
+                      setCurrentAbility('K');
+                      setMoves(0);
+                      setTime(0);
+                      setIsWon(false);
+                      setGameStarted(true);
+                      
+                      const result = solveBoard(level.boardState, level.startPos);
+                      setSolverResult(result);
+                      setShowLevelDatabase(false);
+                    }}
+                    className="w-full p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/50 hover:bg-background/80 active:scale-95 transition-all text-left cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1">
+                        <h3 className="font-bold text-primary text-sm">{level.name}</h3>
+                        <div className="flex gap-3 mt-1 text-xs text-accent">
+                          <span>Optimal: {level.optimalMoves}</span>
+                          <span>Difficulty: {"★".repeat(level.difficulty)}</span>
+                          {level.dailyDate && <span>Daily: {level.dailyDate}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Settings Dialog */}
-      <Dialog open={showSettings} onOpenChange={setShowSettings}>
+      <Dialog open={showSettings} onOpenChange={(open) => {
+        setShowSettings(open);
+        if (open) {
+          // Load levels when settings dialog opens
+          fetch('/api/levels/6')
+            .then(r => r.json())
+            .then(data => setLevels(data))
+            .catch(err => console.error('Error loading levels:', err));
+        }
+      }}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-xl font-display text-primary">
@@ -255,64 +375,26 @@ export default function GameMode6x6() {
             </Button>
 
             <Button 
-              onClick={async () => {
-                const today = new Date().toISOString().split('T')[0];
-                try {
-                  const res = await fetch(`/api/daily-puzzle/6?date=${today}`);
-                  let dailyPuzzle = await res.json();
-                  
-                  if (!dailyPuzzle) {
-                    const { board: newBoard, startPos } = generateBoard(6);
-                    const result = solveBoard(newBoard, startPos);
-                    if (result) {
-                      const nameRes = await fetch('/api/levels/generate-name', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ gridSize: 6, optimalMoves: result.moves, seed: Date.now(), boardState: newBoard })
-                      });
-                      const { name, difficulty } = await nameRes.json();
-                      
-                      const createRes = await fetch('/api/daily-puzzle/6', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          name: `Daily 6x6 ${today}: ${name}`,
-                          boardState: newBoard,
-                          startPos,
-                          optimalMoves: result.moves,
-                          difficulty,
-                          date: today
-                        })
-                      });
-                      dailyPuzzle = await createRes.json();
-                    }
-                  }
-                  
-                  if (dailyPuzzle) {
-                    setCurrentLevel(dailyPuzzle);
-                    setIsDailyMode(true);
-                    setBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
-                    setInitialBoard(JSON.parse(JSON.stringify(dailyPuzzle.boardState)));
-                    setCurrentPos(dailyPuzzle.startPos);
-                    setCurrentAbility('K');
-                    setMoves(0);
-                    setTime(0);
-                    setIsWon(false);
-                    setGameStarted(true);
-                    
-                    const result = solveBoard(dailyPuzzle.boardState, dailyPuzzle.startPos);
-                    setSolverResult(result);
-                  }
-                } catch (error) {
-                  console.error('Failed to load daily puzzle:', error);
-                }
+              onClick={() => {
+                setShowSettings(false);
+                setShowLevelDatabase(true);
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              Browse 6x6 Puzzles Database
+            </Button>
+
+            <Button 
+              onClick={() => {
+                loadTodaysDaily();
                 setShowSettings(false);
               }}
               className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
               variant="outline"
             >
               <Calendar className="w-4 h-4 mr-2" />
-              Play Daily Challenge
+              Play Today's Daily Challenge
             </Button>
           </div>
         </DialogContent>

@@ -262,6 +262,139 @@ interface Match {
   createdAt: string;
 }
 
+// Daily Challenges Grid Component
+function DailyChallengesGrid() {
+  const [, setLocation] = useLocation();
+  const [dailyChallenges, setDailyChallenges] = useState<{
+    '4x4': any | null;
+    '6x6': any | null;
+    '8x8': any | null;
+  }>({
+    '4x4': null,
+    '6x6': null,
+    '8x8': null
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadDailyChallenges();
+    
+    // Set up midnight refresh
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+    const msUntilMidnight = tomorrow.getTime() - now.getTime();
+    
+    const midnightTimer = setTimeout(() => {
+      loadDailyChallenges();
+      // Set up daily interval after first midnight
+      const dailyInterval = setInterval(loadDailyChallenges, 24 * 60 * 60 * 1000);
+      return () => clearInterval(dailyInterval);
+    }, msUntilMidnight);
+    
+    return () => clearTimeout(midnightTimer);
+  }, []);
+
+  const loadDailyChallenges = async () => {
+    setLoading(true);
+    const today = new Date().toISOString().split('T')[0];
+    
+    try {
+      const [puzzle4x4, puzzle6x6, puzzle8x8] = await Promise.all([
+        fetch(`/api/daily-puzzle/4?date=${today}`).then(r => r.json()),
+        fetch(`/api/daily-puzzle/6?date=${today}`).then(r => r.json()),
+        fetch(`/api/daily-puzzle/8?date=${today}`).then(r => r.json())
+      ]);
+      
+      setDailyChallenges({
+        '4x4': puzzle4x4,
+        '6x6': puzzle6x6,
+        '8x8': puzzle8x8
+      });
+    } catch (error) {
+      console.error('Error loading daily challenges:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {[1, 2, 3].map(i => (
+          <Card key={i} className="p-6 bg-card/30 border-border/30 backdrop-blur-sm">
+            <div className="animate-pulse space-y-3">
+              <div className="h-6 bg-primary/20 rounded w-3/4"></div>
+              <div className="h-4 bg-primary/10 rounded w-full"></div>
+              <div className="h-10 bg-primary/10 rounded"></div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <DailyChallengeCard
+        gridSize={4}
+        puzzle={dailyChallenges['4x4']}
+        onClick={() => setLocation('/game-mode-4x4')}
+      />
+      <DailyChallengeCard
+        gridSize={6}
+        puzzle={dailyChallenges['6x6']}
+        onClick={() => setLocation('/game-mode-6x6')}
+      />
+      <DailyChallengeCard
+        gridSize={8}
+        puzzle={dailyChallenges['8x8']}
+        onClick={() => setLocation('/puzzle')}
+      />
+    </div>
+  );
+}
+
+// Daily Challenge Card Component
+function DailyChallengeCard({ gridSize, puzzle, onClick }: { gridSize: number; puzzle: any; onClick: () => void }) {
+  const difficultyStars = puzzle ? '★'.repeat(Math.min(puzzle.difficulty || 1, 5)) : '';
+  
+  return (
+    <Card className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer" onClick={onClick}>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xl font-bold text-primary flex items-center gap-2">
+            <Calendar className="w-5 h-5" />
+            {gridSize}x{gridSize}
+          </h3>
+          <Trophy className="w-6 h-6 text-yellow-500" />
+        </div>
+        
+        {puzzle ? (
+          <>
+            <p className="text-sm text-accent line-clamp-1">{puzzle.name}</p>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-accent">Optimal: {puzzle.optimalMoves} moves</span>
+              <span className="text-yellow-500">{difficultyStars}</span>
+            </div>
+            <Button className="w-full bg-gradient-to-r from-primary to-yellow-500 hover:from-yellow-600 hover:to-primary text-white">
+              Play Now
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-accent">No daily challenge available</p>
+            <Button className="w-full bg-primary/20 text-primary" disabled>
+              Coming Soon
+            </Button>
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export default function Home() {
   const [, setLocation] = useLocation();
   const [showRulesDialog, setShowRulesDialog] = useState(false);
@@ -360,15 +493,14 @@ export default function Home() {
           />
         </div>
 
-        <div className="pt-8 flex flex-col md:flex-row gap-4">
-          <Button
-            onClick={() => setLocation('/puzzle')}
-            className="w-full h-16 bg-gradient-to-r from-primary to-yellow-500 hover:from-yellow-600 hover:to-primary text-white"
-          >
-            <Trophy className="w-6 h-6 mr-3" />
-            <span className="text-lg font-semibold">Daily Challenge</span>
-          </Button>
+        <div className="pt-8 space-y-6">
+          {/* Daily Challenges Section */}
+          <div>
+            <h2 className="text-2xl font-display font-bold text-primary mb-4 text-center">Daily Challenges</h2>
+            <DailyChallengesGrid />
+          </div>
 
+          {/* Multiplayer Button */}
           <Button
             onClick={() => setLocation('/two-player')}
             className="w-full h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"

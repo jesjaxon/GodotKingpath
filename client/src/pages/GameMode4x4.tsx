@@ -59,6 +59,7 @@ export default function GameMode4x4() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showTutorial, setShowTutorial] = useState(false); // Added for tutorial
+  const [showGameModes, setShowGameModes] = useState(false);
 
   const gridSize = 4;
 
@@ -335,6 +336,21 @@ export default function GameMode4x4() {
             <Button 
               variant="ghost" 
               size="icon"
+              onClick={() => setShowGameModes(true)}
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="Game Modes"
+            >
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 12h4"/>
+                <path d="M8 10v4"/>
+                <path d="M15 13h.01"/>
+                <path d="M18 11h.01"/>
+                <rect x="2" y="6" width="20" height="12" rx="2"/>
+              </svg>
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
               onClick={() => setShowLeaderboard(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
               title="Leaderboard"
@@ -596,6 +612,61 @@ export default function GameMode4x4() {
               variant="outline"
             >
               Create Custom Puzzle
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Game Modes Dialog */}
+      <Dialog open={showGameModes} onOpenChange={setShowGameModes}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 12h4"/>
+                <path d="M8 10v4"/>
+                <path d="M15 13h.01"/>
+                <path d="M18 11h.01"/>
+                <rect x="2" y="6" width="20" height="12" rx="2"/>
+              </svg>
+              Game Modes
+            </DialogTitle>
+            <DialogDescription className="text-center pt-2">
+              Choose your grid size
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-4">
+            <Button 
+              onClick={() => {
+                setShowGameModes(false);
+              }}
+              className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
+              variant="outline"
+            >
+              <span className="font-bold">4x4 Grid Mode (Current)</span>
+            </Button>
+
+            <Button 
+              onClick={() => {
+                setShowGameModes(false);
+                setLocation('/game-mode-6x6');
+              }}
+              className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
+              variant="outline"
+            >
+              <span className="font-bold">6x6 Grid Mode</span>
+            </Button>
+
+            <Button 
+              onClick={() => {
+                setShowGameModes(false);
+                setLocation('/puzzle');
+              }}
+              className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
+              variant="outline"
+            >
+              <span className="font-bold">8x8 Grid Mode</span>
             </Button>
           </div>
         </DialogContent>

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -15,7 +14,7 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award } from 'lucide-react';
+import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -59,26 +58,40 @@ export default function GameMode4x4() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [showTutorial, setShowTutorial] = useState(false); // Added for tutorial
 
   const gridSize = 4;
 
   useEffect(() => {
     loadTodaysDaily();
+    loadLevels(); // Load levels when the component mounts
   }, []);
+
+  const loadLevels = async () => {
+    try {
+      const res = await fetch('/api/levels/4');
+      const data = await res.json();
+      setLevels(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Failed to load levels:', error);
+      setLevels([]);
+    }
+  };
+
 
   const loadTodaysDaily = async (date?: string) => {
     const targetDate = date || new Date().toISOString().split('T')[0];
     setCurrentDailyDate(targetDate);
-    
+
     try {
       const res = await fetch(`/api/daily-puzzle/4?date=${targetDate}`);
       let dailyPuzzle = await res.json();
-      
+
       // Check if player already played this date
       const playedKey = `played_4x4_${targetDate}`;
       const playedToday = localStorage.getItem(playedKey);
       setHasPlayedToday(!!playedToday);
-      
+
       if (!dailyPuzzle) {
         const { board: newBoard, startPos } = generateBoard(4);
         const result = solveBoard(newBoard, startPos);
@@ -86,14 +99,14 @@ export default function GameMode4x4() {
           const dateObj = new Date(targetDate);
           const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
           const seed = dateObj.getFullYear() * 1000 + dayOfYear + 400; // +400 to differentiate from other grid sizes
-          
+
           const nameRes = await fetch('/api/levels/generate-name', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ gridSize: 4, optimalMoves: result.moves, seed, boardState: newBoard })
           });
           const { name, difficulty } = await nameRes.json();
-          
+
           const createRes = await fetch('/api/daily-puzzle/4', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -109,7 +122,7 @@ export default function GameMode4x4() {
           dailyPuzzle = await createRes.json();
         }
       }
-      
+
       if (dailyPuzzle) {
         setCurrentLevel(dailyPuzzle);
         setIsDailyMode(dailyPuzzle.isDaily || false);
@@ -121,10 +134,10 @@ export default function GameMode4x4() {
         setTime(0);
         setIsWon(false);
         setGameStarted(true);
-        
+
         const result = solveBoard(dailyPuzzle.boardState, dailyPuzzle.startPos);
         setSolverResult(result);
-        
+
         if (dailyPuzzle.id) {
           loadLeaderboardForLevel(dailyPuzzle.id);
         }
@@ -136,7 +149,7 @@ export default function GameMode4x4() {
       startNewGame();
     }
   };
-  
+
   const loadLeaderboardForLevel = async (levelId: string) => {
     try {
       const res = await fetch(`/api/leaderboard/${levelId}`);
@@ -146,7 +159,7 @@ export default function GameMode4x4() {
       console.error('Failed to load leaderboard:', error);
     }
   };
-  
+
   const submitScore = async () => {
     if (!playerName.trim() || !currentLevel) return;
 
@@ -219,11 +232,11 @@ export default function GameMode4x4() {
         origin: { y: 0.6 },
         colors: ['#fbbf24', '#f59e0b', '#d97706', '#ffffff']
       });
-      
+
       if (currentLevel?.id) {
         fetch(`/api/levels/4/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
       }
-      
+
       // Show name entry for daily puzzle (if not played today) or practice mode (always)
       if ((isDailyMode && !hasPlayedToday) || !isDailyMode) {
         setShowNameEntry(true);
@@ -235,7 +248,7 @@ export default function GameMode4x4() {
     setIsAutoSolving(true);
     const result = solveBoard(initialBoard, { row: gridSize - 1, col: 0 });
     setSolverResult(result);
-    
+
     if (result?.path) {
       setBoard(initialBoard);
       setCurrentPos({ row: gridSize - 1, col: 0 });
@@ -288,48 +301,49 @@ export default function GameMode4x4() {
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
       <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
-        <div className="w-full flex items-center justify-between mb-2">
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={() => setLocation('/')}
-            className="text-primary hover:text-primary/80"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          
-          <h1 className="text-lg sm:text-2xl font-display font-bold text-primary text-shadow-glow">
-            4x4 {isDailyMode ? 'Daily Challenge' : 'Practice Mode'}
+        {/* Header */}
+        <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
+          <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1 flex items-center justify-center gap-2">
+            <Calendar className="w-4 h-4" />
+            King's Path 4x4
           </h1>
 
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <Button 
               variant="ghost" 
               size="icon"
               onClick={() => setShowLeaderboard(true)}
-              className="text-primary hover:text-primary/80"
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
               title="Leaderboard"
             >
-              <Award className="w-5 h-5" />
+              <Award className="w-4 h-4 sm:w-5 sm:h-5" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setShowTutorial(true)}
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="How to Play"
+            >
+              <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
             <Button 
               variant="ghost" 
               size="icon"
               onClick={() => setShowSettings(true)}
-              className="text-primary hover:text-primary/80"
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="Settings"
             >
-              <Settings className="w-5 h-5" />
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="icon"
-              onClick={startNewGame}
-              className="text-primary hover:text-primary/80"
-            >
-              <RotateCcw className="w-5 h-5" />
+              <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
           </div>
         </div>
+
+        {currentLevel && (
+          <div className="text-xs sm:text-sm text-primary/90 font-semibold mt-1 text-center mb-2">
+            {currentLevel.name}
+          </div>
+        )}
 
         <div className="mb-2 w-full flex flex-row items-center gap-2 bg-primary/10 px-2 py-1 rounded-lg border border-primary/20 text-xs flex-wrap">
           <div className="flex items-center gap-1 whitespace-nowrap px-2 py-1">
@@ -407,14 +421,14 @@ export default function GameMode4x4() {
                       setIsWon(false);
                       setGameStarted(true);
                       setHasPlayedToday(false); // Allow submitting scores in practice mode
-                      
+
                       const result = solveBoard(level.boardState, level.startPos);
                       setSolverResult(result);
-                      
+
                       if (level.id) {
                         loadLeaderboardForLevel(level.id);
                       }
-                      
+
                       setShowLevelDatabase(false);
                     }}
                     className="w-full p-3 bg-background/50 rounded-lg border border-border/50 hover:border-primary/50 hover:bg-background/80 active:scale-95 transition-all text-left cursor-pointer"
@@ -475,7 +489,7 @@ export default function GameMode4x4() {
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
               <Award className="w-6 h-6" />
-              {currentLevel?.name || '4x4'} Leaderboard
+              {currentLevel?.name.split(' - ')[0] || '4x4'} Leaderboard
             </DialogTitle>
           </DialogHeader>
 
@@ -514,7 +528,7 @@ export default function GameMode4x4() {
           // Load levels when settings dialog opens
           fetch('/api/levels/4')
             .then(r => r.json())
-            .then(data => setLevels(data))
+            .then(data => setLevels(Array.isArray(data) ? data : []))
             .catch(err => console.error('Error loading levels:', err));
         }
       }}>
@@ -561,6 +575,27 @@ export default function GameMode4x4() {
               Create Custom Puzzle
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Tutorial Dialog */}
+      <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              How to Play King's Path
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4 text-primary/90">
+            <p>The goal is to move the King (K) to the bottom-left square (marked with 'X').</p>
+            <p>Each piece has a number indicating how many squares it can move (like a Knight's move, but with more options).</p>
+            <p>You can only move a piece if it's your current ability (highlighted).</p>
+            <p>Collect all the pieces to unlock the next ability.</p>
+            <p>Try to solve it in the fewest moves and fastest time!</p>
+          </div>
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={() => setShowTutorial(false)}>Got It!</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

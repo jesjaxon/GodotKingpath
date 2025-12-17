@@ -89,12 +89,14 @@ class MatchmakingQueue {
     
     console.log(`Player 2 joined room ${roomId}`);
     
-    // Notify player1 (host)
+    // Notify player1 (host - Player 1)
     if (player1.socket.readyState === WebSocket.OPEN) {
       player1.socket.send(JSON.stringify({
         type: 'match_found',
         roomId: roomId,
         isHost: true,
+        playerNumber: 1,
+        playerName: player1.playerName,
         opponent: {
           name: player2.playerName,
           rating: player2.rating,
@@ -109,12 +111,14 @@ class MatchmakingQueue {
       }));
     }
 
-    // Notify player2 (guest)
+    // Notify player2 (guest - Player 2)
     if (player2.socket.readyState === WebSocket.OPEN) {
       player2.socket.send(JSON.stringify({
         type: 'match_found',
         roomId: roomId,
         isHost: false,
+        playerNumber: 2,
+        playerName: player2.playerName,
         opponent: {
           name: player1.playerName,
           rating: player1.rating,

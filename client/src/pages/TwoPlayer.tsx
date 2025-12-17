@@ -206,6 +206,10 @@ export default function TwoPlayer() {
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
   const [gameStartTime, setGameStartTime] = useState(Date.now());
+  const [playerName, setPlayerName] = useState('You');
+  const [opponentName, setOpponentName] = useState('Opponent');
+  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
 
   // Reconnection state
   const [reconnectionTimer, setReconnectionTimer] = useState(0);
@@ -425,10 +429,22 @@ export default function TwoPlayer() {
       console.log('👥 PvP match detected with room:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(data.isHost);
-      setMyPlayerNumber(data.isHost ? 1 : 2);
+      
+      // Use playerNumber from server if provided, otherwise fallback to isHost logic
+      const assignedPlayerNumber = data.playerNumber || (data.isHost ? 1 : 2);
+      setMyPlayerNumber(assignedPlayerNumber);
+      
       setIsOnline(true);
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
+      
+      // Store player names
+      if (data.playerName) {
+        setPlayerName(data.playerName);
+      }
+      if (data.opponent?.name) {
+        setOpponentName(data.opponent.name);
+      }
 
       // Store room state
       if (data.isHost) {
@@ -1289,8 +1305,39 @@ export default function TwoPlayer() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 2 Stats - Red in top-left */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-500 mb-2">
-              Player 2 {isOnline && myPlayerNumber === 2 && '(You)'}
+            <h2 
+              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                if (myPlayerNumber === 2) {
+                  // Show own profile
+                  try {
+                    const deviceId = localStorage.getItem('deviceId');
+                    const response = await fetch('/api/player/profile', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ deviceId })
+                    });
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load profile:', e);
+                  }
+                } else if (opponentProfileId && myPlayerNumber === 1) {
+                  // Show opponent profile
+                  try {
+                    const response = await fetch(`/api/player/public/${opponentProfileId}`);
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load opponent profile:', e);
+                  }
+                }
+              }}
+            >
+              {myPlayerNumber === 2 ? playerName : opponentName}
+              {isOnline && myPlayerNumber === 2 && ' (You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1377,8 +1424,39 @@ export default function TwoPlayer() {
 
           {/* Player 1 Stats - Blue in bottom-right */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-500 mb-2">
-              Player 1 {isOnline && myPlayerNumber === 1 && '(You)'}
+            <h2 
+              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                if (myPlayerNumber === 1) {
+                  // Show own profile
+                  try {
+                    const deviceId = localStorage.getItem('deviceId');
+                    const response = await fetch('/api/player/profile', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ deviceId })
+                    });
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load profile:', e);
+                  }
+                } else if (opponentProfileId && myPlayerNumber === 2) {
+                  // Show opponent profile
+                  try {
+                    const response = await fetch(`/api/player/public/${opponentProfileId}`);
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load opponent profile:', e);
+                  }
+                }
+              }}
+            >
+              {myPlayerNumber === 1 ? playerName : opponentName}
+              {isOnline && myPlayerNumber === 1 && ' (You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

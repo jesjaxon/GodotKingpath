@@ -175,10 +175,16 @@ wss.on('connection', (ws: WebSocket, req) => {
             .find((r: any) => r.guestSocket === ws);
 
           if (room && room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
+            console.log('Server relaying guest move to host');
             room.hostSocket.send(JSON.stringify({
               type: 'guest_move',
-              newState: message.newState
+              newState: message.newState,
+              winner: message.winner,
+              isHardcoreWin: message.isHardcoreWin,
+              capturedKingPos: message.capturedKingPos
             }));
+          } else {
+            console.log('ERROR: Could not relay guest move - host not found or disconnected');
           }
           break;
         }

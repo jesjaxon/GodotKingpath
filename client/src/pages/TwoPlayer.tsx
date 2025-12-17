@@ -195,8 +195,10 @@ export default function TwoPlayer() {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
   const [isHost, setIsHost] = useState(false);
+  const [myPlayerNumber, setMyPlayerNumber] = useState<Player>(1);
   const [opponentConnected, setOpponentConnected] = useState(false);
   const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
+  const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('conquest');
@@ -341,9 +343,16 @@ export default function TwoPlayer() {
       console.log('✓ Room joined successfully as guest:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(false);
-      setMyPlayerNumber(2);
+      setMyPlayerNumber(2); // Guest is always Player 2
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
+      
+      // Initialize game state for guest if not already done
+      if (!gameState) {
+        const newGameState = initializeGame(gameMode);
+        setGameState(newGameState);
+        setGameStartTime(Date.now());
+      }
 
       // Clear the URL parameters to prevent re-joining on refresh
       const url = new URL(window.location.href);
@@ -429,7 +438,7 @@ export default function TwoPlayer() {
       console.log('Host successfully reconnected to room:', data.roomId, 'Guest connected:', data.hasGuest);
       setRoomId(data.roomId);
       setIsHost(true);
-      setMyPlayerNumber(1);
+      setMyPlayerNumber(1); // Host is always Player 1
       setOpponentConnected(data.hasGuest || false);
       // If host reconnected and opponent was disconnected, clear reconnection state
       if (opponentTemporarilyDisconnected && data.hasGuest) {
@@ -471,8 +480,8 @@ export default function TwoPlayer() {
     };
 
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move');
-      const { newState } = data;
+      console.log('Host received guest move from guest');
+      const { newState, winner: receivedWinner } = data;
 
       // Convert arrays back to Sets
       const convertedState = {
@@ -481,18 +490,29 @@ export default function TwoPlayer() {
         player2Converted: new Set(newState.player2Converted),
       };
 
+      console.log('Host updating game state after guest move');
       setGameState(convertedState);
 
-      // Check for winner
-      const winnerPlayer = checkWinner(convertedState);
-      if (winnerPlayer) {
-        handleGameEnd(winnerPlayer);
+      // Handle winner if one was declared
+      if (receivedWinner && !winner) {
+        console.log('Host acknowledging winner from guest:', receivedWinner);
+        setTimeout(() => {
+          setWinner(receivedWinner);
+          setShowWinDialog(true);
+
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+          });
+        }, 100);
       }
 
-      // Always sync back to guest to confirm the move
+      // Always sync back to guest to confirm the move was received
       if (roomId && opponentConnected) {
         console.log('Host syncing confirmed state back to guest');
-        syncGameState(convertedState, winnerPlayer);
+        syncGameState(convertedState, receivedWinner || undefined);
       }
     };
 

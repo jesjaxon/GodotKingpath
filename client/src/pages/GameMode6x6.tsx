@@ -67,16 +67,17 @@ export default function GameMode6x6() {
           });
           const { name, difficulty } = await nameRes.json();
           
-          const createRes = await fetch('/api/daily-puzzle/6', {
+          const createRes = await fetch('/api/levels/6', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              name: `Daily 6x6 ${today}: ${name}`,
+              name: `Daily ${today}`,
               boardState: newBoard,
               startPos,
               optimalMoves: result.moves,
               difficulty,
-              date: today
+              isDaily: true,
+              dailyDate: today
             })
           });
           dailyPuzzle = await createRes.json();
@@ -221,7 +222,7 @@ export default function GameMode6x6() {
           </Button>
           
           <h1 className="text-lg sm:text-2xl font-display font-bold text-primary text-shadow-glow">
-            6x6 Grid Mode
+            {isDailyMode && currentLevel?.dailyDate ? `Daily ${currentLevel.dailyDate}` : '6x6 Grid Mode'}
           </h1>
 
           <div className="flex gap-2">

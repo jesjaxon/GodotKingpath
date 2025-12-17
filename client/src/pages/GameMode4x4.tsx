@@ -67,16 +67,17 @@ export default function GameMode4x4() {
           });
           const { name, difficulty } = await nameRes.json();
           
-          const createRes = await fetch('/api/daily-puzzle/4', {
+          const createRes = await fetch('/api/levels/4', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              name: `Daily 4x4 ${today}: ${name}`,
+              name: `Daily ${today}`,
               boardState: newBoard,
               startPos,
               optimalMoves: result.moves,
               difficulty,
-              date: today
+              isDaily: true,
+              dailyDate: today
             })
           });
           dailyPuzzle = await createRes.json();
@@ -221,7 +222,7 @@ export default function GameMode4x4() {
           </Button>
           
           <h1 className="text-lg sm:text-2xl font-display font-bold text-primary text-shadow-glow">
-            4x4 Grid Mode
+            {isDailyMode && currentLevel?.dailyDate ? `Daily ${currentLevel.dailyDate}` : '4x4 Grid Mode'}
           </h1>
 
           <div className="flex gap-2">

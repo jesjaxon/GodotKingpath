@@ -359,6 +359,7 @@ function DailyChallengesGrid() {
 // Daily Challenge Card Component
 function DailyChallengeCard({ gridSize, puzzle, onClick }: { gridSize: number; puzzle: any; onClick: () => void }) {
   const difficultyStars = puzzle ? '★'.repeat(Math.min(puzzle.difficulty || 1, 5)) : '';
+  const today = new Date().toISOString().split('T')[0];
   
   return (
     <Card className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer" onClick={onClick}>
@@ -373,7 +374,7 @@ function DailyChallengeCard({ gridSize, puzzle, onClick }: { gridSize: number; p
         
         {puzzle ? (
           <>
-            <p className="text-sm text-accent line-clamp-1">{puzzle.name}</p>
+            <p className="text-sm text-accent line-clamp-1">Daily {today}</p>
             <div className="flex items-center justify-between text-xs">
               <span className="text-accent">Optimal: {puzzle.optimalMoves} moves</span>
               <span className="text-yellow-500">{difficultyStars}</span>

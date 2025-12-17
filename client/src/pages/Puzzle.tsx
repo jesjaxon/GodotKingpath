@@ -210,7 +210,7 @@ export default function Puzzle() {
   const loadDailyPuzzle = async (date?: string) => {
     try {
       const targetDate = date || new Date().toISOString().split('T')[0];
-      const url = date ? `/api/daily-puzzle?date=${date}` : '/api/daily-puzzle';
+      const url = date ? `/api/daily-puzzle?date=${targetDate}` : '/api/daily-puzzle';
       const res = await fetch(url);
       let puzzle = await res.json();
 
@@ -425,7 +425,7 @@ export default function Puzzle() {
         <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
           <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1 flex items-center justify-center gap-2">
             <Calendar className="w-4 h-4" />
-            King's Path - {isDailyMode ? 'Daily Challenge' : 'Practice Mode'}
+            King's Path - {isDailyMode ? (currentLevel?.dailyDate ? `Daily ${currentLevel.dailyDate}` : 'Daily Challenge') : 'Practice Mode'}
           </h1>
 
           <div className="flex gap-1">

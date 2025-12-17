@@ -417,30 +417,12 @@ export default function TwoPlayer() {
         };
         console.log('📦 Storing match settings:', settings);
         localStorage.setItem('matchGameSettings', JSON.stringify(settings));
-        setLocation('/match-play-game');
+        setLocation('/bot-game');
         return;
       }
 
-      // Check if this is a PvP auto-match (no room)
-      if (data.opponent?.isPvP || data.gameSettings?.isPvP) {
-        console.log('👥 PvP auto-match detected, redirecting to clean PvP game');
-        // Store PvP game settings
-        const settings = {
-          boardSize: data.gameSettings?.boardSize || 8,
-          gameMode: data.gameSettings?.gameMode || 'conquest',
-          kingPosition: data.gameSettings?.kingPosition || 'bottom-right',
-          isPvP: true,
-          opponentName: data.opponent.name,
-          opponentRating: data.opponent.rating
-        };
-        console.log('📦 Storing PvP match settings:', settings);
-        localStorage.setItem('matchGameSettings', JSON.stringify(settings));
-        setLocation('/match-play-game');
-        return;
-      }
-
-      // Regular room-based PvP match (custom room)
-      console.log('👥 Room-based PvP match detected');
+      // All PvP matches (auto or custom) use room-based connection
+      console.log('👥 PvP match detected with room:', data.roomId);
       setRoomId(data.roomId);
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);
@@ -462,6 +444,13 @@ export default function TwoPlayer() {
       const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
       setGameState(newGameState);
       setGameStartTime(Date.now());
+      
+      // Host syncs initial state to guest
+      if (data.isHost) {
+        setTimeout(() => {
+          syncGameState(newGameState);
+        }, 200);
+      }
     };
 
     const handleOpponentDisconnected = () => {

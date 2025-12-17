@@ -78,56 +78,58 @@ class MatchmakingQueue {
 
     console.log(`🎯 PvP Match found: ${player1.playerName} vs ${player2.playerName}`);
 
-    // For PvP matches, we DON'T use rooms - we use direct WebSocket pairing like bot games
-    // This gives a clean interface without room codes
+    // Create a room for the PvP match so they can communicate
+    const { gameRoomManager } = await import('./game-rooms');
+    const roomId = await gameRoomManager.createRoom(player1.socket);
     
-    // Notify player1
+    console.log(`Created room ${roomId} for PvP match`);
+    
+    // Have player 2 join the room
+    await gameRoomManager.joinRoom(roomId, player2.socket);
+    
+    console.log(`Player 2 joined room ${roomId}`);
+    
+    // Notify player1 (host)
     if (player1.socket.readyState === WebSocket.OPEN) {
       player1.socket.send(JSON.stringify({
         type: 'match_found',
-        roomId: null, // No room for PvP auto-match
-        isHost: false, // Not using room system
+        roomId: roomId,
+        isHost: true,
         opponent: {
           name: player2.playerName,
           rating: player2.rating,
-          isBot: false,
-          isPvP: true
+          isBot: false
         },
+        opponentProfileId: player2.playerId,
         gameSettings: {
           boardSize: 8,
           gameMode: 'conquest',
-          kingPosition: 'bottom-right',
-          isPvP: true,
-          opponentName: player2.playerName,
-          opponentRating: player2.rating
+          kingPosition: 'bottom-right'
         }
       }));
     }
 
-    // Notify player2
+    // Notify player2 (guest)
     if (player2.socket.readyState === WebSocket.OPEN) {
       player2.socket.send(JSON.stringify({
         type: 'match_found',
-        roomId: null, // No room for PvP auto-match
-        isHost: false, // Not using room system
+        roomId: roomId,
+        isHost: false,
         opponent: {
           name: player1.playerName,
           rating: player1.rating,
-          isBot: false,
-          isPvP: true
+          isBot: false
         },
+        opponentProfileId: player1.playerId,
         gameSettings: {
           boardSize: 8,
           gameMode: 'conquest',
-          kingPosition: 'bottom-right',
-          isPvP: true,
-          opponentName: player1.playerName,
-          opponentRating: player1.rating
+          kingPosition: 'bottom-right'
         }
       }));
     }
 
-    console.log(`✅ Both players notified of PvP match`);
+    console.log(`✅ Both players notified and connected in room ${roomId}`);
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {

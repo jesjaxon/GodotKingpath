@@ -62,8 +62,20 @@ export default function GameMode6x6() {
 
   const gridSize = 6;
 
+  const loadLevels = async () => {
+    try {
+      const res = await fetch('/api/levels/6');
+      const data = await res.json();
+      setLevels(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Failed to load levels:', error);
+      setLevels([]);
+    }
+  };
+
   useEffect(() => {
     loadTodaysDaily();
+    loadLevels();
   }, []);
 
   const loadTodaysDaily = async (date?: string) => {
@@ -296,17 +308,6 @@ export default function GameMode6x6() {
       });
     } else {
       setIsAutoSolving(false);
-    }
-  };
-
-  const loadLevels = async () => {
-    try {
-      const res = await fetch('/api/levels/6');
-      const data = await res.json();
-      setLevels(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Failed to load levels:', error);
-      setLevels([]);
     }
   };
 

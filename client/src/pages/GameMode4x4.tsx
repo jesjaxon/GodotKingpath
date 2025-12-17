@@ -64,7 +64,7 @@ export default function GameMode4x4() {
 
   useEffect(() => {
     loadTodaysDaily();
-    loadLevels(); // Load levels when the component mounts
+    loadLevels();
   }, []);
 
   const loadLevels = async () => {

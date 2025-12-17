@@ -404,13 +404,12 @@ export default function TwoPlayer() {
     };
 
     const handleMatchFound = (data: any) => {
-      console.log('Match found!', data);
+      console.log('🎯 Match found!', data);
       setIsSearchingMatch(false);
 
       // Check if opponent is a bot
       if (data.opponent?.isBot) {
-        console.log('🤖 Match play (bot) detected, redirecting to match play game');
-        // Store complete game settings including bot profile info
+        console.log('🤖 Match play (bot) detected, redirecting to bot game');
         const settings = {
           boardSize: data.gameSettings?.boardSize || 8,
           gameMode: data.gameSettings?.gameMode || gameMode,
@@ -425,28 +424,22 @@ export default function TwoPlayer() {
         return;
       }
 
-      // All PvP matches (auto or custom) use room-based connection
-      console.log('👥 PvP match detected with room:', data.roomId);
+      // PvP match - room already created by server
+      console.log('👥 PvP auto-match connected to room:', data.roomId);
+      console.log('Player assignment:', data.isHost ? 'Host (Player 1)' : 'Guest (Player 2)');
+      
       setRoomId(data.roomId);
       setIsHost(data.isHost);
-      
-      // Use playerNumber from server if provided, otherwise fallback to isHost logic
-      const assignedPlayerNumber = data.playerNumber || (data.isHost ? 1 : 2);
-      setMyPlayerNumber(assignedPlayerNumber);
-      
+      setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
       setIsOnline(true);
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
       
-      // Store player names
-      if (data.playerName) {
-        setPlayerName(data.playerName);
-      }
-      if (data.opponent?.name) {
-        setOpponentName(data.opponent.name);
-      }
+      // Set player names
+      setPlayerName(data.playerName || 'You');
+      setOpponentName(data.opponent?.name || 'Opponent');
 
-      // Store room state
+      // Store room state for reconnection
       if (data.isHost) {
         localStorage.setItem('activeRoomId', data.roomId);
         localStorage.setItem('isRoomHost', 'true');
@@ -456,16 +449,21 @@ export default function TwoPlayer() {
         localStorage.setItem('isRoomHost', 'false');
       }
 
-      // Initialize game for PvP match
+      // Initialize game state
+      console.log('Initializing game state for PvP match');
       const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
       setGameState(newGameState);
       setGameStartTime(Date.now());
       
-      // Host syncs initial state to guest
+      // Host syncs initial state to guest after a brief delay to ensure connection
       if (data.isHost) {
+        console.log('Host will sync initial state to guest');
         setTimeout(() => {
+          console.log('Host syncing initial game state');
           syncGameState(newGameState);
-        }, 200);
+        }, 500);
+      } else {
+        console.log('Guest waiting for initial game state from host');
       }
     };
 

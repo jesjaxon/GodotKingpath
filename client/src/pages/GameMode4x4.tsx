@@ -700,37 +700,19 @@ export default function GameMode4x4() {
             </div>
 
             <div className="bg-background/50 p-4 rounded-lg border border-primary/20">
-              <p className="text-center text-primary font-semibold mb-2">Watch a Demo Solution:</p>
-              <div className="flex justify-center">
-                <Board 
-                  board={board.length > 0 ? board : generateBoard(4).board} 
-                  currentPos={currentPos} 
-                  currentAbility={currentAbility} 
-                  onMove={() => {}}
-                  isWon={isWon}
-                  gridSize={4}
-                />
+              <p className="text-center text-primary font-semibold mb-2">Basic Tutorial</p>
+              <div className="space-y-2 text-sm">
+                <p>• Click on highlighted squares to move</p>
+                <p>• Each piece has unique movement patterns</p>
+                <p>• Landing on a piece converts it to King and adopts its ability</p>
+                <p>• Convert all pieces to win!</p>
               </div>
               <div className="flex justify-center mt-3">
                 <Button 
-                  onClick={() => {
-                    if (!gameStarted) {
-                      const { board: newBoard, startPos } = generateBoard(4);
-                      setBoard(newBoard);
-                      setInitialBoard(JSON.parse(JSON.stringify(newBoard)));
-                      setCurrentPos(startPos);
-                      setCurrentAbility('K');
-                      setMoves(0);
-                      setIsWon(false);
-                      setGameStarted(true);
-                      setSolverResult(solveBoard(newBoard, startPos));
-                    }
-                    handleAutoSolve();
-                  }}
-                  disabled={isAutoSolving}
+                  onClick={() => setShowTutorial(false)}
                   className="bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
                 >
-                  {isAutoSolving ? 'Solving...' : 'Show Demo Solution'}
+                  Start Playing
                 </Button>
               </div>
             </div>

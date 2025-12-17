@@ -162,6 +162,24 @@ function getValidMovesForPlayer(
   return moves;
 }
 
+// Helper to initialize a new game state
+function initializeGame(mode: GameMode, gridSize: number = 8): TwoPlayerState {
+  const board = generateSymmetricalBoard(gridSize);
+  return {
+    board,
+    player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Blue starts bottom-right
+    player2Pos: { row: 0, col: 0 }, // Red starts top-left
+    player1Ability: 'K',
+    player2Ability: 'K',
+    currentPlayer: 1, // Blue (Player 1) moves first
+    player1Moves: 0,
+    player2Moves: 0,
+    player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Blue bottom-right
+    player2Converted: new Set(['0,0']), // Red top-left
+    gameMode: mode
+  };
+}
+
 export default function TwoPlayer() {
   const [, setLocation] = useLocation();
   const [gridSize] = useState(8);
@@ -178,8 +196,6 @@ export default function TwoPlayer() {
   const [joinCode, setJoinCode] = useState('');
   const [isHost, setIsHost] = useState(false);
   const [opponentConnected, setOpponentConnected] = useState(false);
-  const [myPlayerNumber, setMyPlayerNumber] = useState<number>(1);
-  const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
@@ -250,7 +266,11 @@ export default function TwoPlayer() {
   }, []);
 
   useEffect(() => {
-    startNewGame(gameMode);
+    // If starting a new game (not online), initialize it.
+    // For online, initialization happens in handleMatchFound.
+    if (!isOnline) {
+      startNewGame(gameMode);
+    }
 
     return () => {
       if (isOnline) {
@@ -259,7 +279,7 @@ export default function TwoPlayer() {
         gameWebSocket.disconnect();
       }
     };
-  }, []);
+  }, [isOnline]); // Depend on isOnline to avoid re-initializing on every render
 
   useEffect(() => {
     if (!isOnline) return;
@@ -382,7 +402,15 @@ export default function TwoPlayer() {
         localStorage.setItem('activeRoomId', data.roomId);
         localStorage.setItem('isRoomHost', 'true');
         localStorage.setItem('roomCreatedAt', Date.now().toString());
+      } else {
+        localStorage.setItem('pendingRoomId', data.roomId);
+        localStorage.setItem('isRoomHost', 'false');
       }
+
+      // Initialize game for PvP match
+      const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
+      setGameState(newGameState);
+      setGameStartTime(Date.now());
     };
 
     const handleOpponentDisconnected = () => {
@@ -443,48 +471,28 @@ export default function TwoPlayer() {
     };
 
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move:', data);
-      const { newState: receivedState, isHardcoreWin, winner: receivedWinner, capturedKingPos } = data;
+      console.log('Host received guest move');
+      const { newState } = data;
 
       // Convert arrays back to Sets
       const convertedState = {
-        ...receivedState,
-        player1Converted: new Set(receivedState.player1Converted),
-        player2Converted: new Set(receivedState.player2Converted),
+        ...newState,
+        player1Converted: new Set(newState.player1Converted),
+        player2Converted: new Set(newState.player2Converted),
       };
 
       setGameState(convertedState);
 
-      // Check if this was a hardcore mode king capture win
-      let gameWinner = receivedWinner;
-
-      if (isHardcoreWin && receivedState.gameMode === 'hardcore') {
-        console.log('🎯 HARDCORE MODE WIN detected from guest move! King captured at:', capturedKingPos);
-        // Guest (player 2) made the move that captured player 1's king
-        gameWinner = 2;
+      // Check for winner
+      const winnerPlayer = checkWinner(convertedState);
+      if (winnerPlayer) {
+        handleGameEnd(winnerPlayer);
       }
 
-      // If guest sent a winner or we detected hardcore win, process it IMMEDIATELY
-      if (gameWinner && !winner) {
-        console.log('✅ Winner declared:', gameWinner, '(Hardcore mode:', receivedState.gameMode === 'hardcore', ')');
-
-        // Set winner state immediately
-        setTimeout(() => {
-          setWinner(gameWinner);
-          setShowWinDialog(true);
-
-          confetti({
-            particleCount: 150,
-            spread: 70,
-            origin: { y: 0.6 },
-            colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-          });
-        }, 100);
-      }
-
-      // Sync state to guest with winner info
-      if (convertedState) {
-        syncGameState(convertedState, gameWinner || undefined);
+      // Always sync back to guest to confirm the move
+      if (roomId && opponentConnected) {
+        console.log('Host syncing confirmed state back to guest');
+        syncGameState(convertedState, winnerPlayer);
       }
     };
 
@@ -512,7 +520,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('guest_move', handleGuestMove);
       stopReconnectionTimer(); // Clean up timer on unmount
     };
-  }, [isOnline, isHost, roomId, gameState, winner, opponentTemporarilyDisconnected]); // Added dependencies
+  }, [isOnline, isHost, roomId, gameState, winner, opponentTemporarilyDisconnected, opponentConnected, gameMode]); // Added dependencies
 
   // Reconnection timer logic
   const startReconnectionTimer = () => {
@@ -583,20 +591,7 @@ export default function TwoPlayer() {
 
 
   const startNewGame = (selectedMode: GameMode) => {
-    const board = generateSymmetricalBoard(gridSize);
-    const newState: TwoPlayerState = {
-      board,
-      player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Blue starts bottom-right
-      player2Pos: { row: 0, col: 0 }, // Red starts top-left
-      player1Ability: 'K',
-      player2Ability: 'K',
-      currentPlayer: 1, // Blue (Player 1) moves first
-      player1Moves: 0,
-      player2Moves: 0,
-      player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]), // Blue bottom-right
-      player2Converted: new Set(['0,0']), // Red top-left
-      gameMode: selectedMode
-    };
+    const newState = initializeGame(selectedMode, gridSize);
 
     setGameState(newState);
     setGameMode(selectedMode);
@@ -922,7 +917,7 @@ export default function TwoPlayer() {
       newState.player2Moves = gameState.player2Moves + 1;
     }
 
-    // Check win condition BEFORE updating state
+    // Check win condition BEFORE updating state if we have a winner
     let gameWinner: Player | null = null;
 
     // HARDCORE MODE: Instant win if opponent king was captured (direct OR in path)

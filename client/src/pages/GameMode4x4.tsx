@@ -603,18 +603,66 @@ export default function GameMode4x4() {
 
       {/* Tutorial Dialog */}
       <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+        <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-center text-xl font-display text-primary">
               How to Play King's Path
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 py-4 text-primary/90">
-            <p>The goal is to move the King (K) to the bottom-left square (marked with 'X').</p>
-            <p>Each piece has a number indicating how many squares it can move (like a Knight's move, but with more options).</p>
-            <p>You can only move a piece if it's your current ability (highlighted).</p>
-            <p>Collect all the pieces to unlock the next ability.</p>
-            <p>Try to solve it in the fewest moves and fastest time!</p>
+          <div className="space-y-4 py-4">
+            <div className="text-accent space-y-3">
+              <p className="font-semibold text-primary">Goal:</p>
+              <p>Convert all pieces on the board to Kings (♔) by moving strategically. Start from the bottom-left corner.</p>
+              
+              <p className="font-semibold text-primary mt-4">Piece Abilities:</p>
+              <ul className="space-y-2 list-disc list-inside">
+                <li><span className="font-bold">King (♔):</span> Moves 1 square in any direction</li>
+                <li><span className="font-bold">Queen (♕):</span> Moves any distance in straight lines or diagonals</li>
+                <li><span className="font-bold">Rook (♖):</span> Moves any distance in straight lines (horizontal/vertical)</li>
+                <li><span className="font-bold">Bishop (♗):</span> Moves any distance diagonally</li>
+                <li><span className="font-bold">Knight (♘):</span> Moves in an L-shape (2+1 squares)</li>
+                <li><span className="font-bold">Pawn (♙):</span> Moves 1 square forward or diagonally forward</li>
+              </ul>
+
+              <p className="font-semibold text-primary mt-4">How It Works:</p>
+              <p>When you land on a piece, it converts to a King and you gain its movement ability. All pieces in your path also convert to Kings!</p>
+            </div>
+
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/20">
+              <p className="text-center text-primary font-semibold mb-2">Watch a Demo Solution:</p>
+              <div className="flex justify-center">
+                <Board 
+                  board={board.length > 0 ? board : generateBoard(4).board} 
+                  currentPos={currentPos} 
+                  currentAbility={currentAbility} 
+                  onMove={() => {}}
+                  isWon={isWon}
+                  gridSize={4}
+                />
+              </div>
+              <div className="flex justify-center mt-3">
+                <Button 
+                  onClick={() => {
+                    if (!gameStarted) {
+                      const { board: newBoard, startPos } = generateBoard(4);
+                      setBoard(newBoard);
+                      setInitialBoard(JSON.parse(JSON.stringify(newBoard)));
+                      setCurrentPos(startPos);
+                      setCurrentAbility('K');
+                      setMoves(0);
+                      setIsWon(false);
+                      setGameStarted(true);
+                      setSolverResult(solveBoard(newBoard, startPos));
+                    }
+                    handleAutoSolve();
+                  }}
+                  disabled={isAutoSolving}
+                  className="bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+                >
+                  {isAutoSolving ? 'Solving...' : 'Show Demo Solution'}
+                </Button>
+              </div>
+            </div>
           </div>
           <DialogFooter className="sm:justify-center">
             <Button onClick={() => setShowTutorial(false)}>Got It!</Button>

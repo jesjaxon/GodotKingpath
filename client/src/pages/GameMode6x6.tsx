@@ -598,28 +598,66 @@ export default function GameMode6x6() {
 
       {/* Tutorial Dialog */}
       <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
-        <DialogContent className="sm:max-w-2xl bg-card border-primary/20">
+        <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-center text-xl font-display text-primary">
               How to Play King's Path
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4 text-accent">
-            <p>
-              The goal of King's Path is to move the King piece from its starting position (bottom-left) to the target square (top-left) in the fewest moves possible.
-            </p>
-            <p>
-              You can only move the King to an adjacent square (horizontally, vertically, or diagonally).
-            </p>
-            <p>
-              Each square on the board has a specific ability that is activated when the King lands on it. These abilities can help you, hinder you, or even change the King's movement rules.
-            </p>
-            <p>
-              For example, some squares might allow you to jump to another square, swap pieces, or protect you from certain effects.
-            </p>
-            <p>
-              Try to find the shortest path to victory!
-            </p>
+          <div className="space-y-4 py-4">
+            <div className="text-accent space-y-3">
+              <p className="font-semibold text-primary">Goal:</p>
+              <p>Convert all pieces on the board to Kings (♔) by moving strategically. Start from the bottom-left corner.</p>
+              
+              <p className="font-semibold text-primary mt-4">Piece Abilities:</p>
+              <ul className="space-y-2 list-disc list-inside">
+                <li><span className="font-bold">King (♔):</span> Moves 1 square in any direction</li>
+                <li><span className="font-bold">Queen (♕):</span> Moves any distance in straight lines or diagonals</li>
+                <li><span className="font-bold">Rook (♖):</span> Moves any distance in straight lines (horizontal/vertical)</li>
+                <li><span className="font-bold">Bishop (♗):</span> Moves any distance diagonally</li>
+                <li><span className="font-bold">Knight (♘):</span> Moves in an L-shape (2+1 squares)</li>
+                <li><span className="font-bold">Pawn (♙):</span> Moves 1 square forward or diagonally forward</li>
+              </ul>
+
+              <p className="font-semibold text-primary mt-4">How It Works:</p>
+              <p>When you land on a piece, it converts to a King and you gain its movement ability. All pieces in your path also convert to Kings!</p>
+            </div>
+
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/20">
+              <p className="text-center text-primary font-semibold mb-2">Watch a Demo Solution:</p>
+              <div className="flex justify-center">
+                <Board 
+                  board={board.length > 0 ? board : generateBoard(6).board} 
+                  currentPos={currentPos} 
+                  currentAbility={currentAbility} 
+                  onMove={() => {}}
+                  isWon={isWon}
+                  gridSize={6}
+                />
+              </div>
+              <div className="flex justify-center mt-3">
+                <Button 
+                  onClick={() => {
+                    if (!gameStarted) {
+                      const { board: newBoard, startPos } = generateBoard(6);
+                      setBoard(newBoard);
+                      setInitialBoard(JSON.parse(JSON.stringify(newBoard)));
+                      setCurrentPos(startPos);
+                      setCurrentAbility('K');
+                      setMoves(0);
+                      setIsWon(false);
+                      setGameStarted(true);
+                      setSolverResult(solveBoard(newBoard, startPos));
+                    }
+                    handleAutoSolve();
+                  }}
+                  disabled={isAutoSolving}
+                  className="bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+                >
+                  {isAutoSolving ? 'Solving...' : 'Show Demo Solution'}
+                </Button>
+              </div>
+            </div>
           </div>
           <DialogFooter className="sm:justify-center">
             <Button onClick={() => setShowTutorial(false)}>Got It!</Button>

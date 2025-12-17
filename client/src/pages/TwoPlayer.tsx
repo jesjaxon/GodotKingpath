@@ -333,6 +333,14 @@ export default function TwoPlayer() {
       setMyPlayerNumber(1);
       setShowRoomCreatedDialog(true);
 
+      // Initialize game state for host immediately
+      if (!gameState) {
+        console.log('Host initializing game state for new room');
+        const newGameState = initializeGame(gameMode);
+        setGameState(newGameState);
+        setGameStartTime(Date.now());
+      }
+
       // Store room state for reconnection (cached for 1 hour)
       localStorage.setItem('activeRoomId', data.roomId);
       localStorage.setItem('isRoomHost', 'true');
@@ -347,12 +355,8 @@ export default function TwoPlayer() {
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
       
-      // Initialize game state for guest if not already done
-      if (!gameState) {
-        const newGameState = initializeGame(gameMode);
-        setGameState(newGameState);
-        setGameStartTime(Date.now());
-      }
+      // Guest should NOT initialize their own game state - they need to wait for host to sync
+      console.log('Guest waiting for initial game state from host...');
 
       // Clear the URL parameters to prevent re-joining on refresh
       const url = new URL(window.location.href);
@@ -367,11 +371,31 @@ export default function TwoPlayer() {
     };
 
     const handlePlayerJoined = () => {
+      console.log('Guest player joined the room');
       setOpponentConnected(true);
+      
       // If opponent rejoins, clear reconnection state
       if (opponentTemporarilyDisconnected) {
         setOpponentTemporarilyDisconnected(false);
         stopReconnectionTimer();
+      }
+      
+      // Host: Initialize game state if not already done and sync to guest
+      if (isHost) {
+        if (!gameState) {
+          console.log('Host initializing game state for new match');
+          const newGameState = initializeGame(gameMode);
+          setGameState(newGameState);
+          setGameStartTime(Date.now());
+          // Sync initial state to guest
+          setTimeout(() => {
+            syncGameState(newGameState);
+          }, 100);
+        } else {
+          // Game already in progress, sync current state
+          console.log('Host syncing existing game state to guest');
+          syncGameState(gameState);
+        }
       }
     };
 
@@ -449,7 +473,7 @@ export default function TwoPlayer() {
 
     const handleGameStateSync = (data: any) => {
       console.log('Guest received game state sync from host');
-      const { gameState: receivedState, winner: receivedWinner } = data;
+      const { state: receivedState, winner: receivedWinner } = data;
 
       // Convert arrays back to Sets
       const convertedState = {
@@ -458,6 +482,12 @@ export default function TwoPlayer() {
         player2Converted: new Set(receivedState.player2Converted),
       };
 
+      console.log('Guest updating game state:', {
+        currentPlayer: convertedState.currentPlayer,
+        myPlayerNumber,
+        isMyTurn: convertedState.currentPlayer === myPlayerNumber
+      });
+      
       setGameState(convertedState);
 
       // Handle winner state (including hardcore mode instant wins)
@@ -804,7 +834,7 @@ export default function TwoPlayer() {
       return;
     }
 
-    // In online mode, strictly enforce that players can only move their own piece
+    // In online mode, strictly enforce turn-based gameplay
     if (isOnline) {
       // Must have opponent connected
       if (!opponentConnected) {
@@ -812,22 +842,9 @@ export default function TwoPlayer() {
         return;
       }
 
-      // Host is ALWAYS Player 1, Guest is ALWAYS Player 2
-      // Only allow move if current turn matches your player number
+      // Simple check: Only allow move if it's your turn
       if (myPlayerNumber !== gameState.currentPlayer) {
         console.log('Not your turn - current player:', gameState.currentPlayer, 'your player:', myPlayerNumber);
-        return;
-      }
-
-      // Host (Player 1) cannot move when it's Player 2's turn
-      if (isHost && gameState.currentPlayer === 2) {
-        console.log('Host cannot move for Player 2');
-        return;
-      }
-
-      // Guest (Player 2) cannot move when it's Player 1's turn
-      if (!isHost && gameState.currentPlayer === 1) {
-        console.log('Guest cannot move for Player 1');
         return;
       }
     }

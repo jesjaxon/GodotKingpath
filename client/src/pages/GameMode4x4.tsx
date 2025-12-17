@@ -133,31 +133,42 @@ export default function GameMode4x4() {
       const dayOfYear = Math.floor((dateObj.getTime() - new Date(dateObj.getFullYear(), 0, 0).getTime()) / 86400000);
       const seed = dateObj.getFullYear() * 1000 + dayOfYear + 400;
 
-      const nameRes = await fetch('/api/levels/generate-name', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          gridSize: 4, 
-          optimalMoves: result.moves,
-          seed,
-          boardState: newBoard
-        })
-      });
-      const { name, difficulty } = await nameRes.json();
+      try {
+        const nameRes = await fetch('/api/levels/generate-name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            gridSize: 4, 
+            optimalMoves: result.moves,
+            seed,
+            boardState: newBoard
+          })
+        });
+        const { name, difficulty } = await nameRes.json();
 
-      const levelRes = await fetch('/api/daily-puzzle/4', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: `Daily 4x4 ${date}: ${name}`,
-          boardState: newBoard,
-          startPos,
-          optimalMoves: result.moves,
-          difficulty,
-          date
-        })
-      });
-      return await levelRes.json();
+        const levelRes = await fetch('/api/daily-puzzle/4', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `Daily 4x4 ${date}: ${name}`,
+            boardState: newBoard,
+            startPos,
+            optimalMoves: result.moves,
+            difficulty,
+            date
+          })
+        });
+        
+        if (!levelRes.ok) {
+          console.error('Failed to save daily puzzle:', await levelRes.text());
+          return null;
+        }
+        
+        return await levelRes.json();
+      } catch (error) {
+        console.error('Error generating daily puzzle:', error);
+        return null;
+      }
     }
     return null;
   };

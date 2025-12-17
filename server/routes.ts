@@ -474,19 +474,22 @@ export async function registerRoutes(
         .limit(1);
 
       if (existing) {
+        console.log(`Daily puzzle for ${gridSize}x${gridSize} on ${targetDate} already exists`);
         return res.json(existing);
       }
 
+      console.log(`Creating daily puzzle for ${gridSize}x${gridSize} on ${targetDate}`);
       const [dailyPuzzle] = await db.insert(table).values({
         ...levelData,
         isDaily: true,
         dailyDate: targetDate
       }).returning();
       
+      console.log(`Successfully created daily puzzle for ${gridSize}x${gridSize}:`, dailyPuzzle.id);
       res.json(dailyPuzzle);
     } catch (error) {
       console.error("Error creating daily puzzle:", error);
-      res.status(500).json({ error: "Failed to create daily puzzle" });
+      res.status(500).json({ error: "Failed to create daily puzzle", details: error.message });
     }
   });
 

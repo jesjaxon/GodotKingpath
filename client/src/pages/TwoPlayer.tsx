@@ -424,47 +424,9 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match - room already created by server
-      console.log('👥 PvP auto-match connected to room:', data.roomId);
-      console.log('Player assignment:', data.isHost ? 'Host (Player 1)' : 'Guest (Player 2)');
-      
-      setRoomId(data.roomId);
-      setIsHost(data.isHost);
-      setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
-      setIsOnline(true);
-      setOpponentConnected(true);
-      setOpponentProfileId(data.opponentProfileId || null);
-      
-      // Set player names
-      setPlayerName(data.playerName || 'You');
-      setOpponentName(data.opponent?.name || 'Opponent');
-
-      // Store room state for reconnection
-      if (data.isHost) {
-        localStorage.setItem('activeRoomId', data.roomId);
-        localStorage.setItem('isRoomHost', 'true');
-        localStorage.setItem('roomCreatedAt', Date.now().toString());
-      } else {
-        localStorage.setItem('pendingRoomId', data.roomId);
-        localStorage.setItem('isRoomHost', 'false');
-      }
-
-      // Initialize game state
-      console.log('Initializing game state for PvP match');
-      const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
-      setGameState(newGameState);
-      setGameStartTime(Date.now());
-      
-      // Host syncs initial state to guest after a brief delay to ensure connection
-      if (data.isHost) {
-        console.log('Host will sync initial state to guest');
-        setTimeout(() => {
-          console.log('Host syncing initial game state');
-          syncGameState(newGameState);
-        }, 500);
-      } else {
-        console.log('Guest waiting for initial game state from host');
-      }
+      // PvP auto-match - redirect to dedicated PvP match page
+      console.log('👥 PvP auto-match found, redirecting to PvP match page');
+      setLocation('/pvp-match');
     };
 
     const handleOpponentDisconnected = () => {

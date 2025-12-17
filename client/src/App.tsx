@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from '@/pages/Home';
 import Puzzle from '@/pages/Puzzle';
 import TwoPlayer from '@/pages/TwoPlayer';
+import PvPMatch from "@/pages/PvPMatch";
 import BotGame from '@/pages/BotGame';
 import OnlineBotGame from '@/pages/OnlineBotGame';
 import GameMode4x4 from '@/pages/GameMode4x4';
@@ -46,6 +47,8 @@ function Router() {
       return <PuzzleCreator4x4 />;
     case '/puzzle-creator-6x6':
       return <PuzzleCreator6x6 />;
+    case '/pvp-match':
+      return <PvPMatch />;
     default:
       return <NotFound />;
   }

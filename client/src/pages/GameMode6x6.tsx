@@ -656,7 +656,7 @@ export default function GameMode6x6() {
             <Button 
               onClick={() => {
                 setShowGameModes(false);
-                setLocation('/puzzle');
+                setLocation('/');
               }}
               className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
               variant="outline"

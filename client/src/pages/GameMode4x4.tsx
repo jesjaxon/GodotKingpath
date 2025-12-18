@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,22 @@ import confetti from 'canvas-confetti';
 import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
 import {
   Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
+interface LeaderboardEntry {
+  id: string;
+  playerName: string;
+  moves: number;
+  timeSeconds: number;
+  createdAt: string;
+}
 
 // Tutorial Demo Board Component
 function TutorialDemoBoard({ gridSize }: { gridSize: number }) {
@@ -115,23 +131,6 @@ function TutorialDemoBoard({ gridSize }: { gridSize: number }) {
   );
 }
 
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
-import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
-
-interface LeaderboardEntry {
-  id: string;
-  playerName: string;
-  moves: number;
-  timeSeconds: number;
-  createdAt: string;
-}
-
 export default function GameMode4x4() {
   const [, setLocation] = useLocation();
   const [board, setBoard] = useState<BoardState>([]);
@@ -156,7 +155,7 @@ export default function GameMode4x4() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [currentDailyDate, setCurrentDailyDate] = useState<string>(new Date().toISOString().split('T')[0]);
-  const [showTutorial, setShowTutorial] = useState(false); // Added for tutorial
+  const [showTutorial, setShowTutorial] = useState(false);
   const [showGameModes, setShowGameModes] = useState(false);
 
   const gridSize = 4;
@@ -177,7 +176,6 @@ export default function GameMode4x4() {
     }
   };
 
-
   const loadTodaysDaily = async (date?: string) => {
     const targetDate = date || new Date().toISOString().split('T')[0];
     setCurrentDailyDate(targetDate);
@@ -186,12 +184,10 @@ export default function GameMode4x4() {
       const res = await fetch(`/api/daily-puzzle/4?date=${targetDate}`);
       let dailyPuzzle = await res.json();
 
-      // Check if player already played this date
       const playedKey = `played_4x4_${targetDate}`;
       const playedToday = localStorage.getItem(playedKey);
       setHasPlayedToday(!!playedToday);
 
-      // Generate and save if doesn't exist
       if (!dailyPuzzle) {
         dailyPuzzle = await generateAndSaveDailyPuzzle(targetDate);
       }
@@ -359,7 +355,6 @@ export default function GameMode4x4() {
         fetch(`/api/levels/4/${currentLevel.id}/complete`, { method: 'POST' }).catch(console.error);
       }
 
-      // Show name entry for daily puzzle (if not played today) or practice mode (always)
       if ((isDailyMode && !hasPlayedToday) || !isDailyMode) {
         setShowNameEntry(true);
       }
@@ -423,7 +418,6 @@ export default function GameMode4x4() {
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
       <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
-        {/* Header */}
         <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
           <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1 flex items-center justify-center gap-2">
             <Calendar className="w-4 h-4" />
@@ -529,7 +523,6 @@ export default function GameMode4x4() {
         </div>
       </div>
 
-      {/* Level Database Dialog */}
       <Dialog open={showLevelDatabase} onOpenChange={setShowLevelDatabase}>
         <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] flex flex-col">
           <DialogHeader>
@@ -548,7 +541,7 @@ export default function GameMode4x4() {
                     key={level.id}
                     onClick={() => {
                       setCurrentLevel(level);
-                      setIsDailyMode(false); // Practice mode when loading from database
+                      setIsDailyMode(false);
                       setBoard(JSON.parse(JSON.stringify(level.boardState)));
                       setInitialBoard(JSON.parse(JSON.stringify(level.boardState)));
                       setCurrentPos(level.startPos);
@@ -557,7 +550,7 @@ export default function GameMode4x4() {
                       setTime(0);
                       setIsWon(false);
                       setGameStarted(true);
-                      setHasPlayedToday(false); // Allow submitting scores in practice mode
+                      setHasPlayedToday(false);
 
                       const result = solveBoard(level.boardState, level.startPos);
                       setSolverResult(result);
@@ -588,7 +581,6 @@ export default function GameMode4x4() {
         </DialogContent>
       </Dialog>
 
-      {/* Name Entry Dialog */}
       <Dialog open={showNameEntry} onOpenChange={setShowNameEntry}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
@@ -620,7 +612,6 @@ export default function GameMode4x4() {
         </DialogContent>
       </Dialog>
 
-      {/* Leaderboard Dialog */}
       <Dialog open={showLeaderboard} onOpenChange={setShowLeaderboard}>
         <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
@@ -658,11 +649,9 @@ export default function GameMode4x4() {
         </DialogContent>
       </Dialog>
 
-      {/* Settings Dialog */}
       <Dialog open={showSettings} onOpenChange={(open) => {
         setShowSettings(open);
         if (open) {
-          // Load levels when settings dialog opens
           fetch('/api/levels/4')
             .then(r => r.json())
             .then(data => setLevels(Array.isArray(data) ? data : []))
@@ -715,7 +704,6 @@ export default function GameMode4x4() {
         </DialogContent>
       </Dialog>
 
-      {/* Game Modes Dialog */}
       <Dialog open={showGameModes} onOpenChange={setShowGameModes}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
@@ -770,7 +758,6 @@ export default function GameMode4x4() {
         </DialogContent>
       </Dialog>
 
-      {/* Tutorial Dialog */}
       <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
         <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -797,7 +784,6 @@ export default function GameMode4x4() {
               <p className="text-primary">When you land on a piece, it converts to a King and you gain its movement ability. All pieces in your path also convert to Kings!</p>
             </div>
 
-            {/* Demo Board */}
             <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
               <p className="text-center text-primary font-semibold mb-2">Watch a Solution</p>
               <p className="text-center text-primary/80 text-xs mb-3">See how the game works with this demo puzzle</p>

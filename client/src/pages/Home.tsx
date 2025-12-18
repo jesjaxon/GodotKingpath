@@ -15,6 +15,7 @@ import {
   User,
   Trophy,
   Loader2,
+  Calendar,
 } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';

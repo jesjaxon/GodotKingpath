@@ -17,7 +17,22 @@ import confetti from 'canvas-confetti';
 import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
 import {
   Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
+interface LeaderboardEntry {
+  id: string;
+  playerName: string;
+  moves: number;
+  timeSeconds: number;
+  createdAt: string;
+}
 
 // Tutorial Demo Board Component
 function TutorialDemoBoard({ gridSize }: { gridSize: number }) {
@@ -113,23 +128,6 @@ function TutorialDemoBoard({ gridSize }: { gridSize: number }) {
       </Button>
     </div>
   );
-}
-
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
-import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
-
-interface LeaderboardEntry {
-  id: string;
-  playerName: string;
-  moves: number;
-  timeSeconds: number;
-  createdAt: string;
 }
 
 export default function GameMode6x6() {

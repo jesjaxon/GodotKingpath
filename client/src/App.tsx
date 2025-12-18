@@ -17,26 +17,41 @@ import PuzzleCreator6x6 from "@/pages/PuzzleCreator6x6";
 import OnlineMultiplayer from '@/pages/OnlineMultiplayer';
 import Account from '@/pages/Account';
 import NotFound from '@/pages/not-found';
+import { useLocation } from "wouter";
 
 function Router() {
-  return (
-    <Switch>
-      <Route path="/" component={Puzzle} />
-      <Route path="/home" component={Home} />
-      <Route path="/two-player" component={TwoPlayer} />
-      <Route path="/bot-game" component={BotGame} />
-      <Route path="/online" component={OnlineMultiplayer} />
-      <Route path="/account" component={Account} />
-      <Route path="/puzzle-creator" component={PuzzleCreator} />
-      <Route path="/game-mode-4x4" component={GameMode4x4} />
-      <Route path="/game-mode-6x6" component={GameMode6x6} />
-      <Route path="/match-play-game" component={OnlineBotGame} />
-      <Route path="/puzzle-creator-4x4" component={PuzzleCreator4x4} />
-      <Route path="/puzzle-creator-6x6" component={PuzzleCreator6x6} />
-      <Route path="/pvp-match" component={PvPMatch} />
-      <Route component={NotFound} />
-    </Switch>
-  );
+  const [location] = useLocation();
+
+  switch (location) {
+    case '/':
+      return <Puzzle />;
+    case '/home':
+      return <Home />;
+    case '/two-player':
+      return <TwoPlayer />;
+    case '/bot-game':
+      return <BotGame />;
+    case '/online':
+      return <OnlineMultiplayer />;
+    case '/account':
+      return <Account />;
+    case '/puzzle-creator':
+      return <PuzzleCreator />;
+    case '/game-mode-4x4':
+      return <GameMode4x4 />;
+    case '/game-mode-6x6':
+      return <GameMode6x6 />;
+    case '/match-play-game':
+      return <OnlineBotGame />;
+    case '/puzzle-creator-4x4':
+      return <PuzzleCreator4x4 />;
+    case '/puzzle-creator-6x6':
+      return <PuzzleCreator6x6 />;
+    case '/pvp-match':
+      return <PvPMatch />;
+    default:
+      return <NotFound />;
+  }
 }
 
 function App() {

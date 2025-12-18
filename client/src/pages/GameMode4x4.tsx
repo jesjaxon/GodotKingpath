@@ -661,8 +661,7 @@ export default function GameMode4x4() {
             <Button 
               onClick={() => {
                 setShowGameModes(false);
-                // Force reload to properly initialize 8x8 mode
-                window.location.href = '/puzzle';
+                setLocation('/puzzle');
               }}
               className="w-full bg-primary/20 border-2 border-primary/50 text-primary hover:bg-primary/30 h-16 text-lg"
               variant="outline"

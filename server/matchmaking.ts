@@ -1,7 +1,4 @@
-
 import { WebSocket } from 'ws';
-import { BotAI } from './bot-ai';
-import { gameRoomManager } from './game-rooms';
 import { nanoid } from 'nanoid';
 
 interface QueuedPlayer {
@@ -12,57 +9,35 @@ interface QueuedPlayer {
   queuedAt: Date;
 }
 
-interface GameSettings {
-  boardSize: number;
-  gameMode: string;
-  kingPosition: string;
-}
-
 class MatchmakingQueue {
   private queue: QueuedPlayer[] = [];
-  private readonly RATING_TOLERANCE = 200;
-  private readonly MAX_WAIT_TIME = 30000; // 30 seconds before matching with bot
+  private botMatchTimeout = 10000; // 10 seconds before matching with bot
 
-  addToQueue(
-    player: QueuedPlayer,
-    forceBot: boolean = false,
-    botDifficulty?: string,
-    gameSettings?: GameSettings
-  ) {
-    console.log(`🎮 Adding player ${player.playerName} to queue (rating: ${player.rating})`);
-
-    // If forcing bot match, create bot opponent immediately
+  addToQueue(player: QueuedPlayer, forceBot?: boolean, botDifficulty?: string, gameSettings?: any) {
     if (forceBot) {
-      this.createBotMatch(player, botDifficulty, gameSettings);
+      // Immediately match with bot if forced
+      console.log(`Forcing bot match for ${player.playerName} at difficulty ${botDifficulty}`);
+      this.matchWithBot(player, botDifficulty, gameSettings);
       return;
     }
 
-    // Check if there's a suitable opponent in queue
-    const opponentIndex = this.findSuitableOpponent(player);
+    console.log(`Player ${player.playerName} (${player.rating}) added to queue. Queue size: ${this.queue.length}`);
 
-    if (opponentIndex !== -1) {
-      const opponent = this.queue[opponentIndex];
-      this.queue.splice(opponentIndex, 1);
-      this.createPvPMatch(player, opponent, gameSettings);
-    } else {
-      // Add to queue
+    // Try to find a match immediately
+    const matchFound = this.tryMatch(player);
+
+    if (!matchFound) {
+      // Add to queue only if no match found
       this.queue.push(player);
 
-      // Set timeout to match with bot if no human opponent found
+      // Set timeout for bot match (10 seconds to allow more time for player matching)
       setTimeout(() => {
-        const stillInQueue = this.queue.findIndex(p => p.playerId === player.playerId);
-        if (stillInQueue !== -1) {
-          console.log(`⏱️ Player ${player.playerName} waited too long, matching with bot`);
-          this.queue.splice(stillInQueue, 1);
-          this.createBotMatch(player, undefined, gameSettings);
+        // Check if still in queue (not matched)
+        if (this.queue.find(p => p.playerId === player.playerId)) {
+          console.log(`No match found for ${player.playerName}, matching with bot`);
+          this.matchWithBot(player, undefined, gameSettings);
         }
-      }, this.MAX_WAIT_TIME);
-
-      // Notify player they're in queue
-      player.socket.send(JSON.stringify({
-        type: 'queue_joined',
-        position: this.queue.length
-      }));
+      }, 10000);
     }
   }
 
@@ -70,103 +45,234 @@ class MatchmakingQueue {
     const index = this.queue.findIndex(p => p.playerId === playerId);
     if (index !== -1) {
       this.queue.splice(index, 1);
-      console.log(`❌ Removed player ${playerId} from queue`);
+      console.log(`Player ${playerId} removed from queue. Queue size: ${this.queue.length}`);
     }
   }
 
-  private findSuitableOpponent(player: QueuedPlayer): number {
-    return this.queue.findIndex(
-      p => Math.abs(p.rating - player.rating) <= this.RATING_TOLERANCE
+  private tryMatch(newPlayer: QueuedPlayer): boolean {
+    // Find best match based on rating (within 500 points for faster matching)
+    const ratingRange = 500;
+    const potentialMatches = this.queue.filter(p =>
+      p.playerId !== newPlayer.playerId &&
+      Math.abs(p.rating - newPlayer.rating) <= ratingRange
     );
+
+    if (potentialMatches.length > 0) {
+      // Get closest rating match
+      const opponent = potentialMatches.reduce((closest, current) => {
+        const closestDiff = Math.abs(closest.rating - newPlayer.rating);
+        const currentDiff = Math.abs(current.rating - newPlayer.rating);
+        return currentDiff < closestDiff ? current : closest;
+      });
+
+      this.createMatch(newPlayer, opponent);
+      return true;
+    }
+    return false;
   }
 
-  private async createPvPMatch(player1: QueuedPlayer, player2: QueuedPlayer, gameSettings?: GameSettings) {
-    console.log(`🤝 Creating PvP match: ${player1.playerName} vs ${player2.playerName}`);
+  private async createMatch(player1: QueuedPlayer, player2: QueuedPlayer) {
+    // Remove both from queue
+    this.removeFromQueue(player1.playerId);
+    this.removeFromQueue(player2.playerId);
 
-    const roomId = nanoid(8);
+    console.log(`🎯 PvP Match found: ${player1.playerName} vs ${player2.playerName}`);
+    console.log(`Player 1 socket state: ${player1.socket.readyState === WebSocket.OPEN ? 'OPEN' : 'CLOSED'}`);
+    console.log(`Player 2 socket state: ${player2.socket.readyState === WebSocket.OPEN ? 'OPEN' : 'CLOSED'}`);
 
-    // Notify both players
-    player1.socket.send(JSON.stringify({
-      type: 'match_found',
-      isPvP: true,
-      roomId,
-      opponentName: player2.playerName,
-      opponentRating: player2.rating,
-      isPlayer1: true,
-      gameSettings: gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
-    }));
+    // Create a room for the PvP match
+    const { gameRoomManager } = await import('./game-rooms');
+    const roomId = await gameRoomManager.createRoom(player1.socket);
+    
+    console.log(`✓ Created room ${roomId} with player 1 as host`);
+    
+    // Wait a bit for room creation to complete, then add player 2
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    const joinResult = await gameRoomManager.joinRoom(roomId, player2.socket);
+    
+    if (joinResult.success) {
+      console.log(`✓ Player 2 successfully joined room ${roomId}`);
+    } else {
+      console.error(`✗ Player 2 failed to join room ${roomId}:`, joinResult.error);
+      return;
+    }
+    
+    // Small delay to ensure room is fully set up
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    // Notify player1 (host - Player 1)
+    if (player1.socket.readyState === WebSocket.OPEN) {
+      const player1Message = {
+        type: 'match_found',
+        roomId: roomId,
+        isHost: true,
+        playerNumber: 1,
+        playerName: player1.playerName,
+        opponent: {
+          name: player2.playerName,
+          rating: player2.rating,
+          isBot: false
+        },
+        opponentProfileId: player2.playerId,
+        gameSettings: {
+          boardSize: 8,
+          gameMode: 'conquest',
+          kingPosition: 'bottom-right'
+        }
+      };
+      player1.socket.send(JSON.stringify(player1Message));
+      console.log(`✓ Sent match_found to player 1 (host)`);
+    } else {
+      console.error(`✗ Player 1 socket closed, cannot send match_found`);
+    }
 
-    player2.socket.send(JSON.stringify({
-      type: 'match_found',
-      isPvP: true,
-      roomId,
-      opponentName: player1.playerName,
-      opponentRating: player1.rating,
-      isPlayer1: false,
-      gameSettings: gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
-    }));
+    // Notify player2 (guest - Player 2)
+    if (player2.socket.readyState === WebSocket.OPEN) {
+      const player2Message = {
+        type: 'match_found',
+        roomId: roomId,
+        isHost: false,
+        playerNumber: 2,
+        playerName: player2.playerName,
+        opponent: {
+          name: player1.playerName,
+          rating: player1.rating,
+          isBot: false
+        },
+        opponentProfileId: player1.playerId,
+        gameSettings: {
+          boardSize: 8,
+          gameMode: 'conquest',
+          kingPosition: 'bottom-right'
+        }
+      };
+      player2.socket.send(JSON.stringify(player2Message));
+      console.log(`✓ Sent match_found to player 2 (guest)`);
+    } else {
+      console.error(`✗ Player 2 socket closed, cannot send match_found`);
+    }
+
+    console.log(`✅ Both players notified and connected in room ${roomId}`);
   }
 
-  private createBotMatch(player: QueuedPlayer, botDifficulty?: string, gameSettings?: GameSettings) {
-    console.log(`🤖 Creating bot match for ${player.playerName}`);
+  private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {
+    // Import db and schema
+    const { db } = await import('./db');
+    const { playerProfiles } = await import('../shared/schema');
+    const { eq } = await import('drizzle-orm');
 
-    const difficulty = botDifficulty || this.selectBotDifficulty(player.rating);
-    const botProfile = this.generateBotProfile(difficulty, player.rating);
+    let botLevel: number;
 
-    player.socket.send(JSON.stringify({
-      type: 'match_found',
-      isPvP: false,
-      botDifficulty: difficulty,
-      botName: botProfile.playerName,
-      botRating: botProfile.rating,
-      botProfileId: botProfile.id,
-      gameSettings: gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
-    }));
+    if (customDifficulty) {
+      // Map difficulty string to bot level
+      const difficultyToLevel: Record<string, number> = {
+        'Beginner': 1,
+        'Easy': 2,
+        'Medium': 5,
+        'Hard': 7,
+        'Expert': 9,
+        'Grandmaster': 10
+      };
+      botLevel = difficultyToLevel[customDifficulty] || 5;
+    } else {
+      // Match bot level based on player rating
+      if (player.rating < 300) botLevel = 1;
+      else if (player.rating < 400) botLevel = 2;
+      else if (player.rating < 500) botLevel = 3;
+      else if (player.rating < 600) botLevel = 4;
+      else if (player.rating < 700) botLevel = 5;
+      else if (player.rating < 900) botLevel = 6;
+      else if (player.rating < 1100) botLevel = 7;
+      else if (player.rating < 1300) botLevel = 8;
+      else if (player.rating < 1500) botLevel = 9;
+      else botLevel = 10;
+    }
+
+    // Get or create persistent bot profile
+    const botDeviceId = `bot_level_${botLevel}`;
+    let botProfile = await db.select().from(playerProfiles)
+      .where(eq(playerProfiles.deviceId, botDeviceId))
+      .limit(1);
+
+    if (botProfile.length === 0) {
+      // Create new bot profile with anonymous names
+      const botNames = [
+        'Anonymous1001',
+        'Anonymous2002',
+        'Anonymous3003',
+        'Anonymous4004',
+        'Anonymous5005',
+        'Anonymous6006',
+        'Anonymous7007',
+        'Anonymous8008',
+        'Anonymous9009',
+        'Anonymous1010'
+      ];
+
+      const baseRatings = [200, 400, 600, 700, 800, 1000, 1200, 1400, 1600, 1800];
+
+      botProfile = await db.insert(playerProfiles).values({
+        deviceId: botDeviceId,
+        playerName: botNames[botLevel - 1],
+        rating: baseRatings[botLevel - 1],
+        gamesPlayed: 0,
+        gamesWon: 0
+      }).returning();
+    }
+
+    const bot = botProfile[0];
+
+    console.log(`🤖 Bot match: ${player.playerName} (${player.rating}) vs ${bot.playerName} (${bot.rating}, Level ${botLevel}, mode: ${gameSettings?.gameMode || 'conquest'})`);
+
+    if (player.socket.readyState === WebSocket.OPEN) {
+      const matchData = {
+        type: 'match_found',
+        roomId: null, // No room needed for bot matches
+        isHost: true,
+        opponent: {
+          name: bot.playerName,
+          rating: bot.rating,
+          isBot: true,
+          profileId: bot.id
+        },
+        opponentProfileId: bot.id,
+        gameSettings: {
+          boardSize: gameSettings?.boardSize || 8,
+          gameMode: gameSettings?.gameMode || 'conquest',
+          kingPosition: gameSettings?.kingPosition || 'bottom-right',
+          botName: bot.playerName,
+          botRating: bot.rating,
+          botProfileId: bot.id,
+          botLevel: botLevel
+        }
+      };
+      console.log('✅ Sending bot match data:', matchData);
+      player.socket.send(JSON.stringify(matchData));
+    } else {
+      console.error('Player socket closed before bot match could be sent');
+    }
   }
 
-  private selectBotDifficulty(playerRating: number): string {
-    if (playerRating < 800) return 'novice';
-    if (playerRating < 1000) return 'easy';
-    if (playerRating < 1200) return 'medium';
-    if (playerRating < 1400) return 'hard';
-    return 'expert';
+  private getDifficultyFromRating(rating: number): string {
+    if (rating >= 1300) return 'Grandmaster';
+    if (rating >= 1100) return 'Expert';
+    if (rating >= 800) return 'Hard';
+    if (rating >= 500) return 'Medium';
+    if (rating >= 300) return 'Easy';
+    return 'Beginner';
   }
 
-  private generateBotProfile(difficulty: string, playerRating: number) {
-    const botNames = {
-      novice: ['Rookie Bot', 'Learner Bot', 'Beginner Bot'],
-      easy: ['Casual Bot', 'Amateur Bot', 'Student Bot'],
-      medium: ['Standard Bot', 'Regular Bot', 'Competent Bot'],
-      hard: ['Advanced Bot', 'Expert Bot', 'Master Bot'],
-      expert: ['Grandmaster Bot', 'Elite Bot', 'Champion Bot']
+  private getBotRatingFromDifficulty(difficulty: string): number {
+    const ratings = {
+      'Beginner': 200,
+      'Easy': 400,
+      'Medium': 600,
+      'Hard': 900,
+      'Expert': 1200,
+      'Grandmaster': 1500
     };
-
-    const names = botNames[difficulty as keyof typeof botNames] || botNames.medium;
-    const name = names[Math.floor(Math.random() * names.length)];
-
-    const ratingRanges = {
-      novice: [600, 800],
-      easy: [800, 1000],
-      medium: [1000, 1200],
-      hard: [1200, 1400],
-      expert: [1400, 1600]
-    };
-
-    const [minRating, maxRating] = ratingRanges[difficulty as keyof typeof ratingRanges] || [1000, 1200];
-    const rating = Math.floor(Math.random() * (maxRating - minRating + 1)) + minRating;
-
-    return {
-      id: `bot_${nanoid(6)}`,
-      playerName: name,
-      level: difficulty === 'novice' ? 1 : difficulty === 'easy' ? 2 : difficulty === 'medium' ? 3 : difficulty === 'hard' ? 4 : 5,
-      rating,
-      gamesPlayed: Math.floor(Math.random() * 100) + 50,
-      gamesWon: Math.floor(Math.random() * 50) + 20
-    };
-  }
-
-  getQueueLength(): number {
-    return this.queue.length;
+    return ratings[difficulty as keyof typeof ratings] || 600;
   }
 }
 

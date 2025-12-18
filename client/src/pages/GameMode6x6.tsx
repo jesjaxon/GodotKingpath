@@ -17,6 +17,104 @@ import confetti from 'canvas-confetti';
 import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
 import {
   Dialog,
+
+
+// Tutorial Demo Board Component
+function TutorialDemoBoard({ gridSize }: { gridSize: number }) {
+  const [demoBoard, setDemoBoard] = useState<BoardState>([]);
+  const [demoPos, setDemoPos] = useState<Position>({ row: gridSize - 1, col: 0 });
+  const [demoAbility, setDemoAbility] = useState<PieceType>('K');
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  // Simple demo puzzle - easy to solve
+  const createDemoPuzzle = () => {
+    const puzzle: BoardState = [];
+    for (let row = 0; row < gridSize; row++) {
+      puzzle[row] = [];
+      for (let col = 0; col < gridSize; col++) {
+        if (row === gridSize - 1 && col === 0) {
+          puzzle[row][col] = { row, col, type: 'K', isKing: true };
+        } else if (row === 0 || col === gridSize - 1) {
+          puzzle[row][col] = { row, col, type: 'Q', isKing: false };
+        } else {
+          puzzle[row][col] = { row, col, type: 'P', isKing: false };
+        }
+      }
+    }
+    return puzzle;
+  };
+
+  useEffect(() => {
+    setDemoBoard(createDemoPuzzle());
+  }, [gridSize]);
+
+  const playDemo = () => {
+    if (isPlaying) return;
+    setIsPlaying(true);
+    
+    const initialBoard = createDemoPuzzle();
+    setDemoBoard(initialBoard);
+    setDemoPos({ row: gridSize - 1, col: 0 });
+    setDemoAbility('K');
+
+    const result = solveBoard(initialBoard, { row: gridSize - 1, col: 0 });
+    
+    if (result?.path) {
+      let currentBoardState = initialBoard;
+      let currentPosition = { row: gridSize - 1, col: 0 };
+      let currentAbilityState: PieceType = 'K';
+
+      result.path.forEach((step, index) => {
+        setTimeout(() => {
+          const { newBoard, newAbility } = executeMove(
+            currentBoardState,
+            currentPosition,
+            step,
+            currentAbilityState
+          );
+
+          currentBoardState = newBoard;
+          currentPosition = step;
+          currentAbilityState = newAbility;
+
+          setDemoBoard(JSON.parse(JSON.stringify(newBoard)));
+          setDemoPos(step);
+          setDemoAbility(newAbility);
+
+          if (index === result.path.length - 1) {
+            setTimeout(() => setIsPlaying(false), 1000);
+          }
+        }, index * 400);
+      });
+    } else {
+      setIsPlaying(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="scale-75 origin-center">
+        <Board
+          board={demoBoard}
+          currentPos={demoPos}
+          currentAbility={demoAbility}
+          onMove={() => {}}
+          isWon={false}
+          gridSize={gridSize}
+        />
+      </div>
+      <Button
+        onClick={playDemo}
+        disabled={isPlaying}
+        className="bg-primary text-primary-foreground hover:bg-primary/90"
+        size="sm"
+      >
+        {isPlaying ? 'Playing...' : 'Watch Solution'}
+      </Button>
+    </div>
+  );
+}
+
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -676,27 +774,34 @@ export default function GameMode6x6() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="text-accent space-y-3">
+            <div className="text-primary space-y-3">
               <p className="font-semibold text-primary">Goal:</p>
-              <p>Convert all pieces on the board to Kings (♔) by moving strategically. Start from the bottom-left corner.</p>
+              <p className="text-primary">Convert all pieces on the board to Kings (♔) by moving strategically. Start from the bottom-left corner.</p>
               
               <p className="font-semibold text-primary mt-4">Piece Abilities:</p>
-              <ul className="space-y-2 list-disc list-inside">
-                <li><span className="font-bold">King (♔):</span> Moves 1 square in any direction</li>
-                <li><span className="font-bold">Queen (♕):</span> Moves any distance in straight lines or diagonals</li>
-                <li><span className="font-bold">Rook (♖):</span> Moves any distance in straight lines (horizontal/vertical)</li>
-                <li><span className="font-bold">Bishop (♗):</span> Moves any distance diagonally</li>
-                <li><span className="font-bold">Knight (♘):</span> Moves in an L-shape (2+1 squares)</li>
-                <li><span className="font-bold">Pawn (♙):</span> Moves 1 square forward or diagonally forward</li>
+              <ul className="space-y-2 list-disc list-inside text-primary">
+                <li><span className="font-bold text-primary">King (♔):</span> Moves 1 square in any direction</li>
+                <li><span className="font-bold text-primary">Queen (♕):</span> Moves any distance in straight lines or diagonals</li>
+                <li><span className="font-bold text-primary">Rook (♖):</span> Moves any distance in straight lines (horizontal/vertical)</li>
+                <li><span className="font-bold text-primary">Bishop (♗):</span> Moves any distance diagonally</li>
+                <li><span className="font-bold text-primary">Knight (♘):</span> Moves in an L-shape (2+1 squares)</li>
+                <li><span className="font-bold text-primary">Pawn (♙):</span> Moves 1 square forward or diagonally forward</li>
               </ul>
 
               <p className="font-semibold text-primary mt-4">How It Works:</p>
-              <p>When you land on a piece, it converts to a King and you gain its movement ability. All pieces in your path also convert to Kings!</p>
+              <p className="text-primary">When you land on a piece, it converts to a King and you gain its movement ability. All pieces in your path also convert to Kings!</p>
+            </div>
+
+            {/* Demo Board */}
+            <div className="bg-background/50 p-4 rounded-lg border border-primary/30">
+              <p className="text-center text-primary font-semibold mb-2">Watch a Solution</p>
+              <p className="text-center text-primary/80 text-xs mb-3">See how the game works with this demo puzzle</p>
+              <TutorialDemoBoard gridSize={6} />
             </div>
 
             <div className="bg-background/50 p-4 rounded-lg border border-primary/20">
               <p className="text-center text-primary font-semibold mb-2">Basic Tutorial</p>
-              <div className="space-y-2 text-sm">
+              <div className="space-y-2 text-sm text-primary">
                 <p>• Click on highlighted squares to move</p>
                 <p>• Each piece has unique movement patterns</p>
                 <p>• Landing on a piece converts it to King and adopts its ability</p>

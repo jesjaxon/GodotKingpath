@@ -461,28 +461,9 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match - set up the game
-      console.log('👥 PvP match found');
-      setRoomId(data.roomId);
-      setIsHost(data.isHost);
-      setMyPlayerNumber(data.isHost ? 1 : 2);
-      setOpponentProfileId(data.opponentProfileId);
-      setOpponentName(data.opponent?.name || 'Opponent');
-      setPlayerName(data.playerName || 'You');
-
-      // Set opponent connected to true for auto-matched games
-      setOpponentConnected(true);
-
-      // Cache room info for reconnection
-      if (data.roomId) {
-        localStorage.setItem('activeRoomId', data.roomId);
-        localStorage.setItem('isRoomHost', data.isHost.toString());
-      }
-
-      // Use gameMode from the match found message if available, otherwise use current gameMode
-      const matchGameMode = data.gameSettings?.gameMode || gameMode;
-      setGameMode(matchGameMode);
-      startNewGame(matchGameMode);
+      // PvP match - redirect to PvP match page
+      console.log('👥 PvP match found, redirecting to /pvp-match');
+      setLocation('/pvp-match');
     };
 
     const handleOpponentDisconnected = () => {

@@ -288,7 +288,7 @@ export default function TwoPlayer() {
         setPlayerName(data.playerName);
         setPlayer1Rating(data.rating);
         setPlayerProfileId(data.id);
-        
+
         // For online games, set the correct player rating based on player number
         if (isOnline) {
           if (myPlayerNumber === 1) {
@@ -471,9 +471,29 @@ export default function TwoPlayer() {
       }
 
       // PvP match from auto-match - redirect to PvP match page
-      console.log('👥 PvP match found, storing data and redirecting to /pvp-match');
-      localStorage.setItem('pvpMatchData', JSON.stringify(data));
-      setLocation('/pvp-match');
+      const handlePvPMatchFound = (data: any) => {
+        console.log('👥 PvP match found! Routing directly to /pvp-match', data);
+        setIsSearchingMatch(false);
+
+        // Store complete match data for PvP page to pick up
+        const matchData = {
+          roomId: data.roomId,
+          isHost: data.isHost,
+          playerNumber: data.playerNumber || (data.isHost ? 1 : 2),
+          playerName: data.playerName || playerName,
+          opponent: data.opponent,
+          opponentProfileId: data.opponentProfileId,
+          gameSettings: data.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
+        };
+
+        console.log('📦 Storing PvP match data:', matchData);
+        localStorage.setItem('pvpMatchData', JSON.stringify(matchData));
+
+        // Route directly to PvP match page
+        setLocation('/pvp-match');
+      };
+
+      handlePvPMatchFound(data);
     };
 
     const handleOpponentDisconnected = () => {
@@ -1067,12 +1087,12 @@ export default function TwoPlayer() {
         }
 
         // Get player profile to get the profile ID
-        const profileResponse = await fetch('/api/player/profile', {
+        const response = await fetch('/api/player/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ deviceId })
         });
-        const profile = await profileResponse.json();
+        const profile = await response.json();
 
         // Record the match result
         const response = await fetch('/api/match/result', {
@@ -1348,8 +1368,8 @@ export default function TwoPlayer() {
                 }
               }}
             >
-              {myPlayerNumber === 2 
-                ? `${playerName} (You)` 
+              {myPlayerNumber === 2
+                ? `${playerName} (You)`
                 : (isOnline && opponentConnected ? opponentName : 'Player 2')}
             </h2>
             <div className="space-y-2 text-sm">
@@ -1471,8 +1491,8 @@ export default function TwoPlayer() {
                 }
               }}
             >
-              {myPlayerNumber === 1 
-                ? `${playerName} (You)` 
+              {myPlayerNumber === 1
+                ? `${playerName} (You)`
                 : (isOnline && opponentConnected ? opponentName : 'Player 1')}
             </h2>
             <div className="space-y-2 text-sm">
@@ -1642,7 +1662,7 @@ export default function TwoPlayer() {
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Win Rate</div>
                   <div className="text-2xl font-bold text-primary">
-                    {selectedPlayer.gamesPlayed > 0 
+                    {selectedPlayer.gamesPlayed > 0
                       ? Math.round((selectedPlayer.gamesWon / selectedPlayer.gamesPlayed) * 100)
                       : 0}%
                   </div>
@@ -1712,7 +1732,7 @@ export default function TwoPlayer() {
                     const profileResponse = await fetch('/api/player/profile', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.JSON.stringify({ deviceId })
+                      body: JSON.stringify({ deviceId })
                     });
                     const myProfile = await profileResponse.json();
 

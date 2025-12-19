@@ -177,6 +177,40 @@ export default function PvPMatch() {
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
 
   useEffect(() => {
+    // Check if we have stored match data from auto-match
+    const storedMatchData = localStorage.getItem('pvpMatchData');
+    if (storedMatchData) {
+      try {
+        const data = JSON.parse(storedMatchData);
+        console.log('📦 Loading stored PvP match data:', data);
+        
+        setRoomId(data.roomId);
+        setIsHost(data.isHost);
+        setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
+        setOpponentConnected(true);
+        setPlayerName(data.playerName || 'You');
+        setOpponentName(data.opponent?.name || 'Opponent');
+        setOpponentProfileId(data.opponentProfileId || null);
+        
+        console.log('Initializing PvP game state from stored data');
+        const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
+        setGameState(newGameState);
+        setGameStartTime(Date.now());
+        
+        // Clear the stored data
+        localStorage.removeItem('pvpMatchData');
+        
+        if (data.isHost) {
+          console.log('Host will sync initial state to guest');
+          setTimeout(() => {
+            syncGameState(newGameState);
+          }, 500);
+        }
+      } catch (e) {
+        console.error('Failed to parse stored match data:', e);
+      }
+    }
+    
     gameWebSocket.connect();
 
     const handleMatchFound = (data: any) => {

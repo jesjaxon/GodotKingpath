@@ -175,8 +175,26 @@ export default function PvPMatch() {
   const [opponentName, setOpponentName] = useState('Opponent');
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
+  const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
 
   useEffect(() => {
+    // Load player profile
+    const loadPlayerProfile = async () => {
+      try {
+        const deviceId = localStorage.getItem('deviceId');
+        const response = await fetch('/api/player/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId })
+        });
+        const data = await response.json();
+        setPlayerName(data.playerName);
+      } catch (e) {
+        console.error('Failed to load profile:', e);
+      }
+    };
+    loadPlayerProfile();
+
     // Check if we have stored match data from auto-match
     const storedMatchData = localStorage.getItem('pvpMatchData');
     if (storedMatchData) {
@@ -188,7 +206,6 @@ export default function PvPMatch() {
         setIsHost(data.isHost);
         setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
         setOpponentConnected(true);
-        setPlayerName(data.playerName || 'You');
         setOpponentName(data.opponent?.name || 'Opponent');
         setOpponentProfileId(data.opponentProfileId || null);
         
@@ -543,13 +560,20 @@ export default function PvPMatch() {
                   } catch (e) {
                     console.error('Failed to load profile:', e);
                   }
-                } else {
-                  // Show opponent profile - would need opponent profile ID passed from matchmaking
-                  console.log('Opponent profile view not yet implemented');
+                } else if (opponentProfileId) {
+                  // Show opponent profile
+                  try {
+                    const response = await fetch(`/api/player/public/${opponentProfileId}`);
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load opponent profile:', e);
+                  }
                 }
               }}
             >
-              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
+              {myPlayerNumber === 2 ? playerName : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -651,13 +675,20 @@ export default function PvPMatch() {
                   } catch (e) {
                     console.error('Failed to load profile:', e);
                   }
-                } else {
-                  // Show opponent profile - would need opponent profile ID passed from matchmaking
-                  console.log('Opponent profile view not yet implemented');
+                } else if (opponentProfileId) {
+                  // Show opponent profile
+                  try {
+                    const response = await fetch(`/api/player/public/${opponentProfileId}`);
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load opponent profile:', e);
+                  }
                 }
               }}
             >
-              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
+              {myPlayerNumber === 1 ? playerName : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

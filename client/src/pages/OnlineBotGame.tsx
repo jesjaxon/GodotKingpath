@@ -129,6 +129,15 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
       console.log("Match result recorded successfully:", result);
       console.log("New ratings - Player:", result.newRating1, "Bot:", result.newRating2);
 
+      // Reload the player profile to get the updated stats from database
+      const updatedProfileResponse = await fetch('/api/player/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId })
+      });
+      const updatedProfile = await updatedProfileResponse.json();
+      console.log("Reloaded player profile after match:", updatedProfile);
+
       // Return rating updates
       return {
         player1NewRating: result.newRating1,

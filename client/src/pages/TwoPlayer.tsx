@@ -404,8 +404,29 @@ export default function TwoPlayer() {
     };
 
     const handleMatchFound = (data: any) => {
-      console.log('Match found:', data);
+      console.log('🎯 Match found!', data);
       setIsSearchingMatch(false);
+
+      // Check if opponent is a bot
+      if (data.opponent?.isBot) {
+        console.log('🤖 Bot match detected, redirecting to online bot game');
+        const settings = {
+          boardSize: data.gameSettings?.boardSize || 8,
+          gameMode: data.gameSettings?.gameMode || gameMode,
+          kingPosition: data.gameSettings?.kingPosition || 'bottom-right',
+          botName: data.opponent.name,
+          botRating: data.opponent.rating,
+          botProfileId: data.opponent.profileId,
+          botLevel: data.gameSettings?.botLevel || 5
+        };
+        console.log('📦 Storing match settings:', settings);
+        localStorage.setItem('matchGameSettings', JSON.stringify(settings));
+        setLocation('/online-bot-game');
+        return;
+      }
+
+      // PvP match - set up the game
+      console.log('👥 PvP match found');
       setRoomId(data.roomId);
       setIsHost(data.isHost);
       setMyPlayerNumber(data.isHost ? 1 : 2);

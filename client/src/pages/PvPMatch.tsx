@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -180,12 +179,12 @@ export default function PvPMatch() {
 
     const handleMatchFound = (data: any) => {
       console.log('🎯 PvP Match found!', data);
-      
+
       setRoomId(data.roomId);
       setIsHost(data.isHost);
       setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
       setOpponentConnected(true);
-      
+
       setPlayerName(data.playerName || 'You');
       setOpponentName(data.opponent?.name || 'Opponent');
 
@@ -193,7 +192,7 @@ export default function PvPMatch() {
       const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
       setGameState(newGameState);
       setGameStartTime(Date.now());
-      
+
       if (data.isHost) {
         console.log('Host will sync initial state to guest');
         setTimeout(() => {
@@ -203,28 +202,28 @@ export default function PvPMatch() {
     };
 
     const handleGameStateSync = (data: any) => {
-      console.log('Guest received game state sync');
-      const { state: receivedState, winner: receivedWinner } = data;
+      console.log('📥 Received game state sync from opponent');
 
-      const convertedState = {
-        ...receivedState,
-        player1Converted: new Set(receivedState.player1Converted),
-        player2Converted: new Set(receivedState.player2Converted),
+      const syncedState: PvPGameState = {
+        ...data.state,
+        player1Converted: new Set(data.state.player1Converted),
+        player2Converted: new Set(data.state.player2Converted),
       };
-      
-      setGameState(convertedState);
 
-      if (receivedWinner && !winner) {
-        setTimeout(() => {
-          setWinner(receivedWinner);
-          setShowWinDialog(true);
-          confetti({
-            particleCount: 150,
-            spread: 70,
-            origin: { y: 0.6 },
-            colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-          });
-        }, 100);
+      setGameState(syncedState);
+
+      // Check if opponent declared a winner
+      if (data.state.winner) {
+        console.log('🏆 Opponent declared winner:', data.state.winner);
+        setWinner(data.state.winner);
+        setShowWinDialog(true);
+
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: data.state.winner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
       }
     };
 
@@ -389,20 +388,14 @@ export default function PvPMatch() {
     const newState: PvPGameState = {
       ...gameState,
       board: newBoard,
-      currentPlayer: currentPlayer === 1 ? 2 : 1,
+      player1Pos: currentPlayer === 1 ? to : gameState.player1Pos,
+      player2Pos: currentPlayer === 2 ? to : gameState.player2Pos,
+      player1Ability: currentPlayer === 1 ? newAbility : gameState.player1Ability,
+      player2Ability: currentPlayer === 2 ? newAbility : gameState.player2Ability,
       player1Converted,
       player2Converted,
+      currentPlayer: currentPlayer === 1 ? 2 : 1,
     };
-
-    if (currentPlayer === 1) {
-      newState.player1Pos = to;
-      newState.player1Ability = newAbility;
-      newState.player1Moves = gameState.player1Moves + 1;
-    } else {
-      newState.player2Pos = to;
-      newState.player2Ability = newAbility;
-      newState.player2Moves = gameState.player2Moves + 1;
-    }
 
     let gameWinner: Player | null = null;
 

@@ -175,14 +175,20 @@ wss.on('connection', (ws: WebSocket, req) => {
             .find((r: any) => r.guestSocket === ws);
 
           if (room && room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-            console.log('Server relaying guest move to host');
-            room.hostSocket.send(JSON.stringify({
-              type: 'guest_move',
-              newState: message.newState,
-              winner: message.winner,
-              isHardcoreWin: message.isHardcoreWin,
-              capturedKingPos: message.capturedKingPos
-            }));
+            // Validate it was actually guest's turn (player 2)
+            if (message.newState.currentPlayer === 1) {
+              // After the move, it should be player 1's turn (meaning player 2 just moved)
+              console.log('✓ Server relaying valid guest move to host');
+              room.hostSocket.send(JSON.stringify({
+                type: 'guest_move',
+                newState: message.newState,
+                winner: message.winner,
+                isHardcoreWin: message.isHardcoreWin,
+                capturedKingPos: message.capturedKingPos
+              }));
+            } else {
+              console.log('❌ Invalid guest move - not their turn');
+            }
           } else {
             console.log('ERROR: Could not relay guest move - host not found or disconnected');
           }

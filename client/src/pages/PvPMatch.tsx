@@ -316,7 +316,9 @@ export default function PvPMatch() {
   const handleMove = (to: Position) => {
     if (!gameState || winner || !opponentConnected) return;
 
+    // Strict turn validation - only allow moves on your turn
     if (myPlayerNumber !== gameState.currentPlayer) {
+      console.log(`❌ Not your turn! Current player: ${gameState.currentPlayer}, You are: ${myPlayerNumber}`);
       return;
     }
 
@@ -528,9 +530,14 @@ export default function PvPMatch() {
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 2 && (
+              {gameState.currentPlayer === 2 && myPlayerNumber === 2 && (
                 <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
                   <span className="font-bold text-red-500">YOUR TURN</span>
+                </div>
+              )}
+              {gameState.currentPlayer === 2 && myPlayerNumber === 1 && (
+                <div className="text-center mt-3 px-3 py-2 bg-gray-500/20 rounded-lg border border-gray-500/50">
+                  <span className="font-bold text-gray-500">OPPONENT'S TURN</span>
                 </div>
               )}
             </div>
@@ -631,9 +638,14 @@ export default function PvPMatch() {
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 1 && (
+              {gameState.currentPlayer === 1 && myPlayerNumber === 1 && (
                 <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
                   <span className="font-bold text-blue-500">YOUR TURN</span>
+                </div>
+              )}
+              {gameState.currentPlayer === 1 && myPlayerNumber === 2 && (
+                <div className="text-center mt-3 px-3 py-2 bg-gray-500/20 rounded-lg border border-gray-500/50">
+                  <span className="font-bold text-gray-500">OPPONENT'S TURN</span>
                 </div>
               )}
             </div>

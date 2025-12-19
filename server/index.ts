@@ -218,12 +218,12 @@ wss.on('connection', (ws: WebSocket, req) => {
           const forceBot = message.forceBot || false;
           const botDifficulty = message.botDifficulty || undefined;
           const gameSettings = message.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' };
-          
+
           // Get or create player profile with rating
           const deviceId = message.deviceId || nanoid();
           const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
           const playerName = message.playerName || `Anonymous${randomNum}`;
-          
+
           let rating = 1000; // Default rating
           try {
             const profile = await getOrCreatePlayerProfile(deviceId);
@@ -250,6 +250,27 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
           break;
         }
+
+        // Add profile_info message handler
+        case 'sync_state': {
+          if (message.state) {
+            await gameRoomManager.broadcastToRoom(roomId, {
+              type: 'game_state_sync',
+              state: message.state
+            }, ws);
+          }
+          break;
+        }
+
+        case 'profile_info':
+          // Forward profile info to other player in room
+          await gameRoomManager.broadcastToRoom(message.roomId, {
+            type: 'profile_info',
+            playerName: message.playerName,
+            rating: message.rating,
+            profileId: message.profileId
+          }, ws);
+          break;
 
         default:
           console.log('Unknown message type:', message.type);

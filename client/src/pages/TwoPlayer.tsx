@@ -197,7 +197,6 @@ export default function TwoPlayer() {
   const [isHost, setIsHost] = useState(false);
   const [myPlayerNumber, setMyPlayerNumber] = useState<Player>(1);
   const [opponentConnected, setOpponentConnected] = useState(false);
-  const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
   const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
@@ -208,6 +207,10 @@ export default function TwoPlayer() {
   const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
   const [opponentName, setOpponentName] = useState('Opponent');
+  const [player1Rating, setPlayer1Rating] = useState(500);
+  const [player2Rating, setPlayer2Rating] = useState(500);
+  const [playerProfileId, setPlayerProfileId] = useState<string | null>(null);
+  const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
 
@@ -272,6 +275,25 @@ export default function TwoPlayer() {
   }, []);
 
   useEffect(() => {
+    // Load player profile
+    const loadPlayerProfile = async () => {
+      try {
+        const deviceId = localStorage.getItem('deviceId');
+        const response = await fetch('/api/player/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId })
+        });
+        const data = await response.json();
+        setPlayerName(data.playerName);
+        setPlayer1Rating(data.rating);
+        setPlayerProfileId(data.id);
+      } catch (e) {
+        console.error('Failed to load profile:', e);
+      }
+    };
+    loadPlayerProfile();
+
     // If starting a new game (not online), initialize it.
     // For online, initialization happens in handleMatchFound.
     if (!isOnline) {
@@ -359,6 +381,16 @@ export default function TwoPlayer() {
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
 
+      // Send profile info to host
+      if (playerProfileId) {
+        gameWebSocket.send('profile_info', {
+          roomId: data.roomId,
+          playerName: playerName,
+          rating: player1Rating,
+          profileId: playerProfileId
+        });
+      }
+
       // Guest should NOT initialize their own game state - they need to wait for host to sync
       console.log('Guest waiting for initial game state from host...');
 
@@ -375,31 +407,35 @@ export default function TwoPlayer() {
     };
 
     const handlePlayerJoined = () => {
-      console.log('Guest player joined the room');
+      console.log('Player joined the room');
       setOpponentConnected(true);
+      setIsSearchingMatch(false);
 
-      // If opponent rejoins, clear reconnection state
-      if (opponentTemporarilyDisconnected) {
-        setOpponentTemporarilyDisconnected(false);
-        stopReconnectionTimer();
+      // Host sends profile info to guest
+      if (isHost && playerProfileId) {
+        gameWebSocket.send('profile_info', {
+          roomId: roomId,
+          playerName: playerName,
+          rating: player1Rating,
+          profileId: playerProfileId
+        });
       }
 
-      // Host: Initialize game state if not already done and sync to guest
-      if (isHost) {
-        if (!gameState) {
-          console.log('Host initializing game state for new match');
-          const newGameState = initializeGame(gameMode);
-          setGameState(newGameState);
-          setGameStartTime(Date.now());
-          // Sync initial state to guest
-          setTimeout(() => {
-            syncGameState(newGameState);
-          }, 100);
-        } else {
-          // Game already in progress, sync current state
-          console.log('Host syncing existing game state to guest');
-          syncGameState(gameState);
-        }
+      // Host starts the game
+      if (isHost && !gameState) {
+        console.log('Host starting new game');
+        startNewGame(gameMode);
+      }
+    };
+
+    const handleProfileInfo = (data: any) => {
+      console.log('Received opponent profile info:', data);
+      setOpponentName(data.playerName);
+      setOpponentProfileId(data.profileId);
+      if (myPlayerNumber === 1) {
+        setPlayer2Rating(data.rating);
+      } else {
+        setPlayer1Rating(data.rating);
       }
     };
 
@@ -554,6 +590,7 @@ export default function TwoPlayer() {
     gameWebSocket.on('room_created', handleRoomCreated);
     gameWebSocket.on('room_joined', handleRoomJoined);
     gameWebSocket.on('player_joined', handlePlayerJoined);
+    gameWebSocket.on('profile_info', handleProfileInfo);
     gameWebSocket.on('match_found', handleMatchFound);
     gameWebSocket.on('error', handleError);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
@@ -566,6 +603,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('room_created', handleRoomCreated);
       gameWebSocket.off('room_joined', handleRoomJoined);
       gameWebSocket.off('player_joined', handlePlayerJoined);
+      gameWebSocket.off('profile_info', handleProfileInfo);
       gameWebSocket.off('match_found', handleMatchFound);
       gameWebSocket.off('error', handleError);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
@@ -573,7 +611,7 @@ export default function TwoPlayer() {
       gameWebSocket.off('guest_move', handleGuestMove);
       stopReconnectionTimer(); // Clean up timer on unmount
     };
-  }, [isOnline, isHost, roomId, gameState, winner, opponentTemporarilyDisconnected, opponentConnected, gameMode]); // Added dependencies
+  }, [isOnline, isHost, roomId, gameState, winner, opponentTemporarilyDisconnected, opponentConnected, gameMode, playerName, player1Rating, playerProfileId, myPlayerNumber]); // Added dependencies
 
   // Reconnection timer logic
   const startReconnectionTimer = () => {
@@ -1285,7 +1323,7 @@ export default function TwoPlayer() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Player 2 Stats - Red in top-left */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 
+            <h2
               className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
               onClick={async () => {
                 if (myPlayerNumber === 2) {
@@ -1316,8 +1354,7 @@ export default function TwoPlayer() {
                 }
               }}
             >
-              {myPlayerNumber === 2 ? playerName : opponentName}
-              {isOnline && myPlayerNumber === 2 && ' (You)'}
+              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1404,7 +1441,7 @@ export default function TwoPlayer() {
 
           {/* Player 1 Stats - Blue in bottom-right */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 
+            <h2
               className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
               onClick={async () => {
                 if (myPlayerNumber === 1) {
@@ -1435,8 +1472,7 @@ export default function TwoPlayer() {
                 }
               }}
             >
-              {myPlayerNumber === 1 ? playerName : opponentName}
-              {isOnline && myPlayerNumber === 1 && ' (You)'}
+              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1584,22 +1620,30 @@ export default function TwoPlayer() {
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary flex items-center justify-center gap-2">
               <Trophy className="w-8 h-8" />
-              Player {winner} Wins!
+              {winner === myPlayerNumber ? 'You Win!' : 'You Lose'}
             </DialogTitle>
             <DialogDescription className="text-center pt-4">
               <div className="space-y-2">
                 <div className="text-lg">
+                  {winner === myPlayerNumber ? (
+                    <>
+                      You defeated{' '}
+                      <span className="font-bold text-primary">{opponentName}</span>
+                    </>
+                  ) : (
+                    <>
+                      You lost to{' '}
+                      <span className="font-bold text-primary">{opponentName}</span>
+                    </>
+                  )}
+                </div>
+                <div className="text-lg">
                   <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
-                    Player {winner}
+                    {winner === 1 ? (myPlayerNumber === 1 ? playerName : opponentName) : (myPlayerNumber === 2 ? playerName : opponentName)}
                   </span> controlled{' '}
                   <span className="font-bold text-primary">
-                    {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
+                    {winner === 1 ? gameState?.player1Converted.size : gameState?.player2Converted.size}
                   </span> tiles
-                </div>
-                <div className="text-sm text-accent">
-                  <span className="text-blue-500">Player 1: {gameState.player1Converted.size}</span>
-                  {' - '}
-                  <span className="text-red-500">Player 2: {gameState.player2Converted.size}</span>
                 </div>
               </div>
             </DialogDescription>
@@ -1629,7 +1673,7 @@ export default function TwoPlayer() {
                     const profileResponse = await fetch('/api/player/profile', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ deviceId })
+                      body: JSON.JSON.stringify({ deviceId })
                     });
                     const myProfile = await profileResponse.json();
 

@@ -337,7 +337,7 @@ export default function OnlineBotGame() {
         const settings = JSON.parse(settingsStr);
         console.log('📦 Loaded match settings:', settings);
 
-        // Always use 8x8 grid for online bot games
+        // Always use 8x8 grid for match play games
         setGridSize(8);
 
         if (settings.gameMode) {

@@ -409,7 +409,7 @@ export default function TwoPlayer() {
 
       // Check if opponent is a bot
       if (data.opponent?.isBot) {
-        console.log('🤖 Bot match detected, redirecting to online bot game');
+        console.log('🤖 Bot match detected, redirecting to match play');
         const settings = {
           boardSize: data.gameSettings?.boardSize || 8,
           gameMode: data.gameSettings?.gameMode || gameMode,
@@ -421,7 +421,7 @@ export default function TwoPlayer() {
         };
         console.log('📦 Storing match settings:', settings);
         localStorage.setItem('matchGameSettings', JSON.stringify(settings));
-        setLocation('/online-bot-game');
+        setLocation('/match-play');
         return;
       }
 

@@ -461,9 +461,13 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match - redirect to PvP match page
-      console.log('👥 PvP match found, redirecting to /pvp-match');
-      setLocation('/pvp-match');
+      // PvP match - store data and redirect to PvP match page
+      if (data.isPvP) {
+        console.log('👥 PvP match found, storing data and redirecting to /pvp-match');
+        localStorage.setItem('pvpMatchData', JSON.stringify(data));
+        setLocation('/pvp-match');
+        return;
+      }
     };
 
     const handleOpponentDisconnected = () => {

@@ -105,6 +105,7 @@ class MatchmakingQueue {
     if (player1.socket.readyState === WebSocket.OPEN) {
       const player1Message = {
         type: 'match_found',
+        isPvP: true,
         roomId: roomId,
         isHost: true,
         playerNumber: 1,
@@ -131,6 +132,7 @@ class MatchmakingQueue {
     if (player2.socket.readyState === WebSocket.OPEN) {
       const player2Message = {
         type: 'match_found',
+        isPvP: true,
         roomId: roomId,
         isHost: false,
         playerNumber: 2,

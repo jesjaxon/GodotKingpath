@@ -288,6 +288,15 @@ export default function TwoPlayer() {
         setPlayerName(data.playerName);
         setPlayer1Rating(data.rating);
         setPlayerProfileId(data.id);
+        
+        // For online games, set the correct player rating based on player number
+        if (isOnline) {
+          if (myPlayerNumber === 1) {
+            setPlayer1Rating(data.rating);
+          } else {
+            setPlayer2Rating(data.rating);
+          }
+        }
       } catch (e) {
         console.error('Failed to load profile:', e);
       }
@@ -430,12 +439,12 @@ export default function TwoPlayer() {
 
     const handleProfileInfo = (data: any) => {
       console.log('Received opponent profile info:', data);
-      setOpponentName(data.playerName);
+      setOpponentName(data.playerName || 'Opponent');
       setOpponentProfileId(data.profileId);
       if (myPlayerNumber === 1) {
-        setPlayer2Rating(data.rating);
+        setPlayer2Rating(data.rating || 500);
       } else {
-        setPlayer1Rating(data.rating);
+        setPlayer1Rating(data.rating || 500);
       }
     };
 
@@ -1339,7 +1348,9 @@ export default function TwoPlayer() {
                 }
               }}
             >
-              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
+              {myPlayerNumber === 2 
+                ? `${playerName} (You)` 
+                : (isOnline && opponentConnected ? opponentName : 'Opponent')}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1457,7 +1468,9 @@ export default function TwoPlayer() {
                 }
               }}
             >
-              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
+              {myPlayerNumber === 1 
+                ? `${playerName} (You)` 
+                : (isOnline && opponentConnected ? opponentName : 'Opponent')}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1596,6 +1609,44 @@ export default function TwoPlayer() {
               Close
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Player Profile Dialog */}
+      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              {selectedPlayer?.playerName}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedPlayer && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Rating</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Games</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Wins</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Win Rate</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {selectedPlayer.gamesPlayed > 0 
+                      ? Math.round((selectedPlayer.gamesWon / selectedPlayer.gamesPlayed) * 100)
+                      : 0}%
+                  </div>
+                </Card>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

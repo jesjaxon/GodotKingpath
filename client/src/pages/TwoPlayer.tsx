@@ -450,11 +450,11 @@ export default function TwoPlayer() {
 
     const handleMatchFound = (data: any) => {
       console.log('🎯 Match found!', data);
-      setIsSearchingMatch(false);
 
       // Check if opponent is a bot
       if (data.opponent?.isBot) {
         console.log('🤖 Bot match detected, redirecting to match play');
+        setIsSearchingMatch(false);
         const settings = {
           boardSize: data.gameSettings?.boardSize || 8,
           gameMode: data.gameSettings?.gameMode || gameMode,
@@ -470,8 +470,8 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match from auto-match - redirect to PvP match page
-      console.log('👥 PvP match found! Routing directly to /pvp-match', data);
+      // PvP match from auto-match - redirect IMMEDIATELY to online PvP page
+      console.log('👥 PvP match found! Routing directly to /online-pvp', data);
 
       // Store complete match data for PvP page to pick up
       const matchData = {
@@ -487,9 +487,9 @@ export default function TwoPlayer() {
       console.log('📦 Storing PvP match data:', matchData);
       localStorage.setItem('pvpMatchData', JSON.stringify(matchData));
       
-      // Navigate to the dedicated online PvP page
-      console.log('🚀 Navigating to /online-pvp NOW');
-      setLocation('/online-pvp');
+      // Use window.location for immediate navigation - no React state updates
+      console.log('🚀 Navigating to /online-pvp via window.location');
+      window.location.href = '/online-pvp';
     };
 
     const handleOpponentDisconnected = () => {
@@ -753,7 +753,9 @@ export default function TwoPlayer() {
     setPendingAutoMatch(false);
     setIsSearchingMatch(true);
     setError(null);
-    setIsOnline(true);
+
+    // Store the selected game mode for the match
+    localStorage.setItem('pendingMatchMode', selectedMode);
 
     if (!gameWebSocket.isConnected()) {
       console.log('WebSocket not connected, connecting...');

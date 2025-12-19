@@ -471,29 +471,24 @@ export default function TwoPlayer() {
       }
 
       // PvP match from auto-match - redirect to PvP match page
-      const handlePvPMatchFound = (data: any) => {
-        console.log('👥 PvP match found! Routing directly to /pvp-match', data);
-        setIsSearchingMatch(false);
+      console.log('👥 PvP match found! Routing directly to /pvp-match', data);
 
-        // Store complete match data for PvP page to pick up
-        const matchData = {
-          roomId: data.roomId,
-          isHost: data.isHost,
-          playerNumber: data.playerNumber || (data.isHost ? 1 : 2),
-          playerName: data.playerName || playerName,
-          opponent: data.opponent,
-          opponentProfileId: data.opponentProfileId,
-          gameSettings: data.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
-        };
-
-        console.log('📦 Storing PvP match data:', matchData);
-        localStorage.setItem('pvpMatchData', JSON.stringify(matchData));
-
-        // Route directly to PvP match page
-        setLocation('/pvp-match');
+      // Store complete match data for PvP page to pick up
+      const matchData = {
+        roomId: data.roomId,
+        isHost: data.isHost,
+        playerNumber: data.playerNumber || (data.isHost ? 1 : 2),
+        playerName: data.playerName || playerName,
+        opponent: data.opponent,
+        opponentProfileId: data.opponentProfileId,
+        gameSettings: data.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
       };
 
-      handlePvPMatchFound(data);
+      console.log('📦 Storing PvP match data:', matchData);
+      localStorage.setItem('pvpMatchData', JSON.stringify(matchData));
+
+      // Route directly to PvP match page
+      setLocation('/pvp-match');
     };
 
     const handleOpponentDisconnected = () => {

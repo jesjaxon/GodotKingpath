@@ -12,7 +12,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -465,27 +465,27 @@ export default function PvPMatch() {
 
       <div className="relative z-10 w-full max-w-6xl">
         <div className="flex items-center justify-between mb-4">
-          <Button
-            onClick={() => setLocation('/')}
-            variant="outline"
-            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-          <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
-            <Users className="w-6 h-6" />
-            PvP Match
-          </h1>
+          <div className="flex flex-col gap-2">
+            <Button
+              onClick={() => setLocation('/')}
+              variant="outline"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
+            </Button>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
+              <div className={cn(
+                "w-2 h-2 rounded-full bg-green-500 animate-pulse"
+              )} />
+              <Wifi className="w-4 h-4 text-primary" />
+              <span className="text-xs text-primary font-semibold">Online</span>
+            </div>
+          </div>
           <div className="w-20" />
         </div>
-
-        <Card className="mb-4 p-4 bg-card/50 backdrop-blur-sm border border-border/50">
-          <div className="flex items-center justify-center gap-2">
-            <div className={cn("w-2 h-2 rounded-full bg-green-500 animate-pulse")} />
-            <p className="text-center text-primary">Both Players Connected</p>
-          </div>
-        </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">

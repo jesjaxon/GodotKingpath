@@ -104,7 +104,8 @@ class MatchmakingQueue {
     // Notify player1 (host - Player 1)
     if (player1.socket.readyState === WebSocket.OPEN) {
       const player1Message = {
-        type: 'pvp_match_found',
+        type: 'match_found',
+        isPvP: true,
         roomId: roomId,
         isHost: true,
         playerNumber: 1,
@@ -122,15 +123,16 @@ class MatchmakingQueue {
         }
       };
       player1.socket.send(JSON.stringify(player1Message));
-      console.log(`✓ Sent pvp_match_found to player 1 (host)`);
+      console.log(`✓ Sent match_found to player 1 (host)`);
     } else {
-      console.error(`✗ Player 1 socket closed, cannot send pvp_match_found`);
+      console.error(`✗ Player 1 socket closed, cannot send match_found`);
     }
 
     // Notify player2 (guest - Player 2)
     if (player2.socket.readyState === WebSocket.OPEN) {
       const player2Message = {
-        type: 'pvp_match_found',
+        type: 'match_found',
+        isPvP: true,
         roomId: roomId,
         isHost: false,
         playerNumber: 2,
@@ -148,9 +150,9 @@ class MatchmakingQueue {
         }
       };
       player2.socket.send(JSON.stringify(player2Message));
-      console.log(`✓ Sent pvp_match_found to player 2 (guest)`);
+      console.log(`✓ Sent match_found to player 2 (guest)`);
     } else {
-      console.error(`✗ Player 2 socket closed, cannot send pvp_match_found`);
+      console.error(`✗ Player 2 socket closed, cannot send match_found`);
     }
 
     console.log(`✅ Both players notified and connected in room ${roomId}`);

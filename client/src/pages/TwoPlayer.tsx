@@ -470,19 +470,9 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match - this should not happen here anymore
-      // PvP matches should route directly to /pvp-match via pvp_match_found event
-      console.warn('⚠️ Received PvP match_found in TwoPlayer.tsx - this should use pvp_match_found event instead');
-    };
-
-    const handlePvPMatchFound = (data: any) => {
-      console.log('👥 PvP match found! Routing directly to /pvp-match', data);
-      setIsSearchingMatch(false);
-      
-      // Store match data for PvP page to pick up
+      // PvP match from auto-match - redirect to PvP match page
+      console.log('👥 PvP match found, storing data and redirecting to /pvp-match');
       localStorage.setItem('pvpMatchData', JSON.stringify(data));
-      
-      // Route directly to PvP match page
       setLocation('/pvp-match');
     };
 
@@ -593,7 +583,6 @@ export default function TwoPlayer() {
     gameWebSocket.on('player_joined', handlePlayerJoined);
     gameWebSocket.on('profile_info', handleProfileInfo);
     gameWebSocket.on('match_found', handleMatchFound);
-    gameWebSocket.on('pvp_match_found', handlePvPMatchFound);
     gameWebSocket.on('error', handleError);
     gameWebSocket.on('opponent_disconnected', handleOpponentDisconnected);
     gameWebSocket.on('game_state_sync', handleGameStateSync);
@@ -607,7 +596,6 @@ export default function TwoPlayer() {
       gameWebSocket.off('player_joined', handlePlayerJoined);
       gameWebSocket.off('profile_info', handleProfileInfo);
       gameWebSocket.off('match_found', handleMatchFound);
-      gameWebSocket.off('pvp_match_found', handlePvPMatchFound);
       gameWebSocket.off('error', handleError);
       gameWebSocket.off('opponent_disconnected', handleOpponentDisconnected);
       gameWebSocket.off('game_state_sync', handleGameStateSync);

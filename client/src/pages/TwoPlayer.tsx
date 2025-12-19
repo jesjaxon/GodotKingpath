@@ -358,7 +358,7 @@ export default function TwoPlayer() {
       setMyPlayerNumber(2); // Guest is always Player 2
       setOpponentConnected(true);
       setOpponentProfileId(data.opponentProfileId || null);
-      
+
       // Guest should NOT initialize their own game state - they need to wait for host to sync
       console.log('Guest waiting for initial game state from host...');
 
@@ -377,13 +377,13 @@ export default function TwoPlayer() {
     const handlePlayerJoined = () => {
       console.log('Guest player joined the room');
       setOpponentConnected(true);
-      
+
       // If opponent rejoins, clear reconnection state
       if (opponentTemporarilyDisconnected) {
         setOpponentTemporarilyDisconnected(false);
         stopReconnectionTimer();
       }
-      
+
       // Host: Initialize game state if not already done and sync to guest
       if (isHost) {
         if (!gameState) {
@@ -404,29 +404,28 @@ export default function TwoPlayer() {
     };
 
     const handleMatchFound = (data: any) => {
-      console.log('🎯 Match found!', data);
+      console.log('Match found:', data);
       setIsSearchingMatch(false);
+      setRoomId(data.roomId);
+      setIsHost(data.isHost);
+      setMyPlayerNumber(data.isHost ? 1 : 2);
+      setOpponentProfileId(data.opponentProfileId);
+      setOpponentName(data.opponent?.name || 'Opponent');
+      setPlayerName(data.playerName || 'You');
 
-      // Check if opponent is a bot
-      if (data.opponent?.isBot) {
-        console.log('🤖 Match play (bot) detected, redirecting to bot game');
-        const settings = {
-          boardSize: data.gameSettings?.boardSize || 8,
-          gameMode: data.gameSettings?.gameMode || gameMode,
-          kingPosition: data.gameSettings?.kingPosition || 'bottom-right',
-          botName: data.opponent.name,
-          botRating: data.opponent.rating,
-          botProfileId: data.opponent.profileId
-        };
-        console.log('📦 Storing match settings:', settings);
-        localStorage.setItem('matchGameSettings', JSON.stringify(settings));
-        setLocation('/bot-game');
-        return;
+      // Set opponent connected to true for auto-matched games
+      setOpponentConnected(true);
+
+      // Cache room info for reconnection
+      if (data.roomId) {
+        localStorage.setItem('activeRoomId', data.roomId);
+        localStorage.setItem('isRoomHost', data.isHost.toString());
       }
 
-      // PvP auto-match - redirect to dedicated PvP match page
-      console.log('👥 PvP auto-match found, redirecting to PvP match page');
-      setLocation('/pvp-match');
+      // Use gameMode from the match found message if available, otherwise use current gameMode
+      const matchGameMode = data.gameSettings?.gameMode || gameMode;
+      setGameMode(matchGameMode);
+      startNewGame(matchGameMode);
     };
 
     const handleOpponentDisconnected = () => {
@@ -470,7 +469,7 @@ export default function TwoPlayer() {
         myPlayerNumber,
         isMyTurn: convertedState.currentPlayer === myPlayerNumber
       });
-      
+
       setGameState(convertedState);
 
       // Handle winner state (including hardcore mode instant wins)

@@ -7,7 +7,6 @@ import Home from '@/pages/Home';
 import Puzzle from '@/pages/Puzzle';
 import TwoPlayer from '@/pages/TwoPlayer';
 import PvPMatch from "@/pages/PvPMatch";
-import OnlinePvP from "@/pages/OnlinePvP";
 import BotGame from '@/pages/BotGame';
 import OnlineBotGame from '@/pages/OnlineBotGame';
 import GameMode4x4 from '@/pages/GameMode4x4';
@@ -23,9 +22,6 @@ import { useLocation } from "wouter";
 function Router() {
   const [location] = useLocation();
 
-  // Log for debugging
-  console.log('Current route:', location);
-
   switch (location) {
     case '/':
       return <Puzzle />;
@@ -33,28 +29,26 @@ function Router() {
       return <Home />;
     case '/two-player':
       return <TwoPlayer />;
-    case '/pvp-match':
-      return <PvPMatch />;
-    case '/online-pvp':
-      return <OnlinePvP />;
     case '/bot-game':
       return <BotGame />;
-    case '/match-play':
-      return <OnlineBotGame />;
     case '/online':
       return <OnlineMultiplayer />;
     case '/account':
       return <Account />;
     case '/puzzle-creator':
       return <PuzzleCreator />;
-    case '/puzzle-creator-4x4':
-      return <PuzzleCreator4x4 />;
-    case '/puzzle-creator-6x6':
-      return <PuzzleCreator6x6 />;
     case '/game-mode-4x4':
       return <GameMode4x4 />;
     case '/game-mode-6x6':
       return <GameMode6x6 />;
+    case '/match-play':
+      return <OnlineBotGame />;
+    case '/puzzle-creator-4x4':
+      return <PuzzleCreator4x4 />;
+    case '/puzzle-creator-6x6':
+      return <PuzzleCreator6x6 />;
+    case '/pvp-match':
+      return <PvPMatch />;
     default:
       return <NotFound />;
   }

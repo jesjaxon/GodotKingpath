@@ -175,59 +175,8 @@ export default function PvPMatch() {
   const [opponentName, setOpponentName] = useState('Opponent');
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
-  const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
 
   useEffect(() => {
-    // Load player profile
-    const loadPlayerProfile = async () => {
-      try {
-        const deviceId = localStorage.getItem('deviceId');
-        const response = await fetch('/api/player/profile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ deviceId })
-        });
-        const data = await response.json();
-        setPlayerName(data.playerName);
-      } catch (e) {
-        console.error('Failed to load profile:', e);
-      }
-    };
-    loadPlayerProfile();
-
-    // Check if we have stored match data from auto-match
-    const storedMatchData = localStorage.getItem('pvpMatchData');
-    if (storedMatchData) {
-      try {
-        const data = JSON.parse(storedMatchData);
-        console.log('📦 Loading stored PvP match data:', data);
-        
-        setRoomId(data.roomId);
-        setIsHost(data.isHost);
-        setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
-        setOpponentConnected(true);
-        setOpponentName(data.opponent?.name || 'Opponent');
-        setOpponentProfileId(data.opponentProfileId || null);
-        
-        console.log('Initializing PvP game state from stored data');
-        const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
-        setGameState(newGameState);
-        setGameStartTime(Date.now());
-        
-        // Clear the stored data
-        localStorage.removeItem('pvpMatchData');
-        
-        if (data.isHost) {
-          console.log('Host will sync initial state to guest');
-          setTimeout(() => {
-            syncGameState(newGameState);
-          }, 500);
-        }
-      } catch (e) {
-        console.error('Failed to parse stored match data:', e);
-      }
-    }
-    
     gameWebSocket.connect();
 
     const handleMatchFound = (data: any) => {
@@ -560,20 +509,13 @@ export default function PvPMatch() {
                   } catch (e) {
                     console.error('Failed to load profile:', e);
                   }
-                } else if (opponentProfileId) {
-                  // Show opponent profile
-                  try {
-                    const response = await fetch(`/api/player/public/${opponentProfileId}`);
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load opponent profile:', e);
-                  }
+                } else {
+                  // Show opponent profile - would need opponent profile ID passed from matchmaking
+                  console.log('Opponent profile view not yet implemented');
                 }
               }}
             >
-              {myPlayerNumber === 2 ? playerName : opponentName}
+              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -675,20 +617,13 @@ export default function PvPMatch() {
                   } catch (e) {
                     console.error('Failed to load profile:', e);
                   }
-                } else if (opponentProfileId) {
-                  // Show opponent profile
-                  try {
-                    const response = await fetch(`/api/player/public/${opponentProfileId}`);
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load opponent profile:', e);
-                  }
+                } else {
+                  // Show opponent profile - would need opponent profile ID passed from matchmaking
+                  console.log('Opponent profile view not yet implemented');
                 }
               }}
             >
-              {myPlayerNumber === 1 ? playerName : opponentName}
+              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

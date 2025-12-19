@@ -288,15 +288,6 @@ export default function TwoPlayer() {
         setPlayerName(data.playerName);
         setPlayer1Rating(data.rating);
         setPlayerProfileId(data.id);
-
-        // For online games, set the correct player rating based on player number
-        if (isOnline) {
-          if (myPlayerNumber === 1) {
-            setPlayer1Rating(data.rating);
-          } else {
-            setPlayer2Rating(data.rating);
-          }
-        }
       } catch (e) {
         console.error('Failed to load profile:', e);
       }
@@ -439,22 +430,22 @@ export default function TwoPlayer() {
 
     const handleProfileInfo = (data: any) => {
       console.log('Received opponent profile info:', data);
-      setOpponentName(data.playerName || 'Opponent');
+      setOpponentName(data.playerName);
       setOpponentProfileId(data.profileId);
       if (myPlayerNumber === 1) {
-        setPlayer2Rating(data.rating || 500);
+        setPlayer2Rating(data.rating);
       } else {
-        setPlayer1Rating(data.rating || 500);
+        setPlayer1Rating(data.rating);
       }
     };
 
     const handleMatchFound = (data: any) => {
       console.log('🎯 Match found!', data);
+      setIsSearchingMatch(false);
 
       // Check if opponent is a bot
       if (data.opponent?.isBot) {
         console.log('🤖 Bot match detected, redirecting to match play');
-        setIsSearchingMatch(false);
         const settings = {
           boardSize: data.gameSettings?.boardSize || 8,
           gameMode: data.gameSettings?.gameMode || gameMode,
@@ -470,26 +461,9 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match from auto-match - redirect IMMEDIATELY to online PvP page
-      console.log('👥 PvP match found! Routing directly to /online-pvp', data);
-
-      // Store complete match data for PvP page to pick up
-      const matchData = {
-        roomId: data.roomId,
-        isHost: data.isHost,
-        playerNumber: data.playerNumber || (data.isHost ? 1 : 2),
-        playerName: data.playerName || playerName,
-        opponent: data.opponent,
-        opponentProfileId: data.opponentProfileId,
-        gameSettings: data.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' }
-      };
-
-      console.log('📦 Storing PvP match data:', matchData);
-      localStorage.setItem('pvpMatchData', JSON.stringify(matchData));
-      
-      // Use window.location for immediate navigation - no React state updates
-      console.log('🚀 Navigating to /online-pvp via window.location');
-      window.location.href = '/online-pvp';
+      // PvP match - redirect to PvP match page
+      console.log('👥 PvP match found, redirecting to /pvp-match');
+      setLocation('/pvp-match');
     };
 
     const handleOpponentDisconnected = () => {
@@ -753,9 +727,7 @@ export default function TwoPlayer() {
     setPendingAutoMatch(false);
     setIsSearchingMatch(true);
     setError(null);
-
-    // Store the selected game mode for the match
-    localStorage.setItem('pendingMatchMode', selectedMode);
+    setIsOnline(true);
 
     if (!gameWebSocket.isConnected()) {
       console.log('WebSocket not connected, connecting...');
@@ -1093,7 +1065,7 @@ export default function TwoPlayer() {
         const profile = await profileResponse.json();
 
         // Record the match result
-        const matchResponse = await fetch('/api/match/result', {
+        const response = await fetch('/api/match/result', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1107,8 +1079,8 @@ export default function TwoPlayer() {
           })
         });
 
-        if (matchResponse.ok) {
-          const result = await matchResponse.json();
+        if (response.ok) {
+          const result = await response.json();
           console.log('Match result recorded:', result);
         }
       } catch (error) {
@@ -1360,15 +1332,10 @@ export default function TwoPlayer() {
                   } catch (e) {
                     console.error('Failed to load opponent profile:', e);
                   }
-                } else if (!isOnline) {
-                  // Local game - just show a message
-                  console.log('This is a local game, no profile available');
                 }
               }}
             >
-              {myPlayerNumber === 2
-                ? `${playerName} (You)`
-                : (isOnline && opponentConnected ? opponentName : 'Player 2')}
+              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1483,15 +1450,10 @@ export default function TwoPlayer() {
                   } catch (e) {
                     console.error('Failed to load opponent profile:', e);
                   }
-                } else if (!isOnline) {
-                  // Local game - just show a message
-                  console.log('This is a local game, no profile available');
                 }
               }}
             >
-              {myPlayerNumber === 1
-                ? `${playerName} (You)`
-                : (isOnline && opponentConnected ? opponentName : 'Player 1')}
+              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1633,44 +1595,6 @@ export default function TwoPlayer() {
         </DialogContent>
       </Dialog>
 
-      {/* Player Profile Dialog */}
-      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
-        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-primary flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              {selectedPlayer?.playerName}
-            </DialogTitle>
-          </DialogHeader>
-          {selectedPlayer && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Rating</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Games</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Wins</div>
-                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Win Rate</div>
-                  <div className="text-2xl font-bold text-primary">
-                    {selectedPlayer.gamesPlayed > 0
-                      ? Math.round((selectedPlayer.gamesWon / selectedPlayer.gamesPlayed) * 100)
-                      : 0}%
-                  </div>
-                </Card>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
       {/* Win Dialog */}
       <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -1730,7 +1654,7 @@ export default function TwoPlayer() {
                     const profileResponse = await fetch('/api/player/profile', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ deviceId })
+                      body: JSON.JSON.stringify({ deviceId })
                     });
                     const myProfile = await profileResponse.json();
 

@@ -47,7 +47,7 @@ function generateAnonymousName(): string {
 }
 
 export default function Account() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const [playerName, setPlayerName] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
@@ -68,11 +68,10 @@ export default function Account() {
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
 
   useEffect(() => {
-    const loadProfile = async () => {
+    const deviceId = getDeviceId();
+
+    async function loadProfile() {
       try {
-        setIsLoading(true);
-        const deviceId = localStorage.getItem('deviceId');
-        console.log('Loading profile for device:', deviceId);
         const response = await fetch('/api/player/profile', {
           method: 'POST',
           headers: {
@@ -86,7 +85,6 @@ export default function Account() {
         }
 
         const data = await response.json();
-        console.log('Loaded profile data:', data);
         setProfile(data);
         setPlayerName(data.playerName || `Anonymous${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`);
 
@@ -109,7 +107,7 @@ export default function Account() {
       } finally {
         setIsLoading(false);
       }
-    };
+    }
 
     loadProfile();
     loadRecentMatches();
@@ -118,7 +116,7 @@ export default function Account() {
     loadDailyScores();
     loadInbox();
     loadUnreadCount();
-  }, [location]); // Reload when navigating to account page
+  }, []);
 
   const loadRecentMatches = async () => {
     if (!profile) return;

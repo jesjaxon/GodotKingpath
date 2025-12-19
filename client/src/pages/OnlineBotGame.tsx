@@ -938,7 +938,7 @@ export default function OnlineBotGame() {
                 }
               }}
             >
-              {opponentName} (Bot)
+              {opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1045,7 +1045,7 @@ export default function OnlineBotGame() {
                 }
               }}
             >
-              {playerName} (You)
+              {playerName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

@@ -938,7 +938,7 @@ export default function OnlineBotGame() {
                 }
               }}
             >
-              {opponentName}
+              {opponentName} (Bot)
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1027,8 +1027,25 @@ export default function OnlineBotGame() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-500 mb-2">
-              {playerName}
+            <h2 
+              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                try {
+                  const deviceId = localStorage.getItem('deviceId');
+                  const response = await fetch('/api/player/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId })
+                  });
+                  const data = await response.json();
+                  setSelectedPlayer(data);
+                  setShowPlayerProfile(true);
+                } catch (e) {
+                  console.error('Failed to load profile:', e);
+                }
+              }}
+            >
+              {playerName} (You)
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

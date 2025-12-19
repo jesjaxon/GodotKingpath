@@ -173,6 +173,8 @@ export default function PvPMatch() {
   const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
   const [opponentName, setOpponentName] = useState('Opponent');
+  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
 
   useEffect(() => {
     gameWebSocket.connect();
@@ -487,9 +489,31 @@ export default function PvPMatch() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-500 mb-2">
-              {myPlayerNumber === 2 ? playerName : opponentName}
-              {myPlayerNumber === 2 && ' (You)'}
+            <h2 
+              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                if (myPlayerNumber === 2) {
+                  // Show own profile
+                  try {
+                    const deviceId = localStorage.getItem('deviceId');
+                    const response = await fetch('/api/player/profile', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ deviceId })
+                    });
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load profile:', e);
+                  }
+                } else {
+                  // Show opponent profile - would need opponent profile ID passed from matchmaking
+                  console.log('Opponent profile view not yet implemented');
+                }
+              }}
+            >
+              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -568,9 +592,31 @@ export default function PvPMatch() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-500 mb-2">
-              {myPlayerNumber === 1 ? playerName : opponentName}
-              {myPlayerNumber === 1 && ' (You)'}
+            <h2 
+              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                if (myPlayerNumber === 1) {
+                  // Show own profile
+                  try {
+                    const deviceId = localStorage.getItem('deviceId');
+                    const response = await fetch('/api/player/profile', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ deviceId })
+                    });
+                    const data = await response.json();
+                    setSelectedPlayer(data);
+                    setShowPlayerProfile(true);
+                  } catch (e) {
+                    console.error('Failed to load profile:', e);
+                  }
+                } else {
+                  // Show opponent profile - would need opponent profile ID passed from matchmaking
+                  console.log('Opponent profile view not yet implemented');
+                }
+              }}
+            >
+              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -594,6 +640,44 @@ export default function PvPMatch() {
           </Card>
         </div>
       </div>
+
+      {/* Player Profile Dialog */}
+      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              {selectedPlayer?.playerName || selectedPlayer?.profile?.playerName}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedPlayer && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Rating</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating || selectedPlayer.profile?.rating}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Games</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Wins</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon || selectedPlayer.profile?.gamesWon}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Win Rate</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {(selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed) > 0 
+                      ? Math.round(((selectedPlayer.gamesWon || selectedPlayer.profile?.gamesWon) / (selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed)) * 100)
+                      : 0}%
+                  </div>
+                </Card>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">

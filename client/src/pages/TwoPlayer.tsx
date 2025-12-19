@@ -486,9 +486,10 @@ export default function TwoPlayer() {
 
       console.log('📦 Storing PvP match data:', matchData);
       localStorage.setItem('pvpMatchData', JSON.stringify(matchData));
-
-      // Route directly to PvP match page
-      setLocation('/pvp-match');
+      
+      // Force a small delay to ensure localStorage write completes
+      console.log('🚀 Navigating to /pvp-match NOW');
+      window.location.href = '/pvp-match';
     };
 
     const handleOpponentDisconnected = () => {

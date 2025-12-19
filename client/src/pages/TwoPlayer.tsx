@@ -470,13 +470,10 @@ export default function TwoPlayer() {
         return;
       }
 
-      // PvP match - store data and redirect to PvP match page
-      if (data.isPvP) {
-        console.log('👥 PvP match found, storing data and redirecting to /pvp-match');
-        localStorage.setItem('pvpMatchData', JSON.stringify(data));
-        setLocation('/pvp-match');
-        return;
-      }
+      // PvP match from auto-match - redirect to PvP match page
+      console.log('👥 PvP match found, storing data and redirecting to /pvp-match');
+      localStorage.setItem('pvpMatchData', JSON.stringify(data));
+      setLocation('/pvp-match');
     };
 
     const handleOpponentDisconnected = () => {
@@ -1345,12 +1342,15 @@ export default function TwoPlayer() {
                   } catch (e) {
                     console.error('Failed to load opponent profile:', e);
                   }
+                } else if (!isOnline) {
+                  // Local game - just show a message
+                  console.log('This is a local game, no profile available');
                 }
               }}
             >
               {myPlayerNumber === 2 
                 ? `${playerName} (You)` 
-                : (isOnline && opponentConnected ? opponentName : 'Opponent')}
+                : (isOnline && opponentConnected ? opponentName : 'Player 2')}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -1465,12 +1465,15 @@ export default function TwoPlayer() {
                   } catch (e) {
                     console.error('Failed to load opponent profile:', e);
                   }
+                } else if (!isOnline) {
+                  // Local game - just show a message
+                  console.log('This is a local game, no profile available');
                 }
               }}
             >
               {myPlayerNumber === 1 
                 ? `${playerName} (You)` 
-                : (isOnline && opponentConnected ? opponentName : 'Opponent')}
+                : (isOnline && opponentConnected ? opponentName : 'Player 1')}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

@@ -337,7 +337,7 @@ export default function OnlineBotGame() {
         const settings = JSON.parse(settingsStr);
         console.log('📦 Loaded match settings:', settings);
 
-        // Always use 8x8 grid for online bot games
+        // Always use 8x8 grid for match play games
         setGridSize(8);
 
         if (settings.gameMode) {
@@ -1027,7 +1027,24 @@ export default function OnlineBotGame() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-500 mb-2">
+            <h2 
+              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
+              onClick={async () => {
+                try {
+                  const deviceId = localStorage.getItem('deviceId');
+                  const response = await fetch('/api/player/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId })
+                  });
+                  const data = await response.json();
+                  setSelectedPlayer(data);
+                  setShowPlayerProfile(true);
+                } catch (e) {
+                  console.error('Failed to load profile:', e);
+                }
+              }}
+            >
               {playerName}
             </h2>
             <div className="space-y-2 text-sm">

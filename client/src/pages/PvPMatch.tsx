@@ -12,7 +12,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -173,8 +173,6 @@ export default function PvPMatch() {
   const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
   const [opponentName, setOpponentName] = useState('Opponent');
-  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
-  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
 
   useEffect(() => {
     gameWebSocket.connect();
@@ -316,9 +314,7 @@ export default function PvPMatch() {
   const handleMove = (to: Position) => {
     if (!gameState || winner || !opponentConnected) return;
 
-    // Strict turn validation - only allow moves on your turn
     if (myPlayerNumber !== gameState.currentPlayer) {
-      console.log(`❌ Not your turn! Current player: ${gameState.currentPlayer}, You are: ${myPlayerNumber}`);
       return;
     }
 
@@ -467,55 +463,33 @@ export default function PvPMatch() {
 
       <div className="relative z-10 w-full max-w-6xl">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex flex-col gap-2">
-            <Button
-              onClick={() => setLocation('/')}
-              variant="outline"
-              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back
-            </Button>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
-              <div className={cn(
-                "w-2 h-2 rounded-full bg-green-500 animate-pulse"
-              )} />
-              <Wifi className="w-4 h-4 text-primary" />
-              <span className="text-xs text-primary font-semibold">Online</span>
-            </div>
-          </div>
+          <Button
+            onClick={() => setLocation('/')}
+            variant="outline"
+            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back
+          </Button>
+          <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
+            <Users className="w-6 h-6" />
+            PvP Match
+          </h1>
           <div className="w-20" />
         </div>
 
+        <Card className="mb-4 p-4 bg-card/50 backdrop-blur-sm border border-border/50">
+          <div className="flex items-center justify-center gap-2">
+            <div className={cn("w-2 h-2 rounded-full bg-green-500 animate-pulse")} />
+            <p className="text-center text-primary">Both Players Connected</p>
+          </div>
+        </Card>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 
-              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
-              onClick={async () => {
-                if (myPlayerNumber === 2) {
-                  // Show own profile
-                  try {
-                    const deviceId = localStorage.getItem('deviceId');
-                    const response = await fetch('/api/player/profile', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ deviceId })
-                    });
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load profile:', e);
-                  }
-                } else {
-                  // Show opponent profile - would need opponent profile ID passed from matchmaking
-                  console.log('Opponent profile view not yet implemented');
-                }
-              }}
-            >
-              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
+            <h2 className="text-xl font-bold text-red-500 mb-2">
+              {myPlayerNumber === 2 ? playerName : opponentName}
+              {myPlayerNumber === 2 && ' (You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -530,14 +504,9 @@ export default function PvPMatch() {
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player2Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 2 && myPlayerNumber === 2 && (
+              {gameState.currentPlayer === 2 && (
                 <div className="text-center mt-3 px-3 py-2 bg-red-500/20 rounded-lg border border-red-500/50">
                   <span className="font-bold text-red-500">YOUR TURN</span>
-                </div>
-              )}
-              {gameState.currentPlayer === 2 && myPlayerNumber === 1 && (
-                <div className="text-center mt-3 px-3 py-2 bg-gray-500/20 rounded-lg border border-gray-500/50">
-                  <span className="font-bold text-gray-500">OPPONENT'S TURN</span>
                 </div>
               )}
             </div>
@@ -599,31 +568,9 @@ export default function PvPMatch() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 
-              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
-              onClick={async () => {
-                if (myPlayerNumber === 1) {
-                  // Show own profile
-                  try {
-                    const deviceId = localStorage.getItem('deviceId');
-                    const response = await fetch('/api/player/profile', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ deviceId })
-                    });
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load profile:', e);
-                  }
-                } else {
-                  // Show opponent profile - would need opponent profile ID passed from matchmaking
-                  console.log('Opponent profile view not yet implemented');
-                }
-              }}
-            >
-              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
+              {myPlayerNumber === 1 ? playerName : opponentName}
+              {myPlayerNumber === 1 && ' (You)'}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -638,58 +585,15 @@ export default function PvPMatch() {
                 <span className="text-accent">Ability:</span>
                 <ChessPiece type={gameState.player1Ability} isKing={false} isCurrent={false} />
               </div>
-              {gameState.currentPlayer === 1 && myPlayerNumber === 1 && (
+              {gameState.currentPlayer === 1 && (
                 <div className="text-center mt-3 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-500/50">
                   <span className="font-bold text-blue-500">YOUR TURN</span>
-                </div>
-              )}
-              {gameState.currentPlayer === 1 && myPlayerNumber === 2 && (
-                <div className="text-center mt-3 px-3 py-2 bg-gray-500/20 rounded-lg border border-gray-500/50">
-                  <span className="font-bold text-gray-500">OPPONENT'S TURN</span>
                 </div>
               )}
             </div>
           </Card>
         </div>
       </div>
-
-      {/* Player Profile Dialog */}
-      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
-        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-primary flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              {selectedPlayer?.playerName || selectedPlayer?.profile?.playerName}
-            </DialogTitle>
-          </DialogHeader>
-          {selectedPlayer && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Rating</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating || selectedPlayer.profile?.rating}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Games</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Wins</div>
-                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon || selectedPlayer.profile?.gamesWon}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Win Rate</div>
-                  <div className="text-2xl font-bold text-primary">
-                    {(selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed) > 0 
-                      ? Math.round(((selectedPlayer.gamesWon || selectedPlayer.profile?.gamesWon) / (selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed)) * 100)
-                      : 0}%
-                  </div>
-                </Card>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">

@@ -175,20 +175,14 @@ wss.on('connection', (ws: WebSocket, req) => {
             .find((r: any) => r.guestSocket === ws);
 
           if (room && room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-            // Validate it was actually guest's turn (player 2)
-            if (message.newState.currentPlayer === 1) {
-              // After the move, it should be player 1's turn (meaning player 2 just moved)
-              console.log('✓ Server relaying valid guest move to host');
-              room.hostSocket.send(JSON.stringify({
-                type: 'guest_move',
-                newState: message.newState,
-                winner: message.winner,
-                isHardcoreWin: message.isHardcoreWin,
-                capturedKingPos: message.capturedKingPos
-              }));
-            } else {
-              console.log('❌ Invalid guest move - not their turn');
-            }
+            console.log('Server relaying guest move to host');
+            room.hostSocket.send(JSON.stringify({
+              type: 'guest_move',
+              newState: message.newState,
+              winner: message.winner,
+              isHardcoreWin: message.isHardcoreWin,
+              capturedKingPos: message.capturedKingPos
+            }));
           } else {
             console.log('ERROR: Could not relay guest move - host not found or disconnected');
           }
@@ -224,12 +218,12 @@ wss.on('connection', (ws: WebSocket, req) => {
           const forceBot = message.forceBot || false;
           const botDifficulty = message.botDifficulty || undefined;
           const gameSettings = message.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' };
-
+          
           // Get or create player profile with rating
           const deviceId = message.deviceId || nanoid();
           const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
           const playerName = message.playerName || `Anonymous${randomNum}`;
-
+          
           let rating = 1000; // Default rating
           try {
             const profile = await getOrCreatePlayerProfile(deviceId);
@@ -256,27 +250,6 @@ wss.on('connection', (ws: WebSocket, req) => {
           }
           break;
         }
-
-        // Add profile_info message handler
-        case 'sync_state': {
-          if (message.state) {
-            await gameRoomManager.broadcastToRoom(roomId, {
-              type: 'game_state_sync',
-              state: message.state
-            }, ws);
-          }
-          break;
-        }
-
-        case 'profile_info':
-          // Forward profile info to other player in room
-          await gameRoomManager.broadcastToRoom(message.roomId, {
-            type: 'profile_info',
-            playerName: message.playerName,
-            rating: message.rating,
-            profileId: message.profileId
-          }, ws);
-          break;
 
         default:
           console.log('Unknown message type:', message.type);

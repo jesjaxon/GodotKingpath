@@ -221,15 +221,12 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         case 'find_match': {
           console.log('🎮 [WS] Player requesting auto-match');
-          const forceBot = message.forceBot || false;
-          const botDifficulty = message.botDifficulty || undefined;
-          const gameSettings = message.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' };
-
-          // Get or create player profile with rating
           const deviceId = message.deviceId || nanoid();
           const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
           const playerName = message.playerName || `Anonymous${randomNum}`;
+          const gameSettings = message.gameSettings || { boardSize: 8, gameMode: 'conquest', kingPosition: 'bottom-right' };
 
+          // Get actual rating from database
           let rating = 1000; // Default rating
           try {
             const profile = await getOrCreatePlayerProfile(deviceId);
@@ -238,13 +235,14 @@ wss.on('connection', (ws: WebSocket, req) => {
             console.error('Error getting player profile, using default rating:', error);
           }
 
+          // Auto-match will try to find real player, then fall back to bot after 10s
           matchmakingQueue.addToQueue({
             playerId: deviceId,
             playerName: playerName,
             rating: rating,
             socket: ws,
             queuedAt: new Date()
-          }, forceBot, botDifficulty, gameSettings);
+          }, false, undefined, gameSettings); // forceBot = false (allows bot fallback)
           break;
         }
 

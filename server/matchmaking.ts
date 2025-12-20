@@ -14,7 +14,7 @@ class MatchmakingQueue {
   private botMatchTimeout = 10000; // 10 seconds before matching with bot
 
   addToQueue(player: QueuedPlayer, forceBot?: boolean, botDifficulty?: string, gameSettings?: any) {
-    if (forceBot) {
+    if (forceBot === true) {
       // Immediately match with bot if forced
       console.log(`Forcing bot match for ${player.playerName} at difficulty ${botDifficulty}`);
       this.matchWithBot(player, botDifficulty, gameSettings);
@@ -23,18 +23,18 @@ class MatchmakingQueue {
 
     console.log(`Player ${player.playerName} (${player.rating}) added to queue. Queue size: ${this.queue.length}`);
 
-    // Try to find a match immediately
+    // Try to find a real player match immediately
     const matchFound = this.tryMatch(player);
 
     if (!matchFound) {
-      // Add to queue only if no match found
+      // Add to queue
       this.queue.push(player);
 
-      // Set timeout for bot match (10 seconds to allow more time for player matching)
+      // Set timeout for bot match fallback (10 seconds)
       setTimeout(() => {
-        // Check if still in queue (not matched)
+        // Check if still in queue (not matched with real player)
         if (this.queue.find(p => p.playerId === player.playerId)) {
-          console.log(`No match found for ${player.playerName}, matching with bot`);
+          console.log(`No real player found for ${player.playerName} after 10s, matching with bot`);
           this.matchWithBot(player, undefined, gameSettings);
         }
       }, 10000);
@@ -83,24 +83,24 @@ class MatchmakingQueue {
     // Create a room for the PvP match
     const { gameRoomManager } = await import('./game-rooms');
     const roomId = await gameRoomManager.createRoom(player1.socket);
-    
+
     console.log(`✓ Created room ${roomId} with player 1 as host`);
-    
+
     // Wait a bit for room creation to complete, then add player 2
     await new Promise(resolve => setTimeout(resolve, 100));
-    
+
     const joinResult = await gameRoomManager.joinRoom(roomId, player2.socket);
-    
+
     if (joinResult.success) {
       console.log(`✓ Player 2 successfully joined room ${roomId}`);
     } else {
       console.error(`✗ Player 2 failed to join room ${roomId}:`, joinResult.error);
       return;
     }
-    
+
     // Small delay to ensure room is fully set up
     await new Promise(resolve => setTimeout(resolve, 100));
-    
+
     // Notify player1 (host - Player 1)
     if (player1.socket.readyState === WebSocket.OPEN) {
       const player1Message = {

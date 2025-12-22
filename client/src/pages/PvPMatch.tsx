@@ -292,16 +292,18 @@ export default function PvPMatch() {
 
       setGameState(syncedState);
 
-      if (data.state.winner) {
-        console.log('🏆 Opponent declared winner:', data.state.winner);
-        setWinner(data.state.winner);
+      // Check both data.winner and data.state.winner for backwards compatibility
+      const receivedWinner = data.winner || data.state.winner;
+      if (receivedWinner && !winner) {
+        console.log('🏆 Opponent declared winner:', receivedWinner);
+        setWinner(receivedWinner);
         setShowWinDialog(true);
 
         confetti({
           particleCount: 150,
           spread: 70,
           origin: { y: 0.6 },
-          colors: data.state.winner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+          colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
         });
       }
     };
@@ -319,16 +321,16 @@ export default function PvPMatch() {
       setGameState(convertedState);
 
       if (receivedWinner && !winner) {
-        setTimeout(() => {
-          setWinner(receivedWinner);
-          setShowWinDialog(true);
-          confetti({
-            particleCount: 150,
-            spread: 70,
-            origin: { y: 0.6 },
-            colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-          });
-        }, 100);
+        console.log('🏆 Guest declared winner:', receivedWinner);
+        setWinner(receivedWinner);
+        setShowWinDialog(true);
+        
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
+        });
       }
     };
 

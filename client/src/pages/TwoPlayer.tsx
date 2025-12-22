@@ -1253,7 +1253,7 @@ export default function TwoPlayer() {
             )}
             <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow flex items-center gap-2">
               <Users className="w-6 h-6" />
-              Two Player Mode
+              Two Player
             </h1>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -1507,7 +1507,7 @@ export default function TwoPlayer() {
         </div>
       </div>
 
-      
+
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>

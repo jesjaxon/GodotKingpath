@@ -476,7 +476,7 @@ export default function TwoPlayer() {
         sessionStorage.setItem('matchSettings', JSON.stringify(matchSettings));
 
         // Redirect to match-play
-        setLocation('/match-play');
+        window.location.href = '/match-play';
       } else {
         console.log('👥 Real player match detected, redirecting to /pvp-match');
 
@@ -490,11 +490,11 @@ export default function TwoPlayer() {
           opponentProfileId: data.opponentProfileId,
           gameSettings: data.gameSettings
         };
-        console.log('📦 Storing PvP match data:', pvpMatchData);
+        console.log('📦 Storing PvP match data for /pvp-match:', pvpMatchData);
         sessionStorage.setItem('pvpMatchData', JSON.stringify(pvpMatchData));
 
-        // Redirect to pvp-match
-        setLocation('/pvp-match');
+        // Hard redirect to pvp-match to ensure clean page load
+        window.location.href = '/pvp-match';
       }
     };
 

@@ -1,10 +1,9 @@
+
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
-  executeMove,
-  checkWin,
   BoardState,
   Position,
   PieceType,
@@ -12,7 +11,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi } from 'lucide-react';
+import { Trophy, ArrowLeft, Wifi } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -43,7 +42,6 @@ interface PvPGameState {
   gameMode: GameMode;
 }
 
-// Generate truly symmetrical board
 function generateSymmetricalBoard(size: number = 8): BoardState {
   const board: BoardState = [];
   const pieceTypes: PieceType[] = ['R', 'B', 'Q', 'N', 'P'];
@@ -173,35 +171,61 @@ export default function PvPMatch() {
   const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
   const [opponentName, setOpponentName] = useState('Opponent');
-  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
-  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
 
   useEffect(() => {
-    gameWebSocket.connect();
+    // Check if we arrived here from auto-match (data stored in sessionStorage)
+    const pvpDataStr = sessionStorage.getItem('pvpMatchData');
+    if (pvpDataStr) {
+      try {
+        const pvpData = JSON.parse(pvpDataStr);
+        console.log('🎯 PvPMatch loaded from auto-match:', pvpData);
 
-    const handleMatchFound = (data: any) => {
-      console.log('🎯 PvP Match found!', data);
+        setRoomId(pvpData.roomId);
+        setIsHost(pvpData.isHost || false);
+        setMyPlayerNumber(pvpData.playerNumber || (pvpData.isHost ? 1 : 2));
+        setOpponentConnected(true);
 
-      setRoomId(data.roomId);
-      setIsHost(data.isHost);
-      setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
-      setOpponentConnected(true);
+        setPlayerName(pvpData.playerName || 'You');
+        setOpponentName(pvpData.opponentName || 'Opponent');
 
-      setPlayerName(data.playerName || 'You');
-      setOpponentName(data.opponent?.name || 'Opponent');
+        console.log('Initializing PvP game state from auto-match');
+        const newGameState = initializeGame(pvpData.gameSettings?.gameMode || 'conquest');
+        setGameState(newGameState);
+        setGameStartTime(Date.now());
 
-      console.log('Initializing PvP game state');
-      const newGameState = initializeGame(data.gameSettings?.gameMode || 'conquest');
-      setGameState(newGameState);
-      setGameStartTime(Date.now());
+        // Clear sessionStorage after reading
+        sessionStorage.removeItem('pvpMatchData');
 
-      if (data.isHost) {
-        console.log('Host will sync initial state to guest');
+        // Connect to WebSocket for game sync
+        if (!gameWebSocket.isConnected()) {
+          gameWebSocket.connect();
+        }
+
+        // Join the room
         setTimeout(() => {
-          syncGameState(newGameState);
+          if (pvpData.isHost) {
+            console.log('Host creating/joining room:', pvpData.roomId);
+            gameWebSocket.send('create_room', { roomId: pvpData.roomId });
+          } else {
+            console.log('Guest joining room:', pvpData.roomId);
+            gameWebSocket.send('join_room', { roomId: pvpData.roomId });
+          }
         }, 500);
+      } catch (error) {
+        console.error('Failed to parse PvP match data:', error);
+        setLocation('/');
       }
-    };
+    } else {
+      // No auto-match data, redirect to home
+      console.log('No PvP match data found, redirecting to home');
+      setLocation('/');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!gameWebSocket.isConnected()) {
+      gameWebSocket.connect();
+    }
 
     const handleGameStateSync = (data: any) => {
       console.log('📥 Received game state sync from opponent');
@@ -214,7 +238,6 @@ export default function PvPMatch() {
 
       setGameState(syncedState);
 
-      // Check if opponent declared a winner
       if (data.state.winner) {
         console.log('🏆 Opponent declared winner:', data.state.winner);
         setWinner(data.state.winner);
@@ -259,12 +282,10 @@ export default function PvPMatch() {
       }
     };
 
-    gameWebSocket.on('match_found', handleMatchFound);
     gameWebSocket.on('game_state_sync', handleGameStateSync);
     gameWebSocket.on('guest_move', handleGuestMove);
 
     return () => {
-      gameWebSocket.off('match_found', handleMatchFound);
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
     };
@@ -316,7 +337,6 @@ export default function PvPMatch() {
   const handleMove = (to: Position) => {
     if (!gameState || winner || !opponentConnected) return;
 
-    // Strict turn validation - only allow moves on your turn
     if (myPlayerNumber !== gameState.currentPlayer) {
       console.log(`❌ Not your turn! Current player: ${gameState.currentPlayer}, You are: ${myPlayerNumber}`);
       return;
@@ -401,6 +421,12 @@ export default function PvPMatch() {
       currentPlayer: currentPlayer === 1 ? 2 : 1,
     };
 
+    if (currentPlayer === 1) {
+      newState.player1Moves = gameState.player1Moves + 1;
+    } else {
+      newState.player2Moves = gameState.player2Moves + 1;
+    }
+
     let gameWinner: Player | null = null;
 
     if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
@@ -448,7 +474,14 @@ export default function PvPMatch() {
   };
 
   if (!gameState) {
-    return <div className="min-h-screen flex items-center justify-center">Loading match...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-primary">Loading PvP match...</p>
+        </div>
+      </div>
+    );
   }
 
   const tileSize = 40;
@@ -478,6 +511,9 @@ export default function PvPMatch() {
             </Button>
           </div>
           <div className="flex items-center gap-4">
+            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow">
+              PvP Match
+            </h1>
             <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
               <div className={cn(
                 "w-2 h-2 rounded-full bg-green-500 animate-pulse"
@@ -491,30 +527,7 @@ export default function PvPMatch() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 
-              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
-              onClick={async () => {
-                if (myPlayerNumber === 2) {
-                  // Show own profile
-                  try {
-                    const deviceId = localStorage.getItem('deviceId');
-                    const response = await fetch('/api/player/profile', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ deviceId })
-                    });
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load profile:', e);
-                  }
-                } else {
-                  // Show opponent profile - would need opponent profile ID passed from matchmaking
-                  console.log('Opponent profile view not yet implemented');
-                }
-              }}
-            >
+            <h2 className="text-xl font-bold text-red-500 mb-2">
               {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
@@ -599,30 +612,7 @@ export default function PvPMatch() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 
-              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
-              onClick={async () => {
-                if (myPlayerNumber === 1) {
-                  // Show own profile
-                  try {
-                    const deviceId = localStorage.getItem('deviceId');
-                    const response = await fetch('/api/player/profile', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ deviceId })
-                    });
-                    const data = await response.json();
-                    setSelectedPlayer(data);
-                    setShowPlayerProfile(true);
-                  } catch (e) {
-                    console.error('Failed to load profile:', e);
-                  }
-                } else {
-                  // Show opponent profile - would need opponent profile ID passed from matchmaking
-                  console.log('Opponent profile view not yet implemented');
-                }
-              }}
-            >
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
               {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
@@ -652,44 +642,6 @@ export default function PvPMatch() {
           </Card>
         </div>
       </div>
-
-      {/* Player Profile Dialog */}
-      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
-        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-primary flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              {selectedPlayer?.playerName || selectedPlayer?.profile?.playerName}
-            </DialogTitle>
-          </DialogHeader>
-          {selectedPlayer && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Rating</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating || selectedPlayer.profile?.rating}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Games</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Wins</div>
-                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon || selectedPlayer.profile?.gamesWon}</div>
-                </Card>
-                <Card className="p-3 bg-background/50 border-primary/30">
-                  <div className="text-sm text-accent">Win Rate</div>
-                  <div className="text-2xl font-bold text-primary">
-                    {(selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed) > 0 
-                      ? Math.round(((selectedPlayer.gamesWon || selectedPlayer.profile?.gamesWon) / (selectedPlayer.gamesPlayed || selectedPlayer.profile?.gamesPlayed)) * 100)
-                      : 0}%
-                  </div>
-                </Card>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={showWinDialog} onOpenChange={setShowWinDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">

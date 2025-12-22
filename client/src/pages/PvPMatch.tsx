@@ -188,10 +188,16 @@ export default function PvPMatch() {
         setPlayerName(pvpData.playerName || 'You');
         setOpponentName(pvpData.opponentName || 'Opponent');
 
-        console.log(`Initializing PvP game state - I am Player ${pvpData.playerNumber}`);
-        const newGameState = initializeGame(pvpData.gameSettings?.gameMode || 'hardcore');
-        setGameState(newGameState);
-        setGameStartTime(Date.now());
+        // Only the host (Player 1) initializes the game state
+        if (pvpData.isHost) {
+          console.log(`Host initializing PvP game state`);
+          const newGameState = initializeGame(pvpData.gameSettings?.gameMode || 'hardcore');
+          setGameState(newGameState);
+          setGameStartTime(Date.now());
+        } else {
+          console.log(`Guest (Player 2) waiting for initial game state from host`);
+          // Guest will receive initial state via game_state_sync
+        }
 
         // Store for reconnection
         localStorage.setItem('activeRoomId', pvpData.roomId);
@@ -258,6 +264,20 @@ export default function PvPMatch() {
       gameWebSocket.connect();
     }
 
+    const handlePlayerJoined = () => {
+      console.log('📢 Player joined event received');
+      // Host sends initial game state to guest when they join
+      if (isHost && gameState && roomId) {
+        console.log('📤 Host sending initial game state to guest');
+        const syncState = {
+          ...gameState,
+          player1Converted: Array.from(gameState.player1Converted),
+          player2Converted: Array.from(gameState.player2Converted),
+        };
+        gameWebSocket.send('sync_state', { roomId, state: syncState });
+      }
+    };
+
     const handleGameStateSync = (data: any) => {
       console.log('📥 Received game state sync from opponent', data);
 
@@ -309,14 +329,16 @@ export default function PvPMatch() {
       }
     };
 
+    gameWebSocket.on('player_joined', handlePlayerJoined);
     gameWebSocket.on('game_state_sync', handleGameStateSync);
     gameWebSocket.on('guest_move', handleGuestMove);
 
     return () => {
+      gameWebSocket.off('player_joined', handlePlayerJoined);
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
     };
-  }, [winner]);
+  }, [winner, isHost, gameState, roomId]);
 
   useEffect(() => {
     if (!gameState || winner) {

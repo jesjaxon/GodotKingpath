@@ -228,7 +228,7 @@ export default function PvPMatch() {
     }
 
     const handleGameStateSync = (data: any) => {
-      console.log('📥 Received game state sync from opponent');
+      console.log('📥 Received game state sync from opponent', data);
 
       const syncedState: PvPGameState = {
         ...data.state,
@@ -253,7 +253,7 @@ export default function PvPMatch() {
     };
 
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move');
+      console.log('📥 Host received guest move', data);
       const { newState, winner: receivedWinner } = data;
 
       const convertedState = {
@@ -276,10 +276,6 @@ export default function PvPMatch() {
           });
         }, 100);
       }
-
-      if (roomId && opponentConnected) {
-        syncGameState(convertedState, receivedWinner || undefined);
-      }
     };
 
     gameWebSocket.on('game_state_sync', handleGameStateSync);
@@ -289,7 +285,7 @@ export default function PvPMatch() {
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
     };
-  }, [roomId, winner, opponentConnected]);
+  }, [winner]);
 
   useEffect(() => {
     if (!gameState || winner) {
@@ -322,7 +318,10 @@ export default function PvPMatch() {
   }, [gameState, winner, gridSize]);
 
   const syncGameState = (state: PvPGameState, winnerPlayer?: Player) => {
-    if (!isHost || !roomId) return;
+    if (!isHost || !roomId) {
+      console.log('⚠️ Cannot sync state - isHost:', isHost, 'roomId:', roomId);
+      return;
+    }
 
     const syncState = {
       ...state,
@@ -331,7 +330,8 @@ export default function PvPMatch() {
       winner: winnerPlayer
     };
 
-    gameWebSocket.send('sync_state', { state: syncState });
+    console.log('📤 Syncing game state to room:', roomId, syncState);
+    gameWebSocket.send('sync_state', { roomId, state: syncState });
   };
 
   const handleMove = (to: Position) => {
@@ -457,10 +457,18 @@ export default function PvPMatch() {
     }
 
     if (roomId && opponentConnected) {
+      console.log('📤 Sending move to opponent, isHost:', isHost, 'roomId:', roomId);
       if (isHost) {
-        syncGameState(newState, gameWinner || undefined);
+        const syncState = {
+          ...newState,
+          player1Converted: Array.from(newState.player1Converted),
+          player2Converted: Array.from(newState.player2Converted),
+          winner: gameWinner || undefined
+        };
+        console.log('📤 Host syncing state:', syncState);
+        gameWebSocket.send('sync_state', { roomId, state: syncState });
       } else {
-        gameWebSocket.send('guest_move', {
+        const guestMoveData = {
           roomId,
           newState: {
             ...newState,
@@ -468,8 +476,12 @@ export default function PvPMatch() {
             player2Converted: Array.from(newState.player2Converted),
           },
           winner: gameWinner || undefined
-        });
+        };
+        console.log('📤 Guest sending move:', guestMoveData);
+        gameWebSocket.send('guest_move', guestMoveData);
       }
+    } else {
+      console.log('⚠️ Cannot send move - roomId:', roomId, 'opponentConnected:', opponentConnected);
     }
   };
 
@@ -511,9 +523,6 @@ export default function PvPMatch() {
             </Button>
           </div>
           <div className="flex items-center gap-4">
-            <h1 className="text-2xl font-display font-bold text-primary text-shadow-glow">
-              PvP Match
-            </h1>
             <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 rounded-lg border border-primary/50">
               <div className={cn(
                 "w-2 h-2 rounded-full bg-green-500 animate-pulse"

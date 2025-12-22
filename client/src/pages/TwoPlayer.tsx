@@ -219,6 +219,23 @@ export default function TwoPlayer() {
   const reconnectionIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
   const reconnectionTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
+  // Local state for match settings (used when navigating to /match-play)
+  const [matchSettings, setMatchSettings] = useState<any>(null);
+
+  // Helper to initialize board based on game mode settings
+  const initializeBoard = (size: number, kingPosition: string): BoardState => {
+    const board = generateSymmetricalBoard(size);
+    // Adjust initial king positions based on kingPosition parameter
+    if (kingPosition === 'top-left') {
+      board[0][0] = { row: 0, col: 0, type: 'K', isKing: false };
+      board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false }; // Keep other king
+    } else { // Default to bottom-right
+      board[size - 1][size - 1] = { row: size - 1, col: size - 1, type: 'K', isKing: false };
+      board[0][0] = { row: 0, col: 0, type: 'K', isKing: false }; // Keep other king
+    }
+    return board;
+  };
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const onlineParam = params.get('online');
@@ -274,8 +291,8 @@ export default function TwoPlayer() {
     }
   }, []);
 
+  // Load player profile and initialize game if not online
   useEffect(() => {
-    // Load player profile
     const loadPlayerProfile = async () => {
       try {
         const deviceId = localStorage.getItem('deviceId');
@@ -439,50 +456,61 @@ export default function TwoPlayer() {
       }
     };
 
+    // This is the modified handler for 'match_found'
     const handleMatchFound = (data: any) => {
       console.log('🎯 Match found!', data);
       setIsSearchingMatch(false);
 
-      // Check if opponent is a bot
+      // Check if this is a bot match or real player match
       if (data.opponent?.isBot) {
-        console.log('🤖 Bot match detected, redirecting to match play');
-        const settings = {
-          boardSize: data.gameSettings?.boardSize || 8,
-          gameMode: data.gameSettings?.gameMode || gameMode,
-          kingPosition: data.gameSettings?.kingPosition || 'bottom-right',
+        console.log('🤖 Bot match detected, redirecting to bot game');
+
+        // Store match settings in sessionStorage
+        const matchSettings = {
+          ...data.gameSettings,
           botName: data.opponent.name,
           botRating: data.opponent.rating,
-          botProfileId: data.opponent.profileId,
-          botLevel: data.gameSettings?.botLevel || 5
+          botProfileId: data.opponent.profileId
         };
-        console.log('📦 Storing match settings:', settings);
-        localStorage.setItem('matchGameSettings', JSON.stringify(settings));
-        setLocation('/match-play');
-        return;
+        console.log('📦 Storing match settings:', matchSettings);
+        sessionStorage.setItem('matchSettings', JSON.stringify(matchSettings));
+
+        // Navigate to online bot game
+        setLocation('/online-bot-game'); // Use setLocation from useLocation
+      } else {
+        console.log('👥 Real player match detected, setting up PvP game');
+
+        // Real player match - set up online PvP
+        setIsOnline(true);
+        setRoomId(data.roomId);
+        setIsHost(data.isHost || false);
+        setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
+        setOpponentConnected(true);
+        setOpponentName(data.opponent?.name || 'Opponent');
+        setOpponentProfileId(data.opponentProfileId);
+
+        // Set game mode from match settings
+        if (data.gameSettings?.gameMode) {
+          setGameMode(data.gameSettings.gameMode);
+        }
+
+        // Set ratings
+        const myCurrentRating = myPlayerNumber === 1 ? player1Rating : player2Rating;
+        setPlayer1Rating(data.isHost ? (myCurrentRating || 1000) : (data.opponent?.rating || 1000));
+        setPlayer2Rating(data.isHost ? (data.opponent?.rating || 1000) : (myCurrentRating || 1000));
+
+
+        // Initialize new game state
+        const initialGameState = initializeGame(data.gameSettings?.gameMode || gameMode, gridSize);
+        initialGameState.board = initializeBoard(gridSize, data.gameSettings?.kingPosition || 'bottom-right'); // Use initializeBoard helper
+        setGameState(initialGameState);
+
+        setWinner(null);
+        setGameStartTime(Date.now());
+
+        // Reset other game-specific states if necessary
+        // (Assuming these are handled by initializeGame or subsequent logic)
       }
-
-      // PvP match - set up the game
-      console.log('👥 PvP match found');
-      setRoomId(data.roomId);
-      setIsHost(data.isHost);
-      setMyPlayerNumber(data.isHost ? 1 : 2);
-      setOpponentProfileId(data.opponentProfileId);
-      setOpponentName(data.opponent?.name || 'Opponent');
-      setPlayerName(data.playerName || 'You');
-
-      // Set opponent connected to true for auto-matched games
-      setOpponentConnected(true);
-
-      // Cache room info for reconnection
-      if (data.roomId) {
-        localStorage.setItem('activeRoomId', data.roomId);
-        localStorage.setItem('isRoomHost', data.isHost.toString());
-      }
-
-      // Use gameMode from the match found message if available, otherwise use current gameMode
-      const matchGameMode = data.gameSettings?.gameMode || gameMode;
-      setGameMode(matchGameMode);
-      startNewGame(matchGameMode);
     };
 
     const handleOpponentDisconnected = () => {
@@ -1076,12 +1104,12 @@ export default function TwoPlayer() {
         }
 
         // Get player profile to get the profile ID
-        const profileResponse = await fetch('/api/player/profile', {
+        const response = await fetch('/api/player/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ deviceId })
         });
-        const profile = await profileResponse.json();
+        const profile = await response.json();
 
         // Record the match result
         const response = await fetch('/api/match/result', {
@@ -1673,7 +1701,7 @@ export default function TwoPlayer() {
                     const profileResponse = await fetch('/api/player/profile', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.JSON.stringify({ deviceId })
+                      body: JSON.stringify({ deviceId })
                     });
                     const myProfile = await profileResponse.json();
 

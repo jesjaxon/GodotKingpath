@@ -200,7 +200,7 @@ export default function TwoPlayer() {
   const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
   const [showRulesDialog, setShowRulesDialog] = useState(false);
-  const [gameMode, setGameMode] = useState<GameMode>('conquest');
+  const [gameMode, setGameMode] = useState<GameMode>('hardcore');
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingAutoMatch, setPendingAutoMatch] = useState(false);
@@ -747,16 +747,8 @@ export default function TwoPlayer() {
   }, [isHost, roomId]);
 
   const handleAutoMatch = () => {
-    // Show rules dialog to select game mode
-    setPendingAutoMatch(true);
-    setShowRulesDialog(true);
-  };
+    console.log('Starting auto-match with hardcore mode');
 
-  const handleConfirmAutoMatch = (selectedMode: GameMode) => {
-    console.log('Starting auto-match with mode:', selectedMode);
-
-    setShowRulesDialog(false);
-    setPendingAutoMatch(false);
     setIsSearchingMatch(true);
     setError(null);
     setIsOnline(true);
@@ -777,11 +769,11 @@ export default function TwoPlayer() {
 
         gameWebSocket.send('find_match', {
           deviceId,
-          playerName: `Player ${deviceId.substring(0, 4)}`,
-          rating: 1000,
+          playerName: playerName,
+          rating: player1Rating,
           gameSettings: {
             boardSize: 8,
-            gameMode: selectedMode,
+            gameMode: 'hardcore',
             kingPosition: 'bottom-right'
           }
         });
@@ -1269,12 +1261,18 @@ export default function TwoPlayer() {
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                onClick={() => setShowRulesDialog(true)}
+                onClick={() => {
+                  if (isOnline && opponentConnected) {
+                    startNewGame('hardcore');
+                  } else if (!isOnline) {
+                    setShowRulesDialog(true);
+                  }
+                }}
                 disabled={isOnline && !opponentConnected}
                 className="border-primary text-primary hover:bg-primary/10"
               >
                 <RotateCcw className="w-4 h-4 mr-2" />
-                New Game
+                {isOnline ? 'New Game' : 'Dev: Game Mode'}
               </Button>
             </div>
             {!isOnline && (
@@ -1510,23 +1508,25 @@ export default function TwoPlayer() {
         </div>
       </div>
 
-      {/* Rules Dialog - New Game Mode Selection */}
+      {/* Rules Dialog - Dev Tools Game Mode Selection */}
       <Dialog open={showRulesDialog} onOpenChange={(open) => {
         setShowRulesDialog(open);
-        if (!open) setPendingAutoMatch(false);
       }}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
             <DialogTitle className="text-center text-2xl font-display text-primary">
-              {pendingAutoMatch ? 'Select Match Mode' : 'Start New Game'}
+              Dev Tools: Game Mode
             </DialogTitle>
             <DialogDescription className="text-center text-accent pt-2">
-              Choose your game mode
+              Choose game mode for local testing
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
             <button
-              onClick={() => pendingAutoMatch ? handleConfirmAutoMatch('casual') : startNewGame('casual')}
+              onClick={() => {
+                startNewGame('casual');
+                setShowRulesDialog(false);
+              }}
               className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">🕊️ Casual Mode</div>
@@ -1536,7 +1536,10 @@ export default function TwoPlayer() {
             </button>
 
             <button
-              onClick={() => pendingAutoMatch ? handleConfirmAutoMatch('conquest') : startNewGame('conquest')}
+              onClick={() => {
+                startNewGame('conquest');
+                setShowRulesDialog(false);
+              }}
               className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
               <div className="font-bold text-primary text-lg mb-1">⚔️ Conquest Mode</div>
@@ -1546,10 +1549,13 @@ export default function TwoPlayer() {
             </button>
 
             <button
-              onClick={() => pendingAutoMatch ? handleConfirmAutoMatch('hardcore') : startNewGame('hardcore')}
+              onClick={() => {
+                startNewGame('hardcore');
+                setShowRulesDialog(false);
+              }}
               className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
             >
-              <div className="font-bold text-primary text-lg mb-1">💀 Hardcore Mode</div>
+              <div className="font-bold text-primary text-lg mb-1">💀 Hardcore Mode (Default)</div>
               <div className="text-sm text-accent">
                 Conquest rules + if your king's last position is captured, you lose immediately!
               </div>

@@ -325,17 +325,16 @@ export default function OnlineBotGame() {
     return null;
   };
 
-  // Get game settings from URL params or localStorage and start game with correct mode
+  // Get game settings from sessionStorage (set by TwoPlayer auto-match)
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const settingsStr = params.get('settings') || localStorage.getItem('matchGameSettings');
+    const settingsStr = sessionStorage.getItem('matchSettings');
 
-    let initialMode: GameMode = 'conquest';
+    let initialMode: GameMode = 'hardcore';
 
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);
-        console.log('📦 Loaded match settings:', settings);
+        console.log('📦 Loaded match settings from sessionStorage:', settings);
 
         // Always use 8x8 grid for match play games
         setGridSize(8);
@@ -357,11 +356,13 @@ export default function OnlineBotGame() {
           setBotProfileId(settings.botProfileId);
         }
 
-        // Clear from localStorage after reading
-        localStorage.removeItem('matchGameSettings');
+        // Clear from sessionStorage after reading
+        sessionStorage.removeItem('matchSettings');
       } catch (e) {
         console.error('Failed to parse game settings:', e);
       }
+    } else {
+      console.log('⚠️ No match settings found in sessionStorage');
     }
 
     // Fetch and set player rating

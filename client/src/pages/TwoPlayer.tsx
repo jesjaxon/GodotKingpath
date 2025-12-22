@@ -463,7 +463,7 @@ export default function TwoPlayer() {
 
       // Check if this is a bot match or real player match
       if (data.opponent?.isBot) {
-        console.log('🤖 Bot match detected, redirecting to bot game');
+        console.log('🤖 Bot match detected, redirecting to /match-play');
 
         // Store match settings in sessionStorage
         const matchSettings = {
@@ -475,41 +475,26 @@ export default function TwoPlayer() {
         console.log('📦 Storing match settings:', matchSettings);
         sessionStorage.setItem('matchSettings', JSON.stringify(matchSettings));
 
-        // Navigate to online bot game
-        setLocation('/online-bot-game'); // Use setLocation from useLocation
+        // Redirect to match-play
+        setLocation('/match-play');
       } else {
-        console.log('👥 Real player match detected, setting up PvP game');
+        console.log('👥 Real player match detected, redirecting to /pvp-match');
 
-        // Real player match - set up online PvP
-        setIsOnline(true);
-        setRoomId(data.roomId);
-        setIsHost(data.isHost || false);
-        setMyPlayerNumber(data.playerNumber || (data.isHost ? 1 : 2));
-        setOpponentConnected(true);
-        setOpponentName(data.opponent?.name || 'Opponent');
-        setOpponentProfileId(data.opponentProfileId);
+        // Store match data in sessionStorage for PvPMatch to use
+        const pvpMatchData = {
+          roomId: data.roomId,
+          isHost: data.isHost || false,
+          playerNumber: data.playerNumber || (data.isHost ? 1 : 2),
+          playerName: playerName,
+          opponentName: data.opponent?.name || 'Opponent',
+          opponentProfileId: data.opponentProfileId,
+          gameSettings: data.gameSettings
+        };
+        console.log('📦 Storing PvP match data:', pvpMatchData);
+        sessionStorage.setItem('pvpMatchData', JSON.stringify(pvpMatchData));
 
-        // Set game mode from match settings
-        if (data.gameSettings?.gameMode) {
-          setGameMode(data.gameSettings.gameMode);
-        }
-
-        // Set ratings
-        const myCurrentRating = myPlayerNumber === 1 ? player1Rating : player2Rating;
-        setPlayer1Rating(data.isHost ? (myCurrentRating || 1000) : (data.opponent?.rating || 1000));
-        setPlayer2Rating(data.isHost ? (data.opponent?.rating || 1000) : (myCurrentRating || 1000));
-
-
-        // Initialize new game state
-        const initialGameState = initializeGame(data.gameSettings?.gameMode || gameMode, gridSize);
-        initialGameState.board = initializeBoard(gridSize, data.gameSettings?.kingPosition || 'bottom-right'); // Use initializeBoard helper
-        setGameState(initialGameState);
-
-        setWinner(null);
-        setGameStartTime(Date.now());
-
-        // Reset other game-specific states if necessary
-        // (Assuming these are handled by initializeGame or subsequent logic)
+        // Redirect to pvp-match
+        setLocation('/pvp-match');
       }
     };
 

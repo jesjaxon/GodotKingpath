@@ -259,6 +259,19 @@ export default function PvPMatch() {
     }
   }, []);
 
+  // Send initial state when both players are ready
+  useEffect(() => {
+    if (isHost && gameState && roomId && opponentConnected) {
+      console.log('📤 Host sending initial game state to connected guest');
+      const syncState = {
+        ...gameState,
+        player1Converted: Array.from(gameState.player1Converted),
+        player2Converted: Array.from(gameState.player2Converted),
+      };
+      gameWebSocket.send('sync_state', { roomId, state: syncState });
+    }
+  }, [isHost, gameState, roomId, opponentConnected]);
+
   useEffect(() => {
     if (!gameWebSocket.isConnected()) {
       gameWebSocket.connect();
@@ -266,16 +279,7 @@ export default function PvPMatch() {
 
     const handlePlayerJoined = () => {
       console.log('📢 Player joined event received');
-      // Host sends initial game state to guest when they join
-      if (isHost && gameState && roomId) {
-        console.log('📤 Host sending initial game state to guest');
-        const syncState = {
-          ...gameState,
-          player1Converted: Array.from(gameState.player1Converted),
-          player2Converted: Array.from(gameState.player2Converted),
-        };
-        gameWebSocket.send('sync_state', { roomId, state: syncState });
-      }
+      setOpponentConnected(true);
     };
 
     const handleGameStateSync = (data: any) => {
@@ -338,7 +342,7 @@ export default function PvPMatch() {
       gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
     };
-  }, [winner, isHost, gameState, roomId]);
+  }, [winner]);
 
   useEffect(() => {
     if (!gameState || winner) {

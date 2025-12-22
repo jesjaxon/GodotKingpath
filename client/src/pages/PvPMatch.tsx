@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -235,16 +234,16 @@ export default function PvPMatch() {
       // Check if we're reconnecting
       const cachedRoomId = localStorage.getItem('activeRoomId');
       const cachedPlayerNumber = localStorage.getItem('myPlayerNumber');
-      
+
       if (cachedRoomId && cachedPlayerNumber) {
         console.log('🔄 Reconnecting to room:', cachedRoomId, 'as Player', cachedPlayerNumber);
         setRoomId(cachedRoomId);
         setMyPlayerNumber(parseInt(cachedPlayerNumber));
-        
+
         if (!gameWebSocket.isConnected()) {
           gameWebSocket.connect();
         }
-        
+
         setTimeout(() => {
           gameWebSocket.send('reconnect_host', {
             roomId: cachedRoomId,
@@ -345,7 +344,8 @@ export default function PvPMatch() {
   }, [winner]);
 
   useEffect(() => {
-    if (!gameState || winner) {
+    // Only show valid moves if it's this player's turn
+    if (!gameState || winner || gameState.currentPlayer !== myPlayerNumber) {
       setValidMoves(new Set());
       return;
     }
@@ -372,7 +372,7 @@ export default function PvPMatch() {
     }
 
     setValidMoves(moveSet);
-  }, [gameState, winner, gridSize]);
+  }, [gameState, winner, gridSize, myPlayerNumber]);
 
   const syncGameState = (state: PvPGameState, winnerPlayer?: Player) => {
     if (!isHost || !roomId) {

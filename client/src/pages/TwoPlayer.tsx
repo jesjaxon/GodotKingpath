@@ -199,7 +199,6 @@ export default function TwoPlayer() {
   const [opponentConnected, setOpponentConnected] = useState(false);
   const [opponentTemporarilyDisconnected, setOpponentTemporarilyDisconnected] = useState(false);
   const [showRoomCreatedDialog, setShowRoomCreatedDialog] = useState(false);
-  const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('hardcore');
   const [isSearchingMatch, setIsSearchingMatch] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1265,14 +1264,14 @@ export default function TwoPlayer() {
                   if (isOnline && opponentConnected) {
                     startNewGame('hardcore');
                   } else if (!isOnline) {
-                    setShowRulesDialog(true);
+                    startNewGame('hardcore');
                   }
                 }}
                 disabled={isOnline && !opponentConnected}
                 className="border-primary text-primary hover:bg-primary/10"
               >
                 <RotateCcw className="w-4 h-4 mr-2" />
-                {isOnline ? 'New Game' : 'Dev: Game Mode'}
+                New Game
               </Button>
             </div>
             {!isOnline && (
@@ -1508,61 +1507,7 @@ export default function TwoPlayer() {
         </div>
       </div>
 
-      {/* Rules Dialog - Dev Tools Game Mode Selection */}
-      <Dialog open={showRulesDialog} onOpenChange={(open) => {
-        setShowRulesDialog(open);
-      }}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary">
-              Dev Tools: Game Mode
-            </DialogTitle>
-            <DialogDescription className="text-center text-accent pt-2">
-              Choose game mode for local testing
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-4">
-            <button
-              onClick={() => {
-                startNewGame('casual');
-                setShowRulesDialog(false);
-              }}
-              className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
-            >
-              <div className="font-bold text-primary text-lg mb-1">🕊️ Casual Mode</div>
-              <div className="text-sm text-accent">
-                Tiles cannot be captured by either side. Each player's tiles remain theirs once converted.
-              </div>
-            </button>
-
-            <button
-              onClick={() => {
-                startNewGame('conquest');
-                setShowRulesDialog(false);
-              }}
-              className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
-            >
-              <div className="font-bold text-primary text-lg mb-1">⚔️ Conquest Mode</div>
-              <div className="text-sm text-accent">
-                Tiles can be captured! Moving through an opponent's tile converts it to yours.
-              </div>
-            </button>
-
-            <button
-              onClick={() => {
-                startNewGame('hardcore');
-                setShowRulesDialog(false);
-              }}
-              className="w-full p-4 rounded-lg border-2 transition-all text-left border-border/50 bg-background/50 hover:border-primary/50"
-            >
-              <div className="font-bold text-primary text-lg mb-1">💀 Hardcore Mode (Default)</div>
-              <div className="text-sm text-accent">
-                Conquest rules + if your king's last position is captured, you lose immediately!
-              </div>
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      
 
       {/* Room Created Dialog */}
       <Dialog open={showRoomCreatedDialog} onOpenChange={setShowRoomCreatedDialog}>

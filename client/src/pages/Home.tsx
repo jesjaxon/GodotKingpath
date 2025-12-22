@@ -15,6 +15,7 @@ import {
   User,
   Trophy,
   Loader2,
+  Calendar, // Ensure Calendar is imported if used
 } from 'lucide-react';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -278,35 +279,35 @@ function DailyChallengesGrid() {
 
   useEffect(() => {
     loadDailyChallenges();
-    
+
     // Set up midnight refresh
     const now = new Date();
     const tomorrow = new Date(now);
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(0, 0, 0, 0);
     const msUntilMidnight = tomorrow.getTime() - now.getTime();
-    
+
     const midnightTimer = setTimeout(() => {
       loadDailyChallenges();
       // Set up daily interval after first midnight
       const dailyInterval = setInterval(loadDailyChallenges, 24 * 60 * 60 * 1000);
       return () => clearInterval(dailyInterval);
     }, msUntilMidnight);
-    
+
     return () => clearTimeout(midnightTimer);
   }, []);
 
   const loadDailyChallenges = async () => {
     setLoading(true);
     const today = new Date().toISOString().split('T')[0];
-    
+
     try {
       const [puzzle4x4, puzzle6x6, puzzle8x8] = await Promise.all([
         fetch(`/api/daily-puzzle/4?date=${today}`).then(r => r.json()),
         fetch(`/api/daily-puzzle/6?date=${today}`).then(r => r.json()),
         fetch(`/api/daily-puzzle/8?date=${today}`).then(r => r.json())
       ]);
-      
+
       setDailyChallenges({
         '4x4': puzzle4x4,
         '6x6': puzzle6x6,
@@ -359,7 +360,7 @@ function DailyChallengesGrid() {
 // Daily Challenge Card Component
 function DailyChallengeCard({ gridSize, puzzle, onClick }: { gridSize: number; puzzle: any; onClick: () => void }) {
   const difficultyStars = puzzle ? '★'.repeat(Math.min(puzzle.difficulty || 1, 5)) : '';
-  
+
   return (
     <Card className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer" onClick={onClick}>
       <div className="space-y-3">
@@ -370,7 +371,7 @@ function DailyChallengeCard({ gridSize, puzzle, onClick }: { gridSize: number; p
           </h3>
           <Trophy className="w-6 h-6 text-yellow-500" />
         </div>
-        
+
         {puzzle ? (
           <>
             <p className="text-sm text-accent line-clamp-1">{puzzle.name}</p>
@@ -401,6 +402,7 @@ export default function Home() {
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null); // Added playerProfile state
   const [showBotTools, setShowBotTools] = useState(false);
+  const [showGameModes, setShowGameModes] = useState(false); // State for game modes dialog
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>([]);
   const [selectedBot, setSelectedBot] = useState<BotProfile | null>(null);
   const [loadingBots, setLoadingBots] = useState(false);
@@ -586,12 +588,26 @@ export default function Home() {
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
               <div className="space-y-2">
                 <Button 
-                  onClick={() => setShowBotTools(true)} // Open Bot Tools dialog
+                  onClick={() => {
+                    setShowSettingsDialog(false);
+                    setShowBotTools(true);
+                  }}
                   className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
                   variant="outline"
                   size="sm"
                 >
                   🤖 Bot Tools
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setShowSettingsDialog(false);
+                    setShowGameModes(true);
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  🎮 Game Modes
                 </Button>
               </div>
             </div>
@@ -736,6 +752,56 @@ export default function Home() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Game Modes Dialog */}
+      <Dialog open={showGameModes} onOpenChange={setShowGameModes}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-display text-primary text-center">
+              Game Modes
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Button 
+              onClick={() => {
+                setLocation('/game-mode-4x4');
+                setShowGameModes(false);
+              }} 
+              className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+              variant="outline"
+            >
+              4x4 Mode
+            </Button>
+            <Button 
+              onClick={() => {
+                setLocation('/game-mode-6x6');
+                setShowGameModes(false);
+              }} 
+              className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+              variant="outline"
+            >
+              6x6 Mode
+            </Button>
+            <Button 
+              onClick={() => {
+                setLocation('/puzzle');
+                setShowGameModes(false);
+              }} 
+              className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+              variant="outline"
+            >
+              8x8 Puzzle Mode
+            </Button>
+            <Button 
+              onClick={() => setShowGameModes(false)} 
+              variant="outline"
+              className="w-full border-red-500/50 text-red-500 hover:bg-red-500/10"
+            >
+              Close
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -211,6 +211,49 @@ class GameRoomManager {
     return roomId;
   }
 
+  async createRoomWithBothPlayers(player1Socket: WebSocket, player2Socket: WebSocket): Promise<string> {
+    let roomId: string;
+    let attempts = 0;
+
+    do {
+      const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+      const num = Math.floor(Math.random() * 100).toString().padStart(2, '0');
+      roomId = `${word}${num}`;
+      attempts++;
+
+      if (attempts > 1000) {
+        roomId = nanoid(8).toUpperCase();
+        break;
+      }
+    } while (this.isRedisConnected && this.redisClient && await this.redisClient.exists(`room:${roomId}`));
+
+    const player1Id = nanoid();
+    const player2Id = nanoid();
+    
+    const room: GameRoom = {
+      id: roomId,
+      player1Id,
+      player2Id,
+      createdAt: new Date(),
+      lastActivePlayer: player1Id
+    };
+
+    // Store in Redis if available
+    if (this.isRedisConnected && this.redisClient) {
+      await this.redisClient.set(`room:${roomId}`, JSON.stringify(room), { EX: 3600 }); // 1 hour expiry
+      console.log(`🏠 [Redis] Room created with both players: ${roomId}`);
+    }
+
+    // Store both sockets immediately
+    this.localSockets.set(roomId, { 
+      hostSocket: player1Socket,
+      guestSocket: player2Socket
+    });
+    console.log(`🔌 [Local] Both players registered for room: ${roomId}`);
+
+    return roomId;
+  }
+
   async joinRoom(roomId: string, guestSocket: WebSocket): Promise<{ success: boolean; error?: string }> {
     console.log(`🚪 [Join Request] Room: ${roomId}, Instance: ${process.env.REPL_ID || 'unknown'}`);
 

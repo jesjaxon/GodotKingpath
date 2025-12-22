@@ -87,26 +87,14 @@ class MatchmakingQueue {
 
     console.log(`🎲 Random assignment: ${firstPlayer.playerName} is Player 1, ${secondPlayer.playerName} is Player 2`);
 
-    // Create a room for the PvP match - room is independent of both players
+    // Create a room for the PvP match
     const { gameRoomManager } = await import('./game-rooms');
-    const roomId = await gameRoomManager.createRoom(firstPlayer.socket);
+    const roomId = await gameRoomManager.createRoomWithBothPlayers(firstPlayer.socket, secondPlayer.socket);
 
-    console.log(`✓ Created room ${roomId}`);
-
-    // Wait a bit for room creation to complete, then add second player
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    const joinResult = await gameRoomManager.joinRoom(roomId, secondPlayer.socket);
-
-    if (joinResult.success) {
-      console.log(`✓ Both players in room ${roomId}`);
-    } else {
-      console.error(`✗ Failed to setup room ${roomId}:`, joinResult.error);
-      return;
-    }
+    console.log(`✓ Created room ${roomId} with both players`);
 
     // Small delay to ensure room is fully set up
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => setTimeout(resolve, 200));
 
     // Notify first player (Player 1)
     if (firstPlayer.socket.readyState === WebSocket.OPEN) {
@@ -159,8 +147,6 @@ class MatchmakingQueue {
     } else {
       console.error(`✗ Player 2 socket closed, cannot send match_found`);
     }
-
-    console.log(`✅ Both players notified and connected in room ${roomId}`);
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {

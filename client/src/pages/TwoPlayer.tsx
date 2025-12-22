@@ -1104,15 +1104,15 @@ export default function TwoPlayer() {
         }
 
         // Get player profile to get the profile ID
-        const response = await fetch('/api/player/profile', {
+        const profileResponse = await fetch('/api/player/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ deviceId })
         });
-        const profile = await response.json();
+        const profile = await profileResponse.json();
 
         // Record the match result
-        const response = await fetch('/api/match/result', {
+        const matchResponse = await fetch('/api/match/result', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1126,8 +1126,8 @@ export default function TwoPlayer() {
           })
         });
 
-        if (response.ok) {
-          const result = await response.json();
+        if (matchResponse.ok) {
+          const result = await matchResponse.json();
           console.log('Match result recorded:', result);
         }
       } catch (error) {

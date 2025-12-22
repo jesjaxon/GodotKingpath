@@ -19,24 +19,6 @@ import Account from '@/pages/Account';
 import NotFound from '@/pages/not-found';
 import { useLocation } from "wouter";
 
-// Mock MatchPlay component for routing purposes
-function MatchPlay() {
-  const [location, setLocation] = useLocation();
-
-  // Simulate checking for a player and redirecting
-  // In a real application, this logic would involve fetching data or checking state
-  const playerFound = Math.random() > 0.5; // Simulate player found or not
-
-  if (playerFound) {
-    setLocation("https://kings-path.com/PVP-Match");
-    return null; // Or a loading indicator
-  } else {
-    setLocation("https://kings-path.com/match-play");
-    return null; // Or a loading indicator
-  }
-}
-
-
 function Router() {
   const [location] = useLocation();
 
@@ -60,7 +42,7 @@ function Router() {
     case '/game-mode-6x6':
       return <GameMode6x6 />;
     case '/match-play':
-      return <MatchPlay />; // Use the new MatchPlay component for this route
+      return <OnlineBotGame />;
     case '/puzzle-creator-4x4':
       return <PuzzleCreator4x4 />;
     case '/puzzle-creator-6x6':

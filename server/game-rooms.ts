@@ -116,8 +116,8 @@ class GameRoomManager {
     }
   }
 
-  async reconnectPlayer(roomId: string, playerSocket: WebSocket, isPlayer1: boolean): Promise<{ success: boolean; error?: string; hasOtherPlayer?: boolean }> {
-    console.log(`🔄 [Reconnect] Player ${isPlayer1 ? '1' : '2'} attempting to reconnect to room: ${roomId}`);
+  async reconnectPlayer(roomId: string, playerSocket: WebSocket, playerNumber: number): Promise<{ success: boolean; error?: string; hasOtherPlayer?: boolean }> {
+    console.log(`🔄 [Reconnect] Player ${playerNumber} attempting to reconnect to room: ${roomId}`);
     
     // Check if room exists in Redis
     let room: GameRoom | null = null;
@@ -133,28 +133,28 @@ class GameRoomManager {
       return { success: false, error: 'Room not found' };
     }
 
-    // Check if there's a disconnected host for this room
+    // Check if there's a disconnected player for this room
     const disconnectedHost = this.disconnectedHosts.get(roomId);
     if (disconnectedHost) {
       clearTimeout(disconnectedHost.timeout);
       this.disconnectedHosts.delete(roomId);
     }
 
-    // Restore socket based on player number
+    // Restore socket based on player number (player 1 = host socket, player 2 = guest socket)
     const sockets = this.localSockets.get(roomId) || {};
-    if (isPlayer1) {
+    if (playerNumber === 1) {
       sockets.hostSocket = playerSocket;
     } else {
       sockets.guestSocket = playerSocket;
     }
     this.localSockets.set(roomId, sockets);
 
-    const hasOtherPlayer = isPlayer1 
+    const hasOtherPlayer = playerNumber === 1 
       ? (!!room.player2Id && !!sockets.guestSocket)
       : (!!sockets.hostSocket);
 
     // Notify other player that opponent reconnected
-    const otherSocket = isPlayer1 ? sockets.guestSocket : sockets.hostSocket;
+    const otherSocket = playerNumber === 1 ? sockets.guestSocket : sockets.hostSocket;
     if (otherSocket?.readyState === WebSocket.OPEN) {
       otherSocket.send(JSON.stringify({ type: 'opponent_reconnected' }));
       console.log(`📢 [Reconnect] Notified other player that opponent reconnected`);
@@ -164,13 +164,13 @@ class GameRoomManager {
     if (this.isRedisConnected && this.redisClient) {
       await this.redisClient.publish('room-messages', JSON.stringify({
         roomId,
-        type: isPlayer1 ? 'to_guest' : 'to_host',
+        type: playerNumber === 1 ? 'to_guest' : 'to_host',
         payload: { type: 'opponent_reconnected' },
         senderId: process.env.REPL_ID || 'unknown'
       }));
     }
 
-    console.log(`✅ [Reconnect] Player ${isPlayer1 ? '1' : '2'} successfully reconnected to room: ${roomId}, other player present: ${hasOtherPlayer}`);
+    console.log(`✅ [Reconnect] Player ${playerNumber} successfully reconnected to room: ${roomId}, other player present: ${hasOtherPlayer}`);
     return { success: true, hasOtherPlayer };
   }
 

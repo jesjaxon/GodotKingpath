@@ -182,16 +182,21 @@ export default function PvPMatch() {
 
         setRoomId(pvpData.roomId);
         setIsHost(pvpData.isHost || false);
-        setMyPlayerNumber(pvpData.playerNumber || (pvpData.isHost ? 1 : 2));
+        setMyPlayerNumber(pvpData.playerNumber);
         setOpponentConnected(true);
 
         setPlayerName(pvpData.playerName || 'You');
         setOpponentName(pvpData.opponentName || 'Opponent');
 
-        console.log('Initializing PvP game state from auto-match');
-        const newGameState = initializeGame(pvpData.gameSettings?.gameMode || 'conquest');
+        console.log(`Initializing PvP game state - I am Player ${pvpData.playerNumber}`);
+        const newGameState = initializeGame(pvpData.gameSettings?.gameMode || 'hardcore');
         setGameState(newGameState);
         setGameStartTime(Date.now());
+
+        // Store for reconnection
+        localStorage.setItem('activeRoomId', pvpData.roomId);
+        localStorage.setItem('myPlayerNumber', pvpData.playerNumber.toString());
+        localStorage.setItem('isRoomHost', pvpData.isHost ? 'true' : 'false');
 
         // Clear sessionStorage after reading
         sessionStorage.removeItem('pvpMatchData');
@@ -201,14 +206,19 @@ export default function PvPMatch() {
           gameWebSocket.connect();
         }
 
-        // Join the room
+        // Join the room with reconnection support
         setTimeout(() => {
           if (pvpData.isHost) {
-            console.log('Host creating/joining room:', pvpData.roomId);
-            gameWebSocket.send('create_room', { roomId: pvpData.roomId });
+            console.log('Player 1 creating/joining room:', pvpData.roomId);
+            gameWebSocket.send('reconnect_host', { 
+              roomId: pvpData.roomId,
+              playerNumber: pvpData.playerNumber
+            });
           } else {
-            console.log('Guest joining room:', pvpData.roomId);
-            gameWebSocket.send('join_room', { roomId: pvpData.roomId });
+            console.log('Player 2 joining room:', pvpData.roomId);
+            gameWebSocket.send('join_room', { 
+              roomId: pvpData.roomId 
+            });
           }
         }, 500);
       } catch (error) {
@@ -216,9 +226,30 @@ export default function PvPMatch() {
         setLocation('/');
       }
     } else {
-      // No auto-match data, redirect to home
-      console.log('No PvP match data found, redirecting to home');
-      setLocation('/');
+      // Check if we're reconnecting
+      const cachedRoomId = localStorage.getItem('activeRoomId');
+      const cachedPlayerNumber = localStorage.getItem('myPlayerNumber');
+      
+      if (cachedRoomId && cachedPlayerNumber) {
+        console.log('🔄 Reconnecting to room:', cachedRoomId, 'as Player', cachedPlayerNumber);
+        setRoomId(cachedRoomId);
+        setMyPlayerNumber(parseInt(cachedPlayerNumber));
+        
+        if (!gameWebSocket.isConnected()) {
+          gameWebSocket.connect();
+        }
+        
+        setTimeout(() => {
+          gameWebSocket.send('reconnect_host', {
+            roomId: cachedRoomId,
+            playerNumber: parseInt(cachedPlayerNumber)
+          });
+        }, 500);
+      } else {
+        // No data at all, redirect to home
+        console.log('No PvP match data found, redirecting to home');
+        setLocation('/');
+      }
     }
   }, []);
 

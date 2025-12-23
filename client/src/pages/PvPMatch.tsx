@@ -293,30 +293,36 @@ export default function PvPMatch() {
     // Only show valid moves if it's this player's turn
     if (gameState.currentPlayer !== myPlayerNumber) {
       setValidMoves(new Set());
-      console.log(`⏸️ Not your turn - waiting for Player ${gameState.currentPlayer}`);
+      console.log(`⏸️ Not your turn - waiting for Player ${gameState.currentPlayer}, you are Player ${myPlayerNumber}`);
       return;
     }
 
-    console.log(`✅ Your turn - Player ${myPlayerNumber}`);
+    console.log(`✅ Your turn - Player ${myPlayerNumber}, calculating moves...`);
 
-    const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
-    const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
-    const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
+    const currentPos = myPlayerNumber === 1 ? gameState.player1Pos : gameState.player2Pos;
+    const currentAbility = myPlayerNumber === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentPos = myPlayerNumber === 1 ? gameState.player2Pos : gameState.player1Pos;
+
+    console.log(`   Current pos: (${currentPos.row}, ${currentPos.col}), Ability: ${currentAbility}`);
 
     const moves = getValidMovesForPlayer(
       gameState.board,
       currentPos,
       currentAbility,
-      gameState.currentPlayer,
+      myPlayerNumber,
       gridSize,
       gameState,
       opponentPos
     );
+    
+    console.log(`   Found ${moves.length} valid moves for Player ${myPlayerNumber}`);
+    
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
     if (gameState.gameMode === 'hardcore') {
-      if (isValidMoveForPlayer(currentPos, opponentPos, currentAbility, gameState.currentPlayer, gridSize, gameState, opponentPos)) {
+      if (isValidMoveForPlayer(currentPos, opponentPos, currentAbility, myPlayerNumber, gridSize, gameState, opponentPos)) {
         moveSet.add(`${opponentPos.row},${opponentPos.col}`);
+        console.log(`   Added opponent capture at (${opponentPos.row}, ${opponentPos.col})`);
       }
     }
 

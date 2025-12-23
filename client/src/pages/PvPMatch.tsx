@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -343,117 +342,105 @@ export default function PvPMatch() {
       return;
     }
 
-    // Strict turn validation
-    if (myPlayerNumber !== gameState.currentPlayer) {
-      console.log(`❌ TURN VIOLATION: It's Player ${gameState.currentPlayer}'s turn, you are Player ${myPlayerNumber}`);
+    if (gameState.currentPlayer !== myPlayerNumber) {
+      console.log('❌ Not your turn');
       return;
     }
 
-    console.log(`✅ Valid move attempt by Player ${myPlayerNumber}`);
+    const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
+    const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
+    const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    const currentPlayer = gameState.currentPlayer;
-    const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
-    const currentAbility = currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
-    const opponentPos = currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
-
-    const isHardcoreMode = gameState.gameMode === 'hardcore';
-    const isDirectKingCapture = isHardcoreMode && to.row === opponentPos.row && to.col === opponentPos.col;
-
-    if (!isDirectKingCapture) {
-      if (!isValidMoveForPlayer(currentPos, to, currentAbility, currentPlayer, gridSize)) {
-        return;
-      }
+    const isValid = validMoves.has(`${to.row},${to.col}`);
+    if (!isValid) {
+      console.log('❌ Invalid move');
+      return;
     }
 
-    const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
+    console.log(`✅ Player ${myPlayerNumber} making move to (${to.row}, ${to.col})`);
 
+    const isDirectKingCapture = to.row === opponentPos.row && to.col === opponentPos.col;
     let capturedOpponentKingInPath = false;
-    if (isHardcoreMode && !isDirectKingCapture) {
-      for (const pos of path) {
-        if (pos.row === opponentPos.row && pos.col === opponentPos.col) {
-          capturedOpponentKingInPath = true;
-          break;
-        }
-      }
+
+    if (gameState.gameMode === 'hardcore') {
+      const path = getPath(currentPos, to, currentAbility);
+      capturedOpponentKingInPath = path.some(pos =>
+        pos.row === opponentPos.row && pos.col === opponentPos.col
+      );
     }
 
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
-    const player1Converted = new Set(gameState.player1Converted);
-    const player2Converted = new Set(gameState.player2Converted);
-    const currentGameMode = gameState.gameMode || 'conquest';
+    const oldTile = newBoard[currentPos.row][currentPos.col];
+    const newTile = newBoard[to.row][to.col];
 
-    path.forEach(pos => {
-      const key = `${pos.row},${pos.col}`;
+    newBoard[to.row][to.col] = {
+      type: currentAbility,
+      isKing: oldTile.isKing || newTile.isKing
+    };
+    newBoard[currentPos.row][currentPos.col] = {
+      type: oldTile.type,
+      isKing: false
+    };
 
-      if (currentPlayer === 1) {
-        if (currentGameMode === 'casual') {
-          if (!player2Converted.has(key)) {
-            player1Converted.add(key);
-          }
-        } else {
-          player1Converted.add(key);
-          player2Converted.delete(key);
-        }
-      } else {
-        if (currentGameMode === 'casual') {
-          if (!player1Converted.has(key)) {
-            player2Converted.add(key);
-          }
-        } else {
-          player2Converted.add(key);
-          player1Converted.delete(key);
-        }
+    const newConverted = gameState.currentPlayer === 1
+      ? new Set(gameState.player1Converted)
+      : new Set(gameState.player2Converted);
+
+    if (oldTile.isKing || newTile.isKing) {
+      newConverted.add(`${to.row},${to.col}`);
+    }
+
+    let gameWinner: Player | null = null;
+
+    if (gameState.gameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
+      gameWinner = gameState.currentPlayer;
+      console.log(`🏆 HARDCORE WIN! Player ${gameWinner} captured opponent's king!`);
+    } else {
+      const player1AllConverted = gameState.currentPlayer === 1
+        ? Array.from(newConverted).every(pos => {
+            const [r, c] = pos.split(',').map(Number);
+            return newBoard[r][c].isKing;
+          })
+        : Array.from(gameState.player1Converted).every(pos => {
+            const [r, c] = pos.split(',').map(Number);
+            return newBoard[r][c].isKing;
+          });
+
+      const player2AllConverted = gameState.currentPlayer === 2
+        ? Array.from(newConverted).every(pos => {
+            const [r, c] = pos.split(',').map(Number);
+            return newBoard[r][c].isKing;
+          })
+        : Array.from(gameState.player2Converted).every(pos => {
+            const [r, c] = pos.split(',').map(Number);
+            return newBoard[r][c].isKing;
+          });
+
+      if (player1AllConverted && gameState.player1Converted.size > 0) {
+        gameWinner = 1;
+      } else if (player2AllConverted && gameState.player2Converted.size > 0) {
+        gameWinner = 2;
       }
-    });
-
-    const landingTile = gameState.board[to.row][to.col];
-    let newAbility: PieceType = landingTile.type;
-
-    const opponentConverted = currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
-    const ownConverted = currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
-    const toKey = `${to.row},${to.col}`;
-    const wasAlreadyConverted = ownConverted.has(toKey) || opponentConverted.has(toKey);
-
-    if (wasAlreadyConverted) {
-      newAbility = 'K';
     }
 
     const newState: PvPGameState = {
       ...gameState,
       board: newBoard,
-      player1Pos: currentPlayer === 1 ? to : gameState.player1Pos,
-      player2Pos: currentPlayer === 2 ? to : gameState.player2Pos,
-      player1Ability: currentPlayer === 1 ? newAbility : gameState.player1Ability,
-      player2Ability: currentPlayer === 2 ? newAbility : gameState.player2Ability,
-      player1Converted,
-      player2Converted,
-      currentPlayer: currentPlayer === 1 ? 2 : 1,
+      player1Pos: gameState.currentPlayer === 1 ? to : gameState.player1Pos,
+      player2Pos: gameState.currentPlayer === 2 ? to : gameState.player2Pos,
+      player1Ability: gameState.currentPlayer === 1 ? newTile.type : gameState.player1Ability,
+      player2Ability: gameState.currentPlayer === 2 ? newTile.type : gameState.player2Ability,
+      player1Converted: gameState.currentPlayer === 1 ? newConverted : gameState.player1Converted,
+      player2Converted: gameState.currentPlayer === 2 ? newConverted : gameState.player2Converted,
+      currentPlayer: (gameState.currentPlayer === 1 ? 2 : 1) as Player
     };
 
-    if (currentPlayer === 1) {
-      newState.player1Moves = gameState.player1Moves + 1;
-    } else {
-      newState.player2Moves = gameState.player2Moves + 1;
-    }
-
-    let gameWinner: Player | null = null;
-
-    if (currentGameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath)) {
-      gameWinner = currentPlayer;
-    } else {
-      const totalTiles = gridSize * gridSize;
-      const p1Score = player1Converted.size;
-      const p2Score = player2Converted.size;
-
-      if (p1Score + p2Score >= totalTiles) {
-        gameWinner = p1Score > p2Score ? 1 : 2;
-      }
-    }
+    // Update local state first
+    setGameState(newState);
 
     if (gameWinner) {
       setWinner(gameWinner);
       setShowWinDialog(true);
-      setGameState(newState);
 
       confetti({
         particleCount: 100,
@@ -461,24 +448,28 @@ export default function PvPMatch() {
         origin: { y: 0.6 },
         colors: gameWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
       });
-    } else {
-      setGameState(newState);
     }
 
-    // Broadcast move to opponent via room broadcast
-    if (roomId) {
-      const syncState = {
+    // ALWAYS send the move to the opponent, regardless of player number
+    if (roomId && opponentConnected) {
+      const isHardcoreWin = gameState.gameMode === 'hardcore' && (isDirectKingCapture || capturedOpponentKingInPath);
+
+      const stateToSend = {
         ...newState,
         player1Converted: Array.from(newState.player1Converted),
         player2Converted: Array.from(newState.player2Converted),
-        winner: gameWinner || undefined
       };
-      
-      gameWebSocket.send('sync_state', { 
+
+      console.log(`📤 Player ${myPlayerNumber} sending move to opponent`);
+
+      // Both players send via guest_move channel
+      gameWebSocket.send('guest_move', {
         roomId,
-        state: syncState 
+        newState: stateToSend,
+        winner: gameWinner || undefined,
+        isHardcoreWin,
+        capturedKingPos: isHardcoreWin ? opponentPos : undefined
       });
-      console.log(`📡 Move synced to opponent - now Player ${newState.currentPlayer}'s turn`);
     }
   };
 

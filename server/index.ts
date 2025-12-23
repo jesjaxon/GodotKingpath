@@ -184,27 +184,38 @@ wss.on('connection', (ws: WebSocket, req) => {
         }
 
         case 'guest_move': {
-          // Guest sends move to host
-          const room = Array.from(gameRoomManager.getRooms().values())
-            .find((r: any) => r.guestSocket === ws);
+          // Relay move from any player to their opponent
+          const { roomId: moveRoomId } = message;
+          
+          if (!moveRoomId) {
+            console.log('ERROR: No roomId in guest_move');
+            break;
+          }
 
-          if (room && room.hostSocket && room.hostSocket.readyState === WebSocket.OPEN) {
-            // Validate it was actually guest's turn (player 2)
-            if (message.newState.currentPlayer === 1) {
-              // After the move, it should be player 1's turn (meaning player 2 just moved)
-              console.log('✓ Server relaying valid guest move to host');
-              room.hostSocket.send(JSON.stringify({
-                type: 'guest_move',
-                newState: message.newState,
-                winner: message.winner,
-                isHardcoreWin: message.isHardcoreWin,
-                capturedKingPos: message.capturedKingPos
-              }));
-            } else {
-              console.log('❌ Invalid guest move - not their turn');
-            }
+          const room = Array.from(gameRoomManager.getRooms().values())
+            .find((r: any) => gameRoomManager.getRooms().get(moveRoomId) === r);
+
+          if (!room) {
+            console.log(`ERROR: Room ${moveRoomId} not found for move relay`);
+            break;
+          }
+
+          // Determine which socket is sending and which should receive
+          const isSenderHost = room.hostSocket === ws;
+          const targetSocket = isSenderHost ? room.guestSocket : room.hostSocket;
+          const senderName = isSenderHost ? 'Player 1' : 'Player 2';
+
+          if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
+            console.log(`✓ Server relaying move from ${senderName} to opponent`);
+            targetSocket.send(JSON.stringify({
+              type: 'guest_move',
+              newState: message.newState,
+              winner: message.winner,
+              isHardcoreWin: message.isHardcoreWin,
+              capturedKingPos: message.capturedKingPos
+            }));
           } else {
-            console.log('ERROR: Could not relay guest move - host not found or disconnected');
+            console.log(`ERROR: Could not relay move from ${senderName} - opponent not connected`);
           }
           break;
         }

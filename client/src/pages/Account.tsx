@@ -110,18 +110,19 @@ export default function Account() {
     }
 
     loadProfile();
-    loadRecentMatches();
-    loadFriends();
-    loadFriendRequests();
-    loadDailyScores();
-    loadInbox();
-    loadUnreadCount();
   }, []);
+
+  // Load match history when profile is available
+  useEffect(() => {
+    if (profile) {
+      loadRecentMatches();
+    }
+  }, [profile]);
 
   const loadRecentMatches = async () => {
     if (!profile) return;
     try {
-      const response = await fetch(`/api/player/${profile.id}/matches?limit=10`);
+      const response = await fetch(`/api/player/${profile.id}/match-history?limit=10`);
       const data = await response.json();
       setRecentMatches(data);
     } catch (error) {
@@ -487,8 +488,8 @@ export default function Account() {
               <h2 className="text-xl font-bold text-primary mb-4">Recent Matches</h2>
               <div className="space-y-2 max-h-64 overflow-y-auto">
                 {recentMatches.map((match) => {
-                  const isWin = match.winnerId === profile.id;
-                  const isDraw = !match.winnerId;
+                  const isWin = match.won;
+                  const isDraw = match.draw;
                   return (
                     <Card key={match.id} className="p-3 bg-background/30 border-primary/20">
                       <div className="flex items-center justify-between">
@@ -503,12 +504,13 @@ export default function Account() {
                           <span className={`font-semibold ${isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}`}>
                             {isWin ? 'Win' : isDraw ? 'Draw' : 'Loss'}
                           </span>
+                          <span className="text-sm text-accent">vs {match.opponentName}</span>
                         </div>
                         <div className="text-sm text-accent flex items-center gap-3">
                           <span className="capitalize">{match.gameMode}</span>
-                          <span>{match.isBot ? 'vs Bot' : 'vs Player'}</span>
-                          <span className={match.player1RatingChange >= 0 ? 'text-green-500' : 'text-red-500'}>
-                            {match.player1RatingChange >= 0 ? '+' : ''}{match.player1RatingChange}
+                          <span>{match.isBot ? 'Bot' : 'PvP'}</span>
+                          <span className={match.playerRatingChange >= 0 ? 'text-green-500' : 'text-red-500'}>
+                            {match.playerRatingChange >= 0 ? '+' : ''}{match.playerRatingChange}
                           </span>
                         </div>
                       </div>

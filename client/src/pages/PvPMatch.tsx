@@ -176,6 +176,7 @@ export default function PvPMatch() {
   const [opponentRating, setOpponentRating] = useState(1000);
   const [showPlayerProfile, setShowPlayerProfile] = useState(false);
   const [selectedProfileData, setSelectedProfileData] = useState<any>(null);
+  const [ratingChanges, setRatingChanges] = useState<{player1Change: number, player2Change: number, newRating1: number, newRating2: number} | null>(null);
 
   const loadProfile = async (profileId: string | null) => {
     if (!profileId) return;
@@ -356,7 +357,7 @@ export default function PvPMatch() {
     const player2RatingValue = myPlayerNumber === 1 ? opponentRating : playerRating;
 
     try {
-      const response = await fetch('/api/match/record', {
+      const response = await fetch('/api/match/result', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -364,8 +365,7 @@ export default function PvPMatch() {
         body: JSON.stringify({
           player1Id,
           player2Id,
-          player1Rating: player1RatingValue,
-          player2Rating: player2RatingValue,
+          isBot: false,
           winnerId: winnerId === 1 ? player1Id : (winnerId === 2 ? player2Id : null),
           gameMode: gameState?.gameMode || 'conquest',
           movesPlayed,
@@ -376,6 +376,23 @@ export default function PvPMatch() {
       if (response.ok) {
         const result = await response.json();
         console.log('✅ Match recorded successfully:', result);
+        
+        // Store rating changes
+        setRatingChanges({
+          player1Change: result.player1RatingChange,
+          player2Change: result.player2RatingChange,
+          newRating1: result.newRating1,
+          newRating2: result.newRating2
+        });
+
+        // Update local ratings
+        if (myPlayerNumber === 1) {
+          setPlayerRating(result.newRating1);
+          setOpponentRating(result.newRating2);
+        } else {
+          setPlayerRating(result.newRating2);
+          setOpponentRating(result.newRating1);
+        }
       } else {
         console.error('Failed to record match');
       }
@@ -586,14 +603,17 @@ export default function PvPMatch() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 
-              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
-              onClick={() => {
-                const profileId = myPlayerNumber === 2 ? playerProfileId : opponentProfileId;
-                loadProfile(profileId);
-              }}
-            >
-              {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
+            <h2 className="text-xl font-bold text-red-500 mb-2">
+              <span 
+                className="cursor-pointer hover:underline"
+                onClick={() => {
+                  const profileId = myPlayerNumber === 2 ? playerProfileId : opponentProfileId;
+                  loadProfile(profileId);
+                }}
+              >
+                {myPlayerNumber === 2 ? playerName : opponentName}
+              </span>
+              {myPlayerNumber === 2 ? ' (You)' : ''}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -677,14 +697,17 @@ export default function PvPMatch() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 
-              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
-              onClick={() => {
-                const profileId = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
-                loadProfile(profileId);
-              }}
-            >
-              {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
+            <h2 className="text-xl font-bold text-blue-500 mb-2">
+              <span 
+                className="cursor-pointer hover:underline"
+                onClick={() => {
+                  const profileId = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
+                  loadProfile(profileId);
+                }}
+              >
+                {myPlayerNumber === 1 ? playerName : opponentName}
+              </span>
+              {myPlayerNumber === 1 ? ' (You)' : ''}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -722,7 +745,7 @@ export default function PvPMatch() {
               {winner === myPlayerNumber ? 'You Win!' : 'Opponent Wins!'}
             </DialogTitle>
             <DialogDescription className="text-center pt-4">
-              <div className="space-y-2">
+              <div className="space-y-4">
                 <div className="text-lg">
                   <span className={winner === 1 ? "text-blue-500 font-bold" : "text-red-500 font-bold"}>
                     {winner === 1 ? (myPlayerNumber === 1 ? playerName : opponentName) : (myPlayerNumber === 2 ? playerName : opponentName)}
@@ -731,6 +754,39 @@ export default function PvPMatch() {
                     {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
                   </span> tiles
                 </div>
+                
+                {/* Rating Changes */}
+                {ratingChanges && (
+                  <div className="pt-2 border-t border-border/30">
+                    <div className="text-sm font-semibold text-primary mb-2">Rating Changes</div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-blue-500">{myPlayerNumber === 1 ? 'You' : opponentName}:</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-accent">
+                            {myPlayerNumber === 1 ? (playerRating - ratingChanges.player1Change) : (opponentRating - ratingChanges.player1Change)}
+                          </span>
+                          <span className={`text-sm font-bold ${ratingChanges.player1Change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            {ratingChanges.player1Change >= 0 ? '+' : ''}{ratingChanges.player1Change}
+                          </span>
+                          <span className="text-sm text-primary">→ {ratingChanges.newRating1}</span>
+                        </div>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-red-500">{myPlayerNumber === 2 ? 'You' : opponentName}:</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-accent">
+                            {myPlayerNumber === 2 ? (playerRating - ratingChanges.player2Change) : (opponentRating - ratingChanges.player2Change)}
+                          </span>
+                          <span className={`text-sm font-bold ${ratingChanges.player2Change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            {ratingChanges.player2Change >= 0 ? '+' : ''}{ratingChanges.player2Change}
+                          </span>
+                          <span className="text-sm text-primary">→ {ratingChanges.newRating2}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </DialogDescription>
           </DialogHeader>

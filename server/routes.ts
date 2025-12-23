@@ -760,7 +760,6 @@ export async function registerRoutes(
       // Update player 1 rating and game stats
       const newRating1 = player1Rating + ratingChange1;
       const player1Won = winnerId === player1Id;
-      const player1Lost = winnerId !== null && winnerId !== player1Id;
       await db.update(playerProfiles)
         .set({
           rating: Math.max(100, newRating1), // Ensure rating doesn't go below 100
@@ -773,21 +772,26 @@ export async function registerRoutes(
       const updatedPlayer1 = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.id, player1Id))
         .limit(1);
-      console.log(`✅ Player 1 (${player1Id}) updated: Games ${player1Profile[0].gamesPlayed} → ${updatedPlayer1[0].gamesPlayed}, Wins ${player1Profile[0].gamesWon} → ${updatedPlayer1[0].gamesWon}, Rating ${player1Rating} → ${updatedPlayer1[0].rating}`);
+      console.log(`✅ Player 1 (${player1Id}) updated:`);
+      console.log(`   Games: ${player1Profile[0].gamesPlayed} → ${updatedPlayer1[0].gamesPlayed}`);
+      console.log(`   Wins: ${player1Profile[0].gamesWon} → ${updatedPlayer1[0].gamesWon}`);
+      console.log(`   Rating: ${player1Rating} → ${updatedPlayer1[0].rating} (${ratingChange1 >= 0 ? '+' : ''}${ratingChange1})`);
 
       // Update player 2 rating and game stats (including bots)
       let newRating2 = player2Rating; // Initialize with current rating
       if (player2Id) { // Only update if player2Id exists
         const botProfileData = player2ProfileData ? player2ProfileData[0] : null;
         const player2Won = winnerId === player2Id;
-        const player2Lost = winnerId !== null && winnerId !== player2Id;
 
         newRating2 = player2Rating + ratingChange2;
+        const currentGamesPlayed = botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed;
+        const currentGamesWon = botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon;
+        
         await db.update(playerProfiles)
           .set({
             rating: Math.max(100, newRating2), // Ensure rating doesn't go below 100
-            gamesPlayed: (botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed) + 1,
-            gamesWon: player2Won ? (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon) + 1 : (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon),
+            gamesPlayed: currentGamesPlayed + 1,
+            gamesWon: player2Won ? currentGamesWon + 1 : currentGamesWon,
             updatedAt: sql`now()`
           })
           .where(eq(playerProfiles.id, player2Id));
@@ -795,7 +799,10 @@ export async function registerRoutes(
         const updatedPlayer2 = await db.select().from(playerProfiles)
           .where(eq(playerProfiles.id, player2Id))
           .limit(1);
-        console.log(`✅ Player 2 (${player2Id}) updated: Games ${(botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed)} → ${updatedPlayer2[0].gamesPlayed}, Wins ${(botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon)} → ${updatedPlayer2[0].gamesWon}, Rating ${player2Rating} → ${updatedPlayer2[0].rating}`);
+        console.log(`✅ Player 2 (${player2Id}) ${isBot ? '(Bot)' : ''} updated:`);
+        console.log(`   Games: ${currentGamesPlayed} → ${updatedPlayer2[0].gamesPlayed}`);
+        console.log(`   Wins: ${currentGamesWon} → ${updatedPlayer2[0].gamesWon}`);
+        console.log(`   Rating: ${player2Rating} → ${updatedPlayer2[0].rating} (${ratingChange2 >= 0 ? '+' : ''}${ratingChange2})`);
       }
 
       res.json({

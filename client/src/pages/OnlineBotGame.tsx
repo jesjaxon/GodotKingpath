@@ -106,7 +106,15 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
     }
 
     if (state && botProfileId) {
-      console.log("Recording match result to backend with bot profile...");
+      const duration = Math.floor((Date.now() - gameStartTime) / 1000);
+      
+      console.log("📊 Recording bot match result to backend...");
+      console.log("   Player ID:", playerProfile.id);
+      console.log("   Bot ID:", botProfileId);
+      console.log("   Winner:", winner === 1 ? 'Player' : 'Bot');
+      console.log("   Game Mode:", state.gameMode);
+      console.log("   Moves:", state.player1Moves + state.player2Moves);
+      console.log("   Duration:", duration, "seconds");
 
       const matchResult = await fetch('/api/match/result', {
         method: 'POST',
@@ -118,27 +126,35 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
           player2Id: botProfileId,
           isBot: true,
           botRating: botRating,
-          winnerId: winner === 1 ? playerProfile.id : botProfileId,
+          winnerId: winner === 1 ? playerProfile.id : (winner === 2 ? botProfileId : null),
           gameMode: state.gameMode,
           movesPlayed: state.player1Moves + state.player2Moves,
-          durationSeconds: 120 // Placeholder, you can track actual time
+          durationSeconds: duration
         }),
       });
 
-      const result = await matchResult.json();
-      console.log("Match result recorded successfully:", result);
-      console.log("New ratings - Player:", result.newRating1, "Bot:", result.newRating2);
+      if (matchResult.ok) {
+        const result = await matchResult.json();
+        console.log("✅ Bot match recorded successfully:", result);
+        console.log("   Player rating:", result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
+        console.log("   Bot rating:", result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
 
-      // Return rating updates
-      return {
-        player1NewRating: result.newRating1,
-        player2NewRating: result.newRating2,
-        player1RatingChange: result.player1RatingChange,
-        player2RatingChange: result.player2RatingChange
-      };
+        // Return rating updates
+        return {
+          player1NewRating: result.newRating1,
+          player2NewRating: result.newRating2,
+          player1RatingChange: result.player1RatingChange,
+          player2RatingChange: result.player2RatingChange
+        };
+      } else {
+        const errorText = await matchResult.text();
+        console.error("❌ Failed to record bot match:", matchResult.status, errorText);
+      }
+    } else {
+      console.log("⚠️ Cannot record match - missing bot profile ID or game state");
     }
   } catch (error) {
-    console.error("Failed to record match result:", error);
+    console.error("❌ Failed to record match result:", error);
   }
   return {}; // Return empty object if no rating updates
 }

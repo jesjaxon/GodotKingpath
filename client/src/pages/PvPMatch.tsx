@@ -355,13 +355,21 @@ export default function PvPMatch() {
 
     const player1Id = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
     const player2Id = myPlayerNumber === 1 ? opponentProfileId : playerProfileId;
+    
+    // Determine winner ID based on actual player IDs
+    let actualWinnerId = null;
+    if (winnerId !== null) {
+      actualWinnerId = winnerId === 1 ? player1Id : player2Id;
+    }
 
-    console.log('📊 Recording match result...');
+    console.log('📊 Recording PvP match result...');
     console.log('   Player 1 ID:', player1Id);
     console.log('   Player 2 ID:', player2Id);
-    console.log('   Winner:', winnerId === 1 ? 'Player 1' : (winnerId === 2 ? 'Player 2' : 'Draw'));
+    console.log('   Winner ID:', actualWinnerId);
+    console.log('   Winner Player:', winnerId);
     console.log('   Moves:', movesPlayed);
     console.log('   Duration:', duration, 'seconds');
+    console.log('   Game Mode:', gameState?.gameMode || 'conquest');
 
     try {
       const response = await fetch('/api/match/result', {
@@ -373,7 +381,7 @@ export default function PvPMatch() {
           player1Id,
           player2Id,
           isBot: false,
-          winnerId: winnerId === 1 ? player1Id : (winnerId === 2 ? player2Id : null),
+          winnerId: actualWinnerId,
           gameMode: gameState?.gameMode || 'conquest',
           movesPlayed,
           durationSeconds: duration,
@@ -382,9 +390,9 @@ export default function PvPMatch() {
 
       if (response.ok) {
         const result = await response.json();
-        console.log('✅ Match recorded successfully:', result);
-        console.log('   Player 1 rating:', playerRating, '→', result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
-        console.log('   Player 2 rating:', opponentRating, '→', result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
+        console.log('✅ PvP Match recorded successfully:', result);
+        console.log('   Player 1 rating:', result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
+        console.log('   Player 2 rating:', result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
         
         // Store rating changes
         setRatingChanges({
@@ -394,7 +402,7 @@ export default function PvPMatch() {
           newRating2: result.newRating2
         });
 
-        // Update local ratings
+        // Update local ratings based on which player we are
         if (myPlayerNumber === 1) {
           setPlayerRating(result.newRating1);
           setOpponentRating(result.newRating2);
@@ -404,10 +412,10 @@ export default function PvPMatch() {
         }
       } else {
         const errorText = await response.text();
-        console.error('❌ Failed to record match:', response.status, errorText);
+        console.error('❌ Failed to record PvP match:', response.status, errorText);
       }
     } catch (error) {
-      console.error('❌ Error recording match:', error);
+      console.error('❌ Error recording PvP match:', error);
     }
   };
 

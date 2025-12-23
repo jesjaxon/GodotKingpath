@@ -30,6 +30,9 @@ interface MatchRecord {
   movesPlayed: number;
   durationSeconds: number;
   createdAt: string;
+  opponentName?: string; // Added for clarity
+  playerRating?: number; // Added for clarity
+  playerRatingChange?: number; // Added for clarity
 }
 
 function getDeviceId(): string {
@@ -503,11 +506,33 @@ export default function Account() {
               <p className="text-sm text-accent text-center py-4">No matches played yet</p>
             ) : (
               <div className="space-y-2 max-h-96 overflow-y-auto">
-                {recentMatches.map((match) => {
-                  const isWin = match.won;
-                  const isDraw = match.draw;
-                  const matchDate = new Date(match.createdAt).toLocaleDateString();
-                  const opponentId = match.isPlayer1 ? match.player2Id : match.player1Id;
+                {recentMatches.map((match: any) => {
+                  const isWin = match.winnerId === profile?.id;
+                  const isDraw = match.winnerId === null;
+                  const isLoss = !isWin && !isDraw;
+                  const matchDate = new Date(match.createdAt).toLocaleDateString('en-US', { 
+                    month: 'short', 
+                    day: 'numeric', 
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  });
+
+                  // Determine if current player is player1 or player2
+                  const isPlayer1 = match.player1Id === profile?.id;
+                  const opponentId = isPlayer1 ? match.player2Id : match.player1Id;
+                  const playerRating = isPlayer1 ? match.player1Rating : match.player2Rating;
+                  const playerRatingChange = isPlayer1 ? match.player1RatingChange : match.player2RatingChange;
+                  const newRating = playerRating + playerRatingChange;
+
+                  // Get opponent name
+                  let opponentName = 'Unknown';
+                  if (match.isBot) {
+                    opponentName = 'Bot';
+                  } else if (match.opponentName) {
+                    opponentName = match.opponentName;
+                  }
+
                   return (
                     <Card key={match.id} className="p-3 bg-background/30 border-primary/20 hover:bg-background/40 transition-colors">
                       <div className="flex items-center justify-between mb-2">
@@ -520,7 +545,7 @@ export default function Account() {
                             <Target className="w-4 h-4 text-red-500" />
                           )}
                           <span className={`font-semibold ${isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}`}>
-                            {isWin ? 'Victory' : isDraw ? 'Draw' : 'Defeat'}
+                            {isWin ? 'Win' : isDraw ? 'Draw' : 'Loss'}
                           </span>
                           <span 
                             className="text-sm text-accent hover:text-primary cursor-pointer hover:underline"
@@ -531,23 +556,21 @@ export default function Account() {
                               }
                             }}
                           >
-                            vs {match.opponentName}
+                            vs {opponentName}
                           </span>
                         </div>
-                        <span className="text-xs text-accent">{matchDate}</span>
+                        <span className="text-xs text-accent whitespace-nowrap">{matchDate}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs text-accent">
                         <div className="flex items-center gap-3">
                           <span className="capitalize">{match.gameMode}</span>
                           <span>{match.isBot ? '🤖 Bot' : '👥 PvP'}</span>
-                          <span>{match.movesPlayed} moves</span>
-                          <span>{Math.floor(match.durationSeconds / 60)}:{(match.durationSeconds % 60).toString().padStart(2, '0')}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-accent">Rating:</span>
-                          <span className="font-semibold text-primary">{match.playerRating}</span>
-                          <span className={`font-bold ${match.playerRatingChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                            {match.playerRatingChange >= 0 ? '+' : ''}{match.playerRatingChange}
+                          <span className="text-accent">New Rating:</span>
+                          <span className="font-semibold text-primary">{newRating}</span>
+                          <span className={`font-bold ${playerRatingChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            ({playerRatingChange >= 0 ? '+' : ''}{playerRatingChange})
                           </span>
                         </div>
                       </div>

@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { 
-  executeMove, 
-  checkWin, 
-  BoardState, 
-  Position, 
+import {
+  executeMove,
+  checkWin,
+  BoardState,
+  Position,
   PieceType,
   isValidMove,
   getPath
@@ -14,7 +14,7 @@ import {
 import confetti from 'canvas-confetti';
 import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, User, UserPlus, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { 
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -139,6 +139,9 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
         console.log("✅ Bot match recorded successfully:", result);
         console.log("   Player rating:", result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
         console.log("   Bot rating:", result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
+
+        // Show rating change to user
+        alert(`Match Complete!\n\nYou ${winner === 1 ? 'Won!' : 'Lost'}\nRating: ${result.newRating1} (${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
 
         // Return rating updates
         return {
@@ -570,7 +573,7 @@ export default function OnlineBotGame() {
 
       // High priority: capturing opponent tiles (15 points per tile) - not in casual mode
       if (gameState.gameMode !== 'casual') {
-        const opponentTilesInPath = path.filter(pos => 
+        const opponentTilesInPath = path.filter(pos =>
           gameState.player1Converted.has(`${pos.row},${pos.col}`)
         ).length;
         score += opponentTilesInPath * 15;
@@ -610,7 +613,7 @@ export default function OnlineBotGame() {
       }
 
       // Bonus for moves that get us closer to player's position (aggressive) - but not in hardcore if dangerous
-      const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) + 
+      const distToPlayer = Math.abs(move.row - gameState.player1Pos.row) +
                           Math.abs(move.col - gameState.player1Pos.col);
       score += Math.max(0, 10 - distToPlayer);
 
@@ -894,7 +897,7 @@ export default function OnlineBotGame() {
   const gap = 6;
 
   return (
-    <div 
+    <div
       className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
@@ -927,8 +930,8 @@ export default function OnlineBotGame() {
             </div>
           </div>
 
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             onClick={startNewGame}
             className="border-primary text-primary hover:bg-primary/10"
           >
@@ -945,7 +948,7 @@ export default function OnlineBotGame() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 
+            <h2
               className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
               onClick={async () => {
                 if (botProfileId) {
@@ -989,9 +992,9 @@ export default function OnlineBotGame() {
 
           <div className="flex items-center justify-center">
             <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">
-              <div 
+              <div
                 className="grid bg-background/30 p-2 rounded-lg"
-                style={{ 
+                style={{
                   gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                   gap: `${gap}px`
                 }}
@@ -1035,10 +1038,10 @@ export default function OnlineBotGame() {
                         {isValid && gameState.currentPlayer === 1 && (
                           <div className="absolute w-2 h-2 rounded-full bg-accent animate-pulse z-50 top-1 left-1" />
                         )}
-                        <ChessPiece 
-                          type={tile.type} 
-                          isKing={isP1Converted || isP2Converted} 
-                          isCurrent={isP1 || isP2} 
+                        <ChessPiece
+                          type={tile.type}
+                          isKing={isP1Converted || isP2Converted}
+                          isCurrent={isP1 || isP2}
                         />
                       </button>
                     );
@@ -1049,7 +1052,7 @@ export default function OnlineBotGame() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 
+            <h2
               className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
               onClick={async () => {
                 try {
@@ -1123,7 +1126,7 @@ export default function OnlineBotGame() {
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Win Rate</div>
                   <div className="text-2xl font-bold text-primary">
-                    {selectedPlayer.profile.gamesPlayed > 0 
+                    {selectedPlayer.profile.gamesPlayed > 0
                       ? Math.round((selectedPlayer.profile.gamesWon / selectedPlayer.profile.gamesPlayed) * 100)
                       : 0}%
                   </div>

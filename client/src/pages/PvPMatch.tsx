@@ -342,7 +342,7 @@ export default function PvPMatch() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize, myPlayerNumber]);
 
-  const recordMatchResult = async (winnerId: Player) => {
+  const recordMatchResult = async (winnerId: Player | null) => {
     if (!playerProfileId || !opponentProfileId) {
       console.log('❌ Missing profile IDs, cannot record match');
       console.log('   playerProfileId:', playerProfileId);
@@ -390,9 +390,15 @@ export default function PvPMatch() {
 
       if (response.ok) {
         const result = await response.json();
-        console.log('✅ PvP Match recorded successfully:', result);
-        console.log('   Player 1 rating:', result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
-        console.log('   Player 2 rating:', result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
+        console.log('✅ Match result recorded:', result);
+        console.log(`   Player 1 rating: ${result.newRating1} (${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
+        console.log(`   Player 2 rating: ${result.newRating2} (${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
+
+        // Show rating change to user
+        const myRatingChange = myPlayerNumber === 1 ? result.player1RatingChange : result.player2RatingChange;
+        const myNewRating = myPlayerNumber === 1 ? result.newRating1 : result.newRating2;
+        const outcomeText = winnerId === null ? 'Draw' : (winnerId === myPlayerNumber ? 'You Won!' : 'You Lost');
+        alert(`Match Complete!\n\n${outcomeText}\nRating: ${myNewRating} (${myRatingChange >= 0 ? '+' : ''}${myRatingChange})`);
 
         // Store rating changes
         setRatingChanges({

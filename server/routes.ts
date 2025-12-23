@@ -429,7 +429,7 @@ export async function registerRoutes(
       const { gridSize } = req.params;
       const { date } = req.query;
       const targetDate = date || new Date().toISOString().split('T')[0];
-      
+
       let table;
       if (gridSize === '4') table = levels4x4;
       else if (gridSize === '6') table = levels6x6;
@@ -443,7 +443,7 @@ export async function registerRoutes(
           eq(table.dailyDate, targetDate)
         ))
         .limit(1);
-      
+
       res.json(level || null);
     } catch (error) {
       console.error("Error fetching daily puzzle:", error);
@@ -484,7 +484,7 @@ export async function registerRoutes(
         isDaily: true,
         dailyDate: targetDate
       }).returning();
-      
+
       console.log(`Successfully created daily puzzle for ${gridSize}x${gridSize}:`, dailyPuzzle.id);
       res.json(dailyPuzzle);
     } catch (error) {
@@ -497,7 +497,7 @@ export async function registerRoutes(
   app.get("/api/levels/:gridSize", async (req, res) => {
     try {
       const { gridSize } = req.params;
-      
+
       let table;
       if (gridSize === '4') table = levels4x4;
       else if (gridSize === '6') table = levels6x6;
@@ -536,7 +536,7 @@ export async function registerRoutes(
   app.post("/api/levels/:gridSize/:levelId/play", async (req, res) => {
     try {
       const { gridSize, levelId } = req.params;
-      
+
       let table;
       if (gridSize === '4') table = levels4x4;
       else if (gridSize === '6') table = levels6x6;
@@ -546,7 +546,7 @@ export async function registerRoutes(
       await db.update(table)
         .set({ playedCount: sql`${table.playedCount} + 1` })
         .where(eq(table.id, levelId));
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error updating level:", error);
@@ -558,7 +558,7 @@ export async function registerRoutes(
   app.post("/api/levels/:gridSize/:levelId/complete", async (req, res) => {
     try {
       const { gridSize, levelId } = req.params;
-      
+
       let table;
       if (gridSize === '4') table = levels4x4;
       else if (gridSize === '6') table = levels6x6;
@@ -568,7 +568,7 @@ export async function registerRoutes(
       await db.update(table)
         .set({ completedCount: sql`${table.completedCount} + 1` })
         .where(eq(table.id, levelId));
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error updating level:", error);
@@ -798,7 +798,7 @@ export async function registerRoutes(
         newRating2 = player2Rating + ratingChange2;
         const currentGamesPlayed = botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed;
         const currentGamesWon = botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon;
-        
+
         await db.update(playerProfiles)
           .set({
             rating: Math.max(100, newRating2), // Ensure rating doesn't go below 100
@@ -874,7 +874,7 @@ export async function registerRoutes(
         .orderBy(desc(matchHistory.createdAt))
         .limit(parseInt(limit as string))
         .offset(parseInt(offset as string));
-      
+
       console.log(`📊 Found ${matches.length} matches for player ${profileId}`);
 
       // Fetch opponent profiles for each match
@@ -882,31 +882,32 @@ export async function registerRoutes(
         matches.map(async (match) => {
           const isPlayer1 = match.player1Id === profileId;
           const opponentId = isPlayer1 ? match.player2Id : match.player1Id;
-          
+
+          let opponentName = 'Unknown';
           let opponentProfile = null;
-          if (opponentId && !match.isBot) {
+
+          if (opponentId) {
+            // Get opponent profile (works for both bots and players)
             const opponent = await db.select().from(playerProfiles)
               .where(eq(playerProfiles.id, opponentId))
               .limit(1);
             opponentProfile = opponent[0] || null;
+            opponentName = opponentProfile?.playerName || (match.isBot ? 'Bot' : 'Unknown Player');
           }
 
           const playerRating = isPlayer1 ? match.player1Rating : match.player2Rating;
           const playerRatingChange = isPlayer1 ? match.player1RatingChange : match.player2RatingChange;
           const opponentRating = isPlayer1 ? match.player2Rating : match.player1Rating;
-          
+
           const enrichedMatch = {
             ...match,
             isPlayer1,
-            won: match.winnerId === profileId,
-            draw: match.winnerId === null,
-            playerRating,
-            playerRatingChange,
-            opponentRating,
-            opponentName: match.isBot ? `Bot Level ${opponentId?.replace('bot_level_', '') || 'Unknown'}` : (opponentProfile?.playerName || 'Unknown Player'),
+            opponentName,
             opponentDeviceId: opponentProfile?.deviceId || null
           };
-          
+
+          console.log(`📊 Match ${match.id}: Player ${profileId} ${match.winnerId === profileId ? 'WON' : match.winnerId ? 'LOST' : 'DREW'} vs ${opponentName} | Rating: ${playerRating} → ${playerRating + playerRatingChange} (${playerRatingChange >= 0 ? '+' : ''}${playerRatingChange})`);
+
           return enrichedMatch;
         })
       );

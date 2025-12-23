@@ -36,9 +36,13 @@ wss.on('connection', (ws: WebSocket, req) => {
   const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
   const userAgent = req.headers['user-agent'];
   const origin = req.headers['origin'];
-  console.log('Client connected to WebSocket from:', clientIp);
-  console.log('User-Agent:', userAgent);
-  console.log('Origin:', origin);
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  console.log('🔌 NEW WebSocket Connection');
+  console.log('   IP:', clientIp);
+  console.log('   User-Agent:', userAgent);
+  console.log('   Origin:', origin);
+  console.log('   Ready State:', ws.readyState);
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
   // Setup ping/pong heartbeat to keep connection alive
   let isAlive = true;
@@ -257,10 +261,12 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         // Add profile_info message handler
         case 'sync_state': {
-          if (message.state) {
-            await gameRoomManager.broadcastToRoom(roomId, {
+          const { roomId: syncRoomId, state } = message;
+          if (syncRoomId && state) {
+            console.log(`🔄 Syncing state for room ${syncRoomId}`);
+            await gameRoomManager.broadcastToRoom(syncRoomId, {
               type: 'game_state_sync',
-              state: message.state
+              state: state
             }, ws);
           }
           break;

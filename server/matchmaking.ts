@@ -80,80 +80,63 @@ class MatchmakingQueue {
     console.log(`Player 1 socket state: ${player1.socket.readyState === WebSocket.OPEN ? 'OPEN' : 'CLOSED'}`);
     console.log(`Player 2 socket state: ${player2.socket.readyState === WebSocket.OPEN ? 'OPEN' : 'CLOSED'}`);
 
-    // Create a room for the PvP match
-    const { gameRoomManager } = await import('./game-rooms');
-    const roomId = await gameRoomManager.createRoom(player1.socket);
-
-    console.log(`✓ Created room ${roomId} with player 1 as host`);
-
-    // Wait a bit for room creation to complete, then add player 2
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    const joinResult = await gameRoomManager.joinRoom(roomId, player2.socket);
-
-    if (joinResult.success) {
-      console.log(`✓ Player 2 successfully joined room ${roomId}`);
-    } else {
-      console.error(`✗ Player 2 failed to join room ${roomId}:`, joinResult.error);
+    // Verify both sockets are open
+    if (player1.socket.readyState !== WebSocket.OPEN || player2.socket.readyState !== WebSocket.OPEN) {
+      console.error('❌ One or both player sockets are not open, cannot create match');
       return;
     }
 
-    // Small delay to ensure room is fully set up
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // Create a room for the PvP match with both players registered
+    const { gameRoomManager } = await import('./game-rooms');
+    const roomId = await gameRoomManager.createRoomWithBothPlayers(player1.socket, player2.socket);
 
-    // Notify player1 (host - Player 1)
-    if (player1.socket.readyState === WebSocket.OPEN) {
-      const player1Message = {
-        type: 'match_found',
-        roomId: roomId,
-        isHost: true,
-        playerNumber: 1,
-        playerName: player1.playerName,
-        opponent: {
-          name: player2.playerName,
-          rating: player2.rating,
-          isBot: false
-        },
-        opponentProfileId: player2.playerId,
-        gameSettings: {
-          boardSize: 8,
-          gameMode: 'conquest',
-          kingPosition: 'bottom-right'
-        }
-      };
-      player1.socket.send(JSON.stringify(player1Message));
-      console.log(`✓ Sent match_found to player 1 (host)`);
-    } else {
-      console.error(`✗ Player 1 socket closed, cannot send match_found`);
-    }
+    console.log(`✓ Created room ${roomId} with both players registered`);
 
-    // Notify player2 (guest - Player 2)
-    if (player2.socket.readyState === WebSocket.OPEN) {
-      const player2Message = {
-        type: 'match_found',
-        roomId: roomId,
-        isHost: false,
-        playerNumber: 2,
-        playerName: player2.playerName,
-        opponent: {
-          name: player1.playerName,
-          rating: player1.rating,
-          isBot: false
-        },
-        opponentProfileId: player1.playerId,
-        gameSettings: {
-          boardSize: 8,
-          gameMode: 'conquest',
-          kingPosition: 'bottom-right'
-        }
-      };
-      player2.socket.send(JSON.stringify(player2Message));
-      console.log(`✓ Sent match_found to player 2 (guest)`);
-    } else {
-      console.error(`✗ Player 2 socket closed, cannot send match_found`);
-    }
+    // Notify Player 1 (always goes first - Blue)
+    const player1Message = {
+      type: 'match_found',
+      roomId: roomId,
+      isHost: false, // Neither is host, both are guests
+      playerNumber: 1,
+      playerName: player1.playerName,
+      opponent: {
+        name: player2.playerName,
+        rating: player2.rating,
+        isBot: false
+      },
+      opponentProfileId: player2.playerId,
+      gameSettings: {
+        boardSize: 8,
+        gameMode: 'conquest',
+        kingPosition: 'bottom-right'
+      }
+    };
+    player1.socket.send(JSON.stringify(player1Message));
+    console.log(`✓ Sent match_found to Player 1 (${player1.playerName})`);
 
-    console.log(`✅ Both players notified and connected in room ${roomId}`);
+    // Notify Player 2 (always goes second - Red)
+    const player2Message = {
+      type: 'match_found',
+      roomId: roomId,
+      isHost: false, // Neither is host, both are guests
+      playerNumber: 2,
+      playerName: player2.playerName,
+      opponent: {
+        name: player1.playerName,
+        rating: player1.rating,
+        isBot: false
+      },
+      opponentProfileId: player1.playerId,
+      gameSettings: {
+        boardSize: 8,
+        gameMode: 'conquest',
+        kingPosition: 'bottom-right'
+      }
+    };
+    player2.socket.send(JSON.stringify(player2Message));
+    console.log(`✓ Sent match_found to Player 2 (${player2.playerName})`);
+
+    console.log(`✅ Match setup complete: Player 1 (${player1.playerName}) vs Player 2 (${player2.playerName})`);
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {

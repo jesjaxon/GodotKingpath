@@ -181,14 +181,17 @@ export default function PvPMatch() {
         console.log('🎯 PvPMatch loaded from auto-match:', pvpData);
 
         setRoomId(pvpData.roomId);
-        setIsHost(pvpData.isHost || false);
-        setMyPlayerNumber(pvpData.playerNumber || (pvpData.isHost ? 1 : 2));
+        setIsHost(false); // Both players are guests in new system
+        setMyPlayerNumber(pvpData.playerNumber); // 1 or 2
         setOpponentConnected(true);
 
         setPlayerName(pvpData.playerName || 'You');
         setOpponentName(pvpData.opponentName || 'Opponent');
 
-        console.log('Initializing PvP game state from auto-match');
+        console.log(`🎮 Player setup: You are Player ${pvpData.playerNumber}, Opponent is ${pvpData.opponentName}`);
+        console.log(`   Your turn: ${pvpData.playerNumber === 1 ? 'FIRST (Blue)' : 'SECOND (Red)'}`);
+
+        // Initialize game state
         const newGameState = initializeGame(pvpData.gameSettings?.gameMode || 'conquest');
         setGameState(newGameState);
         setGameStartTime(Date.now());
@@ -201,16 +204,7 @@ export default function PvPMatch() {
           gameWebSocket.connect();
         }
 
-        // Join the room
-        setTimeout(() => {
-          if (pvpData.isHost) {
-            console.log('Host creating/joining room:', pvpData.roomId);
-            gameWebSocket.send('create_room', { roomId: pvpData.roomId });
-          } else {
-            console.log('Guest joining room:', pvpData.roomId);
-            gameWebSocket.send('join_room', { roomId: pvpData.roomId });
-          }
-        }, 500);
+        console.log(`✅ PvP Match Ready - Room: ${pvpData.roomId}, You: Player ${pvpData.playerNumber}`);
       } catch (error) {
         console.error('Failed to parse PvP match data:', error);
         setLocation('/');
@@ -297,6 +291,15 @@ export default function PvPMatch() {
       return;
     }
 
+    // Only show valid moves if it's this player's turn
+    if (gameState.currentPlayer !== myPlayerNumber) {
+      setValidMoves(new Set());
+      console.log(`⏸️ Not your turn - waiting for Player ${gameState.currentPlayer}`);
+      return;
+    }
+
+    console.log(`✅ Your turn - Player ${myPlayerNumber}`);
+
     const currentPos = gameState.currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
     const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
@@ -319,7 +322,7 @@ export default function PvPMatch() {
     }
 
     setValidMoves(moveSet);
-  }, [gameState, winner, gridSize]);
+  }, [gameState, winner, gridSize, myPlayerNumber]);
 
   const syncGameState = (state: PvPGameState, winnerPlayer?: Player) => {
     if (!isHost || !roomId) return;
@@ -335,12 +338,18 @@ export default function PvPMatch() {
   };
 
   const handleMove = (to: Position) => {
-    if (!gameState || winner || !opponentConnected) return;
-
-    if (myPlayerNumber !== gameState.currentPlayer) {
-      console.log(`❌ Not your turn! Current player: ${gameState.currentPlayer}, You are: ${myPlayerNumber}`);
+    if (!gameState || winner) {
+      console.log('❌ Cannot move: game not ready or already won');
       return;
     }
+
+    // Strict turn validation
+    if (myPlayerNumber !== gameState.currentPlayer) {
+      console.log(`❌ TURN VIOLATION: It's Player ${gameState.currentPlayer}'s turn, you are Player ${myPlayerNumber}`);
+      return;
+    }
+
+    console.log(`✅ Valid move attempt by Player ${myPlayerNumber}`);
 
     const currentPlayer = gameState.currentPlayer;
     const currentPos = currentPlayer === 1 ? gameState.player1Pos : gameState.player2Pos;
@@ -456,20 +465,20 @@ export default function PvPMatch() {
       setGameState(newState);
     }
 
-    if (roomId && opponentConnected) {
-      if (isHost) {
-        syncGameState(newState, gameWinner || undefined);
-      } else {
-        gameWebSocket.send('guest_move', {
-          roomId,
-          newState: {
-            ...newState,
-            player1Converted: Array.from(newState.player1Converted),
-            player2Converted: Array.from(newState.player2Converted),
-          },
-          winner: gameWinner || undefined
-        });
-      }
+    // Broadcast move to opponent via room broadcast
+    if (roomId) {
+      const syncState = {
+        ...newState,
+        player1Converted: Array.from(newState.player1Converted),
+        player2Converted: Array.from(newState.player2Converted),
+        winner: gameWinner || undefined
+      };
+      
+      gameWebSocket.send('sync_state', { 
+        roomId,
+        state: syncState 
+      });
+      console.log(`📡 Move synced to opponent - now Player ${newState.currentPlayer}'s turn`);
     }
   };
 

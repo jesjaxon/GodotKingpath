@@ -728,11 +728,11 @@ export default function Account() {
             <DialogTitle className="text-primary flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5" />
-                {selectedPlayer?.profile.playerName}
+                {selectedPlayer?.playerName}
               </div>
               <Button
                 onClick={() => {
-                  setMessagingPlayerId(selectedPlayer?.profile.id);
+                  setMessagingPlayerId(selectedPlayer?.id);
                   setShowPlayerProfile(false);
                 }}
                 size="sm"
@@ -750,21 +750,21 @@ export default function Account() {
               <div className="grid grid-cols-2 gap-3">
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Rating</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.profile.rating}</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating}</div>
                 </Card>
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Games</div>
-                  <div className="text-2xl font-bold text-primary">{selectedPlayer.profile.gamesPlayed}</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed}</div>
                 </Card>
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Wins</div>
-                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.profile.gamesWon}</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon}</div>
                 </Card>
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Win Rate</div>
                   <div className="text-2xl font-bold text-primary">
-                    {selectedPlayer.profile.gamesPlayed > 0 
-                      ? Math.round((selectedPlayer.profile.gamesWon / selectedPlayer.profile.gamesPlayed) * 100)
+                    {selectedPlayer.gamesPlayed > 0 
+                      ? Math.round((selectedPlayer.gamesWon / selectedPlayer.gamesPlayed) * 100)
                       : 0}%
                   </div>
                 </Card>
@@ -793,7 +793,7 @@ export default function Account() {
                   <h3 className="font-semibold text-primary mb-2">Recent Matches</h3>
                   <div className="space-y-2 max-h-48 overflow-y-auto">
                     {selectedPlayer.recentMatches.slice(0, 5).map((match: any) => {
-                      const isWin = match.winnerId === selectedPlayer.profile.id;
+                      const isWin = match.winnerId === selectedPlayer.id;
                       return (
                         <Card key={match.id} className="p-2 bg-background/30 border-primary/20">
                           <div className="flex justify-between text-sm">

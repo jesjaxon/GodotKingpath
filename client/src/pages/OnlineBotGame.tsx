@@ -346,6 +346,7 @@ export default function OnlineBotGame() {
   useEffect(() => {
     const settingsStr = sessionStorage.getItem('matchSettings');
 
+    // Default to hardcore mode for match play
     let initialMode: GameMode = 'hardcore';
 
     if (settingsStr) {
@@ -356,10 +357,9 @@ export default function OnlineBotGame() {
         // Always use 8x8 grid for match play games
         setGridSize(8);
 
-        if (settings.gameMode) {
-          initialMode = settings.gameMode;
-          setCurrentGameMode(settings.gameMode);
-        }
+        // Force hardcore mode for match play
+        initialMode = 'hardcore';
+        setCurrentGameMode('hardcore');
 
         // Load bot profile data
         if (settings.botName) {
@@ -389,7 +389,7 @@ export default function OnlineBotGame() {
     };
     fetchAndSetRatings();
 
-    // Start game with the correct mode
+    // Start game with hardcore mode
     const board = generateSymmetricalBoard(8);
     const newState: GameState = {
       board,
@@ -402,9 +402,10 @@ export default function OnlineBotGame() {
       player2Moves: 0,
       player1Converted: new Set(['7,7']),
       player2Converted: new Set(['0,0']),
-      gameMode: initialMode
+      gameMode: 'hardcore'
     };
 
+    console.log('🎮 Game initialized with mode:', 'hardcore');
     setGameState(newState);
   }, []);
 
@@ -923,14 +924,6 @@ export default function OnlineBotGame() {
               )} />
               <Wifi className="w-4 h-4 text-primary" />
               <span className="text-xs text-primary font-semibold">Online</span>
-            </div>
-
-            <div className="flex items-center gap-2 text-sm">
-              {gameState && (
-                <span className="text-xs text-accent">
-                  ({gameState.gameMode === 'hardcore' ? '💀 Hardcore' : gameState.gameMode === 'conquest' ? '⚔️ Conquest' : '🕊️ Casual'})
-                </span>
-              )}
             </div>
           </div>
 

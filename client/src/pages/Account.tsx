@@ -3,7 +3,7 @@ import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords, Users, Search, UserPlus, Check, X, Calendar, Mail, Send } from 'lucide-react';
+import { ArrowLeft, User, Trophy, Target, TrendingUp, Swords, Users, Search, UserPlus, Check, X, Calendar, Mail, Send, Settings } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import generatedBg from '@assets/generated_images/subtle_dark_royal_background_pattern.png';
 
@@ -124,12 +124,37 @@ export default function Account() {
   }, [profile]);
 
   const loadRecentMatches = async () => {
-    if (!profile) return;
+    if (!profile) {
+      console.log('📊 No profile yet, skipping match history load');
+      return;
+    }
     try {
+      console.log('📊 ========================================');
       console.log('📊 Loading match history for profile:', profile.id);
-      const response = await fetch(`/api/player/${profile.id}/match-history?limit=10`);
+      console.log('📊 Profile name:', profile.playerName);
+      console.log('📊 Games played (from profile):', profile.gamesPlayed);
+      console.log('📊 ========================================');
+      
+      const response = await fetch(`/api/player/${profile.id}/match-history?limit=50`);
+      if (!response.ok) {
+        console.error('📊 Failed to fetch match history:', response.status, response.statusText);
+        return;
+      }
+      
       const data = await response.json();
-      console.log('📊 Loaded', data.length, 'matches');
+      console.log('📊 Loaded', data.length, 'matches from API');
+      
+      if (data.length > 0) {
+        console.log('📊 First match:', data[0]);
+        console.log('📊 Sample matches:', data.slice(0, 3).map((m: any) => ({
+          id: m.id,
+          opponent: m.opponentName,
+          result: m.winnerId === profile.id ? 'WIN' : (m.winnerId ? 'LOSS' : 'DRAW'),
+          gameMode: m.gameMode,
+          date: m.createdAt
+        })));
+      }
+      
       setRecentMatches(data);
     } catch (error) {
       console.error('Error loading recent matches:', error);
@@ -700,8 +725,24 @@ export default function Account() {
             </div>
           </div>
 
-          {/* Reset Account Button */}
-          <div className="mt-6 pt-6 border-t border-primary/30">
+          {/* Debug & Reset Section */}
+          <div className="mt-6 pt-6 border-t border-primary/30 space-y-2">
+            <Button
+              onClick={async () => {
+                try {
+                  const response = await fetch('/api/debug/all-matches');
+                  const data = await response.json();
+                  console.log('📊 DATABASE DEBUG:', data);
+                  alert(`Database has ${data.totalMatches} total matches and ${data.profiles.length} profiles. Check console for details.`);
+                } catch (error) {
+                  console.error('Failed to fetch debug info:', error);
+                }
+              }}
+              variant="outline"
+              className="w-full border-blue-500/50 text-blue-500 hover:bg-blue-500/10"
+            >
+              Check Database
+            </Button>
             <Button
               onClick={handleResetAccount}
               variant="outline"

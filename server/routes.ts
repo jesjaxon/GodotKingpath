@@ -1223,5 +1223,38 @@ export async function registerRoutes(
     }
   });
 
+  // Debug: Get all matches in database
+  app.get("/api/debug/all-matches", async (req, res) => {
+    try {
+      const allMatches = await db.select().from(matchHistory).orderBy(desc(matchHistory.createdAt)).limit(100);
+      const allProfiles = await db.select().from(playerProfiles).limit(20);
+
+      console.log('📊 DEBUG: Total matches in database:', allMatches.length);
+      console.log('📊 DEBUG: Total profiles in database:', allProfiles.length);
+
+      // Log each match
+      allMatches.forEach((match, idx) => {
+        console.log(`📊 Match ${idx + 1}:`, {
+          id: match.id,
+          player1Id: match.player1Id,
+          player2Id: match.player2Id,
+          winnerId: match.winnerId,
+          gameMode: match.gameMode,
+          isBot: match.isBot,
+          createdAt: match.createdAt
+        });
+      });
+
+      res.json({
+        totalMatches: allMatches.length,
+        matches: allMatches,
+        profiles: allProfiles
+      });
+    } catch (error) {
+      console.error('Error fetching debug info:', error);
+      res.status(500).json({ error: 'Failed to fetch debug info' });
+    }
+  });
+
   return httpServer;
 }

@@ -192,8 +192,7 @@ wss.on('connection', (ws: WebSocket, req) => {
             break;
           }
 
-          const room = Array.from(gameRoomManager.getRooms().values())
-            .find((r: any) => gameRoomManager.getRooms().get(moveRoomId) === r);
+          const room = gameRoomManager.getRooms().get(moveRoomId);
 
           if (!room) {
             console.log(`ERROR: Room ${moveRoomId} not found for move relay`);
@@ -204,6 +203,9 @@ wss.on('connection', (ws: WebSocket, req) => {
           const isSenderHost = room.hostSocket === ws;
           const targetSocket = isSenderHost ? room.guestSocket : room.hostSocket;
           const senderName = isSenderHost ? 'Player 1' : 'Player 2';
+
+          console.log(`📨 Received move from ${senderName} in room ${moveRoomId}`);
+          console.log(`   Target socket exists: ${!!targetSocket}, ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
 
           if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
             console.log(`✓ Server relaying move from ${senderName} to opponent`);

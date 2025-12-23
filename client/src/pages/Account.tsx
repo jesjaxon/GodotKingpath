@@ -125,35 +125,19 @@ export default function Account() {
 
   const loadRecentMatches = async () => {
     if (!profile) {
-      console.log('📊 No profile yet, skipping match history load');
       return;
     }
     try {
-      console.log('📊 ========================================');
       console.log('📊 Loading match history for profile:', profile.id);
-      console.log('📊 Profile name:', profile.playerName);
-      console.log('📊 Games played (from profile):', profile.gamesPlayed);
-      console.log('📊 ========================================');
       
       const response = await fetch(`/api/player/${profile.id}/match-history?limit=50`);
       if (!response.ok) {
-        console.error('📊 Failed to fetch match history:', response.status, response.statusText);
+        console.error('Failed to fetch match history:', response.status);
         return;
       }
       
       const data = await response.json();
-      console.log('📊 Loaded', data.length, 'matches from API');
-      
-      if (data.length > 0) {
-        console.log('📊 First match:', data[0]);
-        console.log('📊 Sample matches:', data.slice(0, 3).map((m: any) => ({
-          id: m.id,
-          opponent: m.opponentName,
-          result: m.winnerId === profile.id ? 'WIN' : (m.winnerId ? 'LOSS' : 'DRAW'),
-          gameMode: m.gameMode,
-          date: m.createdAt
-        })));
-      }
+      console.log('✅ Loaded', data.length, 'matches');
       
       setRecentMatches(data);
     } catch (error) {
@@ -546,7 +530,6 @@ export default function Account() {
                 {recentMatches.map((match: any) => {
                   const isWin = match.winnerId === profile?.id;
                   const isDraw = match.winnerId === null;
-                  const isLoss = !isWin && !isDraw;
                   const matchDate = new Date(match.createdAt).toLocaleDateString('en-US', { 
                     month: 'short', 
                     day: 'numeric', 
@@ -562,13 +545,8 @@ export default function Account() {
                   const playerRatingChange = isPlayer1 ? match.player1RatingChange : match.player2RatingChange;
                   const newRating = playerRating + playerRatingChange;
 
-                  // Get opponent name
-                  let opponentName = 'Unknown';
-                  if (match.isBot) {
-                    opponentName = 'Bot';
-                  } else if (match.opponentName) {
-                    opponentName = match.opponentName;
-                  }
+                  // Get opponent name - use opponentName field from enriched match data
+                  const opponentName = match.opponentName || (match.isBot ? 'Bot' : 'Unknown');
 
                   return (
                     <Card key={match.id} className="p-3 bg-background/30 border-primary/20 hover:bg-background/40 transition-colors">
@@ -604,7 +582,7 @@ export default function Account() {
                           <span>{match.isBot ? '🤖 Bot' : '👥 PvP'}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-accent">New Rating:</span>
+                          <span className="text-accent">Rating:</span>
                           <span className="font-semibold text-primary">{newRating}</span>
                           <span className={`font-bold ${playerRatingChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                             ({playerRatingChange >= 0 ? '+' : ''}{playerRatingChange})

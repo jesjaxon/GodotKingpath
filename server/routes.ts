@@ -1003,8 +1003,9 @@ export async function registerRoutes(
       .orderBy(desc(dailyScores.dailyDate))
       .limit(10);
 
+    // Return profile data directly with additional fields
     res.json({
-      profile: profile[0],
+      ...profile[0],
       recentMatches,
       dailyScores: dailyScoresData
     });

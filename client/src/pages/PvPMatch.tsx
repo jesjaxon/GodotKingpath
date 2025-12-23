@@ -355,7 +355,7 @@ export default function PvPMatch() {
 
     const player1Id = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
     const player2Id = myPlayerNumber === 1 ? opponentProfileId : playerProfileId;
-    
+
     // Determine winner ID based on actual player IDs
     let actualWinnerId = null;
     if (winnerId !== null) {
@@ -393,7 +393,7 @@ export default function PvPMatch() {
         console.log('✅ PvP Match recorded successfully:', result);
         console.log('   Player 1 rating:', result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
         console.log('   Player 2 rating:', result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
-        
+
         // Store rating changes
         setRatingChanges({
           player1Change: result.player1RatingChange,
@@ -524,7 +524,7 @@ export default function PvPMatch() {
     if (gameWinner) {
       console.log('🏆 GAME ENDED - Winner: Player', gameWinner);
       console.log('📊 Recording match result NOW...');
-      
+
       // Record match result IMMEDIATELY - don't wait
       recordMatchResult(gameWinner);
 
@@ -775,7 +775,7 @@ export default function PvPMatch() {
                     {winner === 1 ? gameState.player1Converted.size : gameState.player2Converted.size}
                   </span> tiles
                 </div>
-                
+
                 {/* Rating Changes */}
                 {ratingChanges && (
                   <div className="pt-2 border-t border-border/30">
@@ -859,22 +859,22 @@ export default function PvPMatch() {
               <div className="grid grid-cols-2 gap-3">
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Rating</div>
-                  <div className="text-2xl font-bold text-primary">{selectedProfileData.profile.rating}</div>
+                  <div className="text-2xl font-bold text-primary">{selectedProfileData.rating}</div>
                 </Card>
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Games</div>
-                  <div className="text-2xl font-bold text-primary">{selectedProfileData.profile.gamesPlayed}</div>
+                  <div className="text-2xl font-bold text-primary">{selectedProfileData.gamesPlayed}</div>
                 </Card>
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Wins</div>
-                  <div className="text-2xl font-bold text-green-500">{selectedProfileData.profile.gamesWon}</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedProfileData.gamesWon}</div>
                 </Card>
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Win Rate</div>
                   <div className="text-2xl font-bold text-primary">
-                    {selectedProfileData.profile.gamesPlayed > 0
-                      ? `${Math.round((selectedProfileData.profile.gamesWon / selectedProfileData.profile.gamesPlayed) * 100)}%`
-                      : '0%'}
+                    {selectedProfileData.gamesPlayed > 0 
+                      ? Math.round((selectedProfileData.gamesWon / selectedProfileData.gamesPlayed) * 100)
+                      : 0}%
                   </div>
                 </Card>
               </div>

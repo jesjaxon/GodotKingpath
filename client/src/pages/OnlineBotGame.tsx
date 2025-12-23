@@ -93,11 +93,12 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
       body: JSON.stringify({ deviceId })
     });
     const playerProfile = await profileResponse.json();
+    const playerProfileId = playerProfile.id; // Get player ID here
 
     // Get bot profile from match settings
     const settingsStr = localStorage.getItem('matchGameSettings');
     let botProfileId = null;
-    let botRating = 500;
+    let botRating = 500; // Default bot rating
 
     if (settingsStr) {
       const settings = JSON.parse(settingsStr);
@@ -107,9 +108,9 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
 
     if (state && botProfileId) {
       const duration = Math.floor((Date.now() - gameStartTime) / 1000);
-      
+
       console.log("📊 Recording bot match result to backend...");
-      console.log("   Player ID:", playerProfile.id);
+      console.log("   Player ID:", playerProfileId);
       console.log("   Bot ID:", botProfileId);
       console.log("   Winner:", winner === 1 ? 'Player' : 'Bot');
       console.log("   Game Mode:", state.gameMode);
@@ -122,11 +123,11 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          player1Id: playerProfile.id,
+          player1Id: playerProfileId,
           player2Id: botProfileId,
           isBot: true,
           botRating: botRating,
-          winnerId: winner === 1 ? playerProfile.id : (winner === 2 ? botProfileId : null),
+          winnerId: winner === 1 ? playerProfileId : (winner === 2 ? botProfileId : null),
           gameMode: state.gameMode,
           movesPlayed: state.player1Moves + state.player2Moves,
           durationSeconds: duration
@@ -646,7 +647,7 @@ export default function OnlineBotGame() {
         // Record match result IMMEDIATELY
         const ratingUpdate = await recordMatchResult(2, gameState);
         console.log('✅ Bot hardcore match recorded, rating update:', ratingUpdate);
-        
+
         if (ratingUpdate.player1NewRating) {
           setPlayer1Rating(ratingUpdate.player1NewRating);
         }
@@ -726,13 +727,13 @@ export default function OnlineBotGame() {
       const gameWinner = p1Score > p2Score ? 1 : 2;
       console.log('🏆 BOT GAME ENDED - Winner: Player', gameWinner);
       console.log('📊 Recording bot match result NOW...');
-      
+
       setGameState(newState);
-      
+
       // Record match result IMMEDIATELY and update ratings
       const ratingUpdate = await recordMatchResult(gameWinner, newState);
       console.log("✅ Bot match recorded, rating update received:", ratingUpdate);
-      
+
       if (ratingUpdate.player1NewRating) {
         console.log("Updating player 1 rating to:", ratingUpdate.player1NewRating);
         setPlayer1Rating(ratingUpdate.player1NewRating);
@@ -785,7 +786,7 @@ export default function OnlineBotGame() {
         // Record match result IMMEDIATELY
         const ratingUpdate = await recordMatchResult(1, gameState);
         console.log('✅ Hardcore match recorded, rating update:', ratingUpdate);
-        
+
         if (ratingUpdate.player1NewRating) {
           setPlayer1Rating(ratingUpdate.player1NewRating);
         }

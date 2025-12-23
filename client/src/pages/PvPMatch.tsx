@@ -10,7 +10,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { Trophy, ArrowLeft, Wifi } from 'lucide-react';
+import { Trophy, ArrowLeft, Wifi, User, TrendingUp, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -174,6 +174,20 @@ export default function PvPMatch() {
   const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
   const [playerRating, setPlayerRating] = useState(1000);
   const [opponentRating, setOpponentRating] = useState(1000);
+  const [showPlayerProfile, setShowPlayerProfile] = useState(false);
+  const [selectedProfileData, setSelectedProfileData] = useState<any>(null);
+
+  const loadProfile = async (profileId: string | null) => {
+    if (!profileId) return;
+    try {
+      const response = await fetch(`/api/player/public/${profileId}`);
+      const data = await response.json();
+      setSelectedProfileData(data);
+      setShowPlayerProfile(true);
+    } catch (error) {
+      console.error('Failed to load profile:', error);
+    }
+  };
 
   useEffect(() => {
     // Check if we arrived here from auto-match (data stored in sessionStorage)
@@ -572,7 +586,13 @@ export default function PvPMatch() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
-            <h2 className="text-xl font-bold text-red-500 mb-2">
+            <h2 
+              className="text-xl font-bold text-red-500 mb-2 cursor-pointer hover:underline"
+              onClick={() => {
+                const profileId = myPlayerNumber === 2 ? playerProfileId : opponentProfileId;
+                loadProfile(profileId);
+              }}
+            >
               {myPlayerNumber === 2 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
@@ -657,7 +677,13 @@ export default function PvPMatch() {
           </div>
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
-            <h2 className="text-xl font-bold text-blue-500 mb-2">
+            <h2 
+              className="text-xl font-bold text-blue-500 mb-2 cursor-pointer hover:underline"
+              onClick={() => {
+                const profileId = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
+                loadProfile(profileId);
+              }}
+            >
               {myPlayerNumber === 1 ? `${playerName} (You)` : opponentName}
             </h2>
             <div className="space-y-2 text-sm">
@@ -709,13 +735,106 @@ export default function PvPMatch() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex flex-col gap-2">
+            <div className="flex gap-2 w-full">
+              <Button
+                onClick={() => {
+                  // Request rematch - navigate back to online multiplayer to find new match
+                  setLocation('/online-multiplayer');
+                }}
+                className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Rematch
+              </Button>
+              <Button
+                onClick={() => setLocation('/')}
+                variant="outline"
+                className="flex-1"
+              >
+                Menu
+              </Button>
+            </div>
             <Button
-              onClick={() => setLocation('/')}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={() => {
+                loadProfile(opponentProfileId);
+                setShowWinDialog(false);
+              }}
+              variant="outline"
+              className="w-full border-primary/50 text-primary hover:bg-primary/10"
             >
-              Back to Menu
+              <User className="w-4 h-4 mr-2" />
+              View {opponentName}'s Profile
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Player Profile Dialog */}
+      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <User className="w-5 h-5" />
+              {selectedProfileData?.profile.playerName}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedProfileData && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Rating</div>
+                  <div className="text-2xl font-bold text-primary">{selectedProfileData.profile.rating}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Games</div>
+                  <div className="text-2xl font-bold text-primary">{selectedProfileData.profile.gamesPlayed}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Wins</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedProfileData.profile.gamesWon}</div>
+                </Card>
+                <Card className="p-3 bg-background/50 border-primary/30">
+                  <div className="text-sm text-accent">Win Rate</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {selectedProfileData.profile.gamesPlayed > 0
+                      ? `${Math.round((selectedProfileData.profile.gamesWon / selectedProfileData.profile.gamesPlayed) * 100)}%`
+                      : '0%'}
+                  </div>
+                </Card>
+              </div>
+
+              {/* Recent Matches */}
+              {selectedProfileData.recentMatches && selectedProfileData.recentMatches.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold text-primary mb-2">Recent Matches</h3>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {selectedProfileData.recentMatches.slice(0, 10).map((match: any) => {
+                      const isWin = match.winnerId === selectedProfileData.profile.id;
+                      const isDraw = !match.winnerId;
+                      return (
+                        <Card key={match.id} className="p-2 bg-background/30 border-primary/20">
+                          <div className="flex justify-between text-sm">
+                            <div className="flex items-center gap-2">
+                              {isWin ? (
+                                <Trophy className="w-3 h-3 text-green-500" />
+                              ) : isDraw ? (
+                                <Target className="w-3 h-3 text-yellow-500" />
+                              ) : (
+                                <Target className="w-3 h-3 text-red-500" />
+                              )}
+                              <span className={isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}>
+                                {isWin ? 'Win' : isDraw ? 'Draw' : 'Loss'}
+                              </span>
+                            </div>
+                            <span className="text-accent capitalize">{match.gameMode}</span>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

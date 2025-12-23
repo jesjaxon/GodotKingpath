@@ -116,8 +116,8 @@ class GameRoomManager {
     }
   }
 
-  async reconnectPlayer(roomId: string, playerSocket: WebSocket, playerNumber: number): Promise<{ success: boolean; error?: string; hasOtherPlayer?: boolean }> {
-    console.log(`🔄 [Reconnect] Player ${playerNumber} attempting to reconnect to room: ${roomId}`);
+  async reconnectPlayer(roomId: string, playerSocket: WebSocket, isPlayer1: boolean): Promise<{ success: boolean; error?: string; hasOtherPlayer?: boolean }> {
+    console.log(`🔄 [Reconnect] Player ${isPlayer1 ? '1' : '2'} attempting to reconnect to room: ${roomId}`);
     
     // Check if room exists in Redis
     let room: GameRoom | null = null;
@@ -133,28 +133,28 @@ class GameRoomManager {
       return { success: false, error: 'Room not found' };
     }
 
-    // Check if there's a disconnected player for this room
+    // Check if there's a disconnected host for this room
     const disconnectedHost = this.disconnectedHosts.get(roomId);
     if (disconnectedHost) {
       clearTimeout(disconnectedHost.timeout);
       this.disconnectedHosts.delete(roomId);
     }
 
-    // Restore socket based on player number (player 1 = host socket, player 2 = guest socket)
+    // Restore socket based on player number
     const sockets = this.localSockets.get(roomId) || {};
-    if (playerNumber === 1) {
+    if (isPlayer1) {
       sockets.hostSocket = playerSocket;
     } else {
       sockets.guestSocket = playerSocket;
     }
     this.localSockets.set(roomId, sockets);
 
-    const hasOtherPlayer = playerNumber === 1 
+    const hasOtherPlayer = isPlayer1 
       ? (!!room.player2Id && !!sockets.guestSocket)
       : (!!sockets.hostSocket);
 
     // Notify other player that opponent reconnected
-    const otherSocket = playerNumber === 1 ? sockets.guestSocket : sockets.hostSocket;
+    const otherSocket = isPlayer1 ? sockets.guestSocket : sockets.hostSocket;
     if (otherSocket?.readyState === WebSocket.OPEN) {
       otherSocket.send(JSON.stringify({ type: 'opponent_reconnected' }));
       console.log(`📢 [Reconnect] Notified other player that opponent reconnected`);
@@ -164,13 +164,13 @@ class GameRoomManager {
     if (this.isRedisConnected && this.redisClient) {
       await this.redisClient.publish('room-messages', JSON.stringify({
         roomId,
-        type: playerNumber === 1 ? 'to_guest' : 'to_host',
+        type: isPlayer1 ? 'to_guest' : 'to_host',
         payload: { type: 'opponent_reconnected' },
         senderId: process.env.REPL_ID || 'unknown'
       }));
     }
 
-    console.log(`✅ [Reconnect] Player ${playerNumber} successfully reconnected to room: ${roomId}, other player present: ${hasOtherPlayer}`);
+    console.log(`✅ [Reconnect] Player ${isPlayer1 ? '1' : '2'} successfully reconnected to room: ${roomId}, other player present: ${hasOtherPlayer}`);
     return { success: true, hasOtherPlayer };
   }
 
@@ -207,49 +207,6 @@ class GameRoomManager {
     // Store local socket reference - player1 is "host" for initial setup
     this.localSockets.set(roomId, { hostSocket: player1Socket });
     console.log(`🔌 [Local] Player 1 socket registered for room: ${roomId}`);
-
-    return roomId;
-  }
-
-  async createRoomWithBothPlayers(player1Socket: WebSocket, player2Socket: WebSocket): Promise<string> {
-    let roomId: string;
-    let attempts = 0;
-
-    do {
-      const word = WORDS[Math.floor(Math.random() * WORDS.length)];
-      const num = Math.floor(Math.random() * 100).toString().padStart(2, '0');
-      roomId = `${word}${num}`;
-      attempts++;
-
-      if (attempts > 1000) {
-        roomId = nanoid(8).toUpperCase();
-        break;
-      }
-    } while (this.isRedisConnected && this.redisClient && await this.redisClient.exists(`room:${roomId}`));
-
-    const player1Id = nanoid();
-    const player2Id = nanoid();
-    
-    const room: GameRoom = {
-      id: roomId,
-      player1Id,
-      player2Id,
-      createdAt: new Date(),
-      lastActivePlayer: player1Id
-    };
-
-    // Store in Redis if available
-    if (this.isRedisConnected && this.redisClient) {
-      await this.redisClient.set(`room:${roomId}`, JSON.stringify(room), { EX: 3600 }); // 1 hour expiry
-      console.log(`🏠 [Redis] Room created with both players: ${roomId}`);
-    }
-
-    // Store both sockets immediately
-    this.localSockets.set(roomId, { 
-      hostSocket: player1Socket,
-      guestSocket: player2Socket
-    });
-    console.log(`🔌 [Local] Both players registered for room: ${roomId}`);
 
     return roomId;
   }

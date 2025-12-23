@@ -138,14 +138,6 @@ wss.on('connection', (ws: WebSocket, req) => {
                 type: 'player_joined'
               }, ws);
               console.log('Notified host that guest joined');
-
-              // If room has a current state, send it to the guest immediately
-              const room = gameRoomManager.getRoom(roomId);
-              if (room && room.currentState) {
-                console.log(`Sending existing state to newly joined guest in room ${roomId}`);
-                ws.send(JSON.stringify({ type: 'game_state_sync', state: room.currentState }));
-              }
-
             } else {
               console.log('FAILED: Could not join room:', result.error);
               ws.send(JSON.stringify({
@@ -264,6 +256,16 @@ wss.on('connection', (ws: WebSocket, req) => {
         }
 
         // Add profile_info message handler
+        case 'sync_state': {
+          if (message.state) {
+            await gameRoomManager.broadcastToRoom(roomId, {
+              type: 'game_state_sync',
+              state: message.state
+            }, ws);
+          }
+          break;
+        }
+
         case 'profile_info':
           // Forward profile info to other player in room
           await gameRoomManager.broadcastToRoom(message.roomId, {

@@ -482,17 +482,23 @@ export default function Account() {
             <div className="text-3xl font-bold text-primary">{winRate}%</div>
           </Card>
 
-          {/* Recent Matches */}
-          {recentMatches.length > 0 && (
-            <div className="mt-6">
-              <h2 className="text-xl font-bold text-primary mb-4">Recent Matches</h2>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
+          {/* Match History */}
+          <div className="mt-6 pt-6 border-t border-primary/30">
+            <h2 className="text-xl font-bold text-primary mb-4 flex items-center gap-2">
+              <Swords className="w-5 h-5" />
+              Match History ({recentMatches.length})
+            </h2>
+            {recentMatches.length === 0 ? (
+              <p className="text-sm text-accent text-center py-4">No matches played yet</p>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
                 {recentMatches.map((match) => {
                   const isWin = match.won;
                   const isDraw = match.draw;
+                  const matchDate = new Date(match.createdAt).toLocaleDateString();
                   return (
-                    <Card key={match.id} className="p-3 bg-background/30 border-primary/20">
-                      <div className="flex items-center justify-between">
+                    <Card key={match.id} className="p-3 bg-background/30 border-primary/20 hover:bg-background/40 transition-colors">
+                      <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
                           {isWin ? (
                             <Trophy className="w-4 h-4 text-green-500" />
@@ -502,14 +508,23 @@ export default function Account() {
                             <Target className="w-4 h-4 text-red-500" />
                           )}
                           <span className={`font-semibold ${isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}`}>
-                            {isWin ? 'Win' : isDraw ? 'Draw' : 'Loss'}
+                            {isWin ? 'Victory' : isDraw ? 'Draw' : 'Defeat'}
                           </span>
                           <span className="text-sm text-accent">vs {match.opponentName}</span>
                         </div>
-                        <div className="text-sm text-accent flex items-center gap-3">
+                        <span className="text-xs text-accent">{matchDate}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-accent">
+                        <div className="flex items-center gap-3">
                           <span className="capitalize">{match.gameMode}</span>
-                          <span>{match.isBot ? 'Bot' : 'PvP'}</span>
-                          <span className={match.playerRatingChange >= 0 ? 'text-green-500' : 'text-red-500'}>
+                          <span>{match.isBot ? '🤖 Bot' : '👥 PvP'}</span>
+                          <span>{match.movesPlayed} moves</span>
+                          <span>{Math.floor(match.durationSeconds / 60)}:{(match.durationSeconds % 60).toString().padStart(2, '0')}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-accent">Rating:</span>
+                          <span className="font-semibold text-primary">{match.playerRating}</span>
+                          <span className={`font-bold ${match.playerRatingChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                             {match.playerRatingChange >= 0 ? '+' : ''}{match.playerRatingChange}
                           </span>
                         </div>
@@ -518,8 +533,8 @@ export default function Account() {
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Daily Puzzle Scores */}
           {dailyScores.length > 0 && (

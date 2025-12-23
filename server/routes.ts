@@ -838,6 +838,7 @@ export async function registerRoutes(
     const { limit = 50, offset = 0 } = req.query;
 
     try {
+      console.log(`📊 Fetching match history for player: ${profileId}`);
       const matches = await db.select().from(matchHistory)
         .where(or(
           eq(matchHistory.player1Id, profileId),
@@ -846,6 +847,8 @@ export async function registerRoutes(
         .orderBy(desc(matchHistory.createdAt))
         .limit(parseInt(limit as string))
         .offset(parseInt(offset as string));
+      
+      console.log(`📊 Found ${matches.length} matches for player ${profileId}`);
 
       // Fetch opponent profiles for each match
       const matchesWithOpponents = await Promise.all(
@@ -865,7 +868,7 @@ export async function registerRoutes(
           const playerRatingChange = isPlayer1 ? match.player1RatingChange : match.player2RatingChange;
           const opponentRating = isPlayer1 ? match.player2Rating : match.player1Rating;
           
-          return {
+          const enrichedMatch = {
             ...match,
             isPlayer1,
             won: match.winnerId === profileId,
@@ -876,9 +879,12 @@ export async function registerRoutes(
             opponentName: match.isBot ? `Bot Level ${opponentId?.replace('bot_level_', '') || 'Unknown'}` : (opponentProfile?.playerName || 'Unknown Player'),
             opponentDeviceId: opponentProfile?.deviceId || null
           };
+          
+          return enrichedMatch;
         })
       );
 
+      console.log(`📊 Returning ${matchesWithOpponents.length} enriched matches`);
       res.json(matchesWithOpponents);
     } catch (error) {
       console.error('Error fetching match history:', error);

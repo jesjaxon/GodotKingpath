@@ -195,7 +195,10 @@ export default function PvPMatch() {
           setGameStartTime(Date.now());
         } else {
           console.log(`Guest (Player 2) waiting for initial game state from host`);
-          // Guest will receive initial state via game_state_sync
+          // Initialize a temporary game state so the UI doesn't break
+          const tempGameState = initializeGame(pvpData.gameSettings?.gameMode || 'hardcore');
+          setGameState(tempGameState);
+          setGameStartTime(Date.now());
         }
 
         // Store for reconnection
@@ -290,6 +293,7 @@ export default function PvPMatch() {
         player2Converted: new Set(data.state.player2Converted),
       };
 
+      console.log('✓ Guest setting game state:', syncedState);
       setGameState(syncedState);
 
       // Check both data.winner and data.state.winner for backwards compatibility

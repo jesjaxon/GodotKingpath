@@ -92,49 +92,58 @@ class MatchmakingQueue {
 
     console.log(`✓ Created room ${roomId} with both players registered`);
 
+    // Small delay to ensure both sockets are ready
+    await new Promise(resolve => setTimeout(resolve, 100));
+
     // Notify Player 1 (always goes first - Blue)
-    const player1Message = {
-      type: 'match_found',
-      roomId: roomId,
-      isHost: false, // Neither is host, both are guests
-      playerNumber: 1,
-      playerName: player1.playerName,
-      opponent: {
-        name: player2.playerName,
-        rating: player2.rating,
-        isBot: false
-      },
-      opponentProfileId: player2.playerId,
-      gameSettings: {
-        boardSize: 8,
-        gameMode: 'conquest',
-        kingPosition: 'bottom-right'
-      }
-    };
-    player1.socket.send(JSON.stringify(player1Message));
-    console.log(`✓ Sent match_found to Player 1 (${player1.playerName})`);
+    if (player1.socket.readyState === WebSocket.OPEN) {
+      const player1Message = {
+        type: 'match_found',
+        roomId: roomId,
+        isHost: false,
+        playerNumber: 1,
+        playerName: player1.playerName,
+        opponentName: player2.playerName,
+        opponent: {
+          name: player2.playerName,
+          rating: player2.rating,
+          isBot: false
+        },
+        opponentProfileId: player2.playerId,
+        gameSettings: {
+          boardSize: 8,
+          gameMode: 'hardcore',
+          kingPosition: 'bottom-right'
+        }
+      };
+      player1.socket.send(JSON.stringify(player1Message));
+      console.log(`✓ Sent match_found to Player 1 (${player1.playerName})`);
+    }
 
     // Notify Player 2 (always goes second - Red)
-    const player2Message = {
-      type: 'match_found',
-      roomId: roomId,
-      isHost: false, // Neither is host, both are guests
-      playerNumber: 2,
-      playerName: player2.playerName,
-      opponent: {
-        name: player1.playerName,
-        rating: player1.rating,
-        isBot: false
-      },
-      opponentProfileId: player1.playerId,
-      gameSettings: {
-        boardSize: 8,
-        gameMode: 'conquest',
-        kingPosition: 'bottom-right'
-      }
-    };
-    player2.socket.send(JSON.stringify(player2Message));
-    console.log(`✓ Sent match_found to Player 2 (${player2.playerName})`);
+    if (player2.socket.readyState === WebSocket.OPEN) {
+      const player2Message = {
+        type: 'match_found',
+        roomId: roomId,
+        isHost: false,
+        playerNumber: 2,
+        playerName: player2.playerName,
+        opponentName: player1.playerName,
+        opponent: {
+          name: player1.playerName,
+          rating: player1.rating,
+          isBot: false
+        },
+        opponentProfileId: player1.playerId,
+        gameSettings: {
+          boardSize: 8,
+          gameMode: 'hardcore',
+          kingPosition: 'bottom-right'
+        }
+      };
+      player2.socket.send(JSON.stringify(player2Message));
+      console.log(`✓ Sent match_found to Player 2 (${player2.playerName})`);
+    }
 
     console.log(`✅ Match setup complete: Player 1 (${player1.playerName}) vs Player 2 (${player2.playerName})`);
   }

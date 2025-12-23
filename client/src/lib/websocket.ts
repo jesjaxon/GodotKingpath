@@ -55,13 +55,21 @@ export class GameWebSocket {
 
     // Use wss: for https, ws: for http
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    // Construct WebSocket URL using the same host as the current page
-    const wsUrl = `${protocol}//${window.location.host}/game-ws`;
+    
+    // In development, connect directly to the server port
+    let wsUrl: string;
+    if (import.meta.env.DEV) {
+      // Development mode - connect to port 5000
+      wsUrl = `${protocol}//${window.location.hostname}:5000/game-ws`;
+    } else {
+      // Production mode - use same host
+      wsUrl = `${protocol}//${window.location.host}/game-ws`;
+    }
     
     console.log('🔌 Connecting to WebSocket:', wsUrl);
     console.log('   Protocol:', window.location.protocol);
     console.log('   Host:', window.location.host);
-    console.log('   Browser:', navigator.userAgent);
+    console.log('   Mode:', import.meta.env.DEV ? 'development' : 'production');
     
     try {
       this.ws = new WebSocket(wsUrl);

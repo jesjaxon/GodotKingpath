@@ -28,7 +28,17 @@ const wss = new WebSocketServer({
   // Very high timeouts for international connections (e.g., Hungary)
   handshakeTimeout: 120000, // 2 minutes for very high latency
   maxPayload: 100 * 1024 * 1024, // 100 MB
-  skipUTF8Validation: true // Skip validation for performance
+  skipUTF8Validation: true, // Skip validation for performance
+  verifyClient: (info, callback) => {
+    // Log all connection attempts for debugging
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('🔍 WebSocket Connection Attempt');
+    console.log('   Origin:', info.origin);
+    console.log('   Secure:', info.secure);
+    console.log('   Request URL:', info.req.url);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    callback(true); // Accept all connections
+  }
 });
 
 // Handle WebSocket connections
@@ -294,8 +304,14 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
   });
 
-  ws.on('close', () => {
-    console.log('Client disconnected from WebSocket');
+  ws.on('close', (code, reason) => {
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('❌ WebSocket Disconnected');
+    console.log('   Code:', code);
+    console.log('   Reason:', reason.toString() || 'No reason provided');
+    console.log('   IP:', clientIp);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    
     if (heartbeat) {
       clearInterval(heartbeat);
     }
@@ -304,14 +320,19 @@ wss.on('connection', (ws: WebSocket, req) => {
     setTimeout(() => {
       // Only remove if still disconnected (not reconnected)
       if (ws.readyState === WebSocket.CLOSED) {
-        console.log('Grace period expired, removing player from room');
+        console.log('⏰ Grace period expired, removing player from room');
         gameRoomManager.removePlayer(ws);
       }
     }, 30000);
   });
 
   ws.on('error', (error) => {
-    console.error('WebSocket error:', error);
+    console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.error('❌ WebSocket Error:');
+    console.error('   Message:', error.message);
+    console.error('   Stack:', error.stack);
+    console.error('   IP:', clientIp);
+    console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   });
 });
 

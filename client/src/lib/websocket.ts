@@ -53,13 +53,15 @@ export class GameWebSocket {
       return;
     }
 
+    // Use wss: for https, ws: for http
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    // Construct WebSocket URL using the same host as the current page
     const wsUrl = `${protocol}//${window.location.host}/game-ws`;
     
-    console.log('Connecting to WebSocket:', wsUrl);
-    console.log('Current protocol:', window.location.protocol);
-    console.log('Current host:', window.location.host);
-    console.log('Browser:', navigator.userAgent);
+    console.log('🔌 Connecting to WebSocket:', wsUrl);
+    console.log('   Protocol:', window.location.protocol);
+    console.log('   Host:', window.location.host);
+    console.log('   Browser:', navigator.userAgent);
     
     try {
       this.ws = new WebSocket(wsUrl);
@@ -99,25 +101,37 @@ export class GameWebSocket {
     };
 
     this.ws.onclose = (event) => {
-      console.log('WebSocket disconnected, code:', event.code, 'clean:', event.wasClean);
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('❌ WebSocket Disconnected');
+      console.log('   Code:', event.code);
+      console.log('   Reason:', event.reason || 'No reason');
+      console.log('   Clean:', event.wasClean);
+      console.log('   URL:', wsUrl);
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       this.emit('disconnected');
       
       // Auto-reconnect on abnormal closure with longer delay for international connections
       // Code 1006 means abnormal closure, 1005 means no status received
       // Don't reconnect if connection was manually closed (code 1000)
-      if ((event.code === 1006 || event.code === 1005) && !this.reconnectTimeout && event.code !== 1000) {
-        console.log('Reconnecting in 3 seconds...');
+      if ((event.code === 1006 || event.code === 1005 || event.code === 1001) && !this.reconnectTimeout && event.code !== 1000) {
+        console.log('🔄 Attempting reconnect in 3 seconds...');
         this.reconnectTimeout = setTimeout(() => {
           this.reconnectTimeout = null;
+          console.log('🔄 Reconnecting now...');
           this.connect();
         }, 3000);
       }
     };
 
-    this.ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-      console.error('WebSocket URL was:', wsUrl);
-      console.error('WebSocket readyState:', this.ws?.readyState);
+    this.ws.onerror = (error: Event) => {
+      console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.error('❌ WebSocket Error');
+      console.error('   URL:', wsUrl);
+      console.error('   ReadyState:', this.ws?.readyState);
+      console.error('   Protocol:', window.location.protocol);
+      console.error('   Host:', window.location.host);
+      console.error('   Error:', error);
+      console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       this.emit('error', { message: 'WebSocket connection error' });
     };
   }

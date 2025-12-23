@@ -10,6 +10,10 @@ export interface GameRoom {
   lastActivePlayer?: string; // Track which player was last active for reconnection
 }
 
+interface PlayerSocketMap {
+  [playerNumber: number]: WebSocket;
+}
+
 // Word list for generating memorable room codes
 const WORDS = [
   'KNIGHT', 'BISHOP', 'ROOK', 'QUEEN', 'KING', 'PAWN', 'CASTLE', 'CHECK',
@@ -21,6 +25,7 @@ const WORDS = [
 
 class GameRoomManager {
   private localSockets: Map<string, { hostSocket?: WebSocket; guestSocket?: WebSocket }> = new Map();
+  private playerSockets: Map<string, PlayerSocketMap> = new Map(); // Track by player number
   private disconnectedHosts: Map<string, { timeout: NodeJS.Timeout; hostId: string }> = new Map();
   private redisClient: ReturnType<typeof createClient> | null = null;
   private redisSubscriber: ReturnType<typeof createClient> | null = null;
@@ -210,6 +215,20 @@ class GameRoomManager {
     return roomId;
   }
 
+  registerPlayerSocket(roomId: string, playerNumber: number, socket: WebSocket) {
+    if (!this.playerSockets.has(roomId)) {
+      this.playerSockets.set(roomId, {});
+    }
+    const room = this.playerSockets.get(roomId)!;
+    room[playerNumber] = socket;
+    console.log(`🔌 [Socket Map] Registered Player ${playerNumber} socket for room ${roomId}`);
+  }
+
+  getPlayerSocket(roomId: string, playerNumber: number): WebSocket | undefined {
+    const room = this.playerSockets.get(roomId);
+    return room ? room[playerNumber] : undefined;
+  }
+
   async createRoomWithBothPlayers(player1Socket: WebSocket, player2Socket: WebSocket): Promise<string> {
     let roomId: string;
     let attempts = 0;
@@ -248,6 +267,11 @@ class GameRoomManager {
       hostSocket: player1Socket,
       guestSocket: player2Socket
     });
+    
+    // Also register by player number
+    this.registerPlayerSocket(roomId, 1, player1Socket);
+    this.registerPlayerSocket(roomId, 2, player2Socket);
+    
     console.log(`🔌 [Local] Both players registered for room: ${roomId}`);
 
     return roomId;

@@ -197,24 +197,19 @@ wss.on('connection', (ws: WebSocket, req) => {
             break;
           }
 
-          const localSockets = gameRoomManager.getRooms().get(moveRoomId);
-
-          if (!localSockets) {
-            console.log(`ERROR: Room ${moveRoomId} not found for move relay`);
-            break;
-          }
-
-          // Determine target based on player number (1 or 2)
+          // Determine target player number (if sender is 1, target is 2, and vice versa)
+          const targetPlayerNumber = playerNumber === 1 ? 2 : 1;
           const senderName = `Player ${playerNumber}`;
-          const targetName = playerNumber === 1 ? 'Player 2' : 'Player 1';
-          const targetSocket = playerNumber === 1 ? localSockets.guestSocket : localSockets.hostSocket;
+          const targetName = `Player ${targetPlayerNumber}`;
+
+          // Get target socket directly from player socket map
+          const targetSocket = gameRoomManager.getPlayerSocket(moveRoomId, targetPlayerNumber);
+          const senderSocket = gameRoomManager.getPlayerSocket(moveRoomId, playerNumber);
 
           console.log(`📨 Received move from ${senderName} in room ${moveRoomId}`);
-          console.log(`   Host socket connected: ${localSockets.hostSocket?.readyState === WebSocket.OPEN}`);
-          console.log(`   Guest socket connected: ${localSockets.guestSocket?.readyState === WebSocket.OPEN}`);
-          console.log(`   Sender is: ${senderName}`);
-          console.log(`   Target is: ${targetName}`);
-          console.log(`   Target socket ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Sender socket exists: ${!!senderSocket}, ready: ${senderSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Target socket exists: ${!!targetSocket}, ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Move from ${senderName} -> ${targetName}`);
 
           if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
             const moveData = {
@@ -226,10 +221,12 @@ wss.on('connection', (ws: WebSocket, req) => {
             };
             
             console.log(`✅ Relaying move from ${senderName} to ${targetName}`);
+            console.log(`   Move details: currentPlayer=${message.newState?.currentPlayer}`);
             
             targetSocket.send(JSON.stringify(moveData));
           } else {
-            console.log(`❌ Could not relay move from ${senderName} - ${targetName} not connected (ready state: ${targetSocket?.readyState})`);
+            console.log(`❌ Could not relay move from ${senderName} - ${targetName} not connected`);
+            console.log(`   Target socket: ${targetSocket ? 'exists' : 'null'}, ready state: ${targetSocket?.readyState}`);
           }
           break;
         }
@@ -253,6 +250,22 @@ wss.on('connection', (ws: WebSocket, req) => {
             ws.send(JSON.stringify({
               type: 'error',
               message: result.error || 'Failed to reconnect'
+            }));
+          }
+          break;
+        }
+
+        case 'register_player': {
+          const { roomId: regRoomId, playerNumber: regPlayerNumber } = message;
+          
+          if (regRoomId && regPlayerNumber) {
+            gameRoomManager.registerPlayerSocket(regRoomId, regPlayerNumber, ws);
+            console.log(`✅ Registered Player ${regPlayerNumber} socket for room ${regRoomId}`);
+            
+            ws.send(JSON.stringify({
+              type: 'registration_confirmed',
+              playerNumber: regPlayerNumber,
+              roomId: regRoomId
             }));
           }
           break;

@@ -314,9 +314,9 @@ export default function PvPMatch() {
       gameState,
       opponentPos
     );
-    
+
     console.log(`   Found ${moves.length} valid moves for Player ${myPlayerNumber}`);
-    
+
     const moveSet = new Set(moves.map(m => `${m.row},${m.col}`));
 
     if (gameState.gameMode === 'hardcore') {
@@ -466,16 +466,24 @@ export default function PvPMatch() {
         player2Converted: Array.from(newState.player2Converted),
       };
 
-      console.log(`📤 Player ${myPlayerNumber} sending move to opponent`);
+      console.log(`📤 Player ${myPlayerNumber} sending move to opponent via WebSocket`);
+      console.log(`   Room: ${roomId}`);
+      console.log(`   Move: (${currentPos.row},${currentPos.col}) -> (${to.row},${to.col})`);
+      console.log(`   New current player: ${newState.currentPlayer}`);
+      console.log(`   Winner: ${gameWinner || 'none'}`);
+      console.log(`   WebSocket connected: ${gameWebSocket.isConnected()}`);
 
-      // Both players send via guest_move channel
+      // Both players send via guest_move channel with their player number
       gameWebSocket.send('guest_move', {
         roomId,
+        playerNumber: myPlayerNumber, // Add player identification
         newState: stateToSend,
         winner: gameWinner || undefined,
         isHardcoreWin,
         capturedKingPos: isHardcoreWin ? opponentPos : undefined
       });
+
+      console.log(`✅ Move sent successfully`);
     }
   };
 

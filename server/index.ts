@@ -185,10 +185,15 @@ wss.on('connection', (ws: WebSocket, req) => {
 
         case 'guest_move': {
           // Relay move from any player to their opponent
-          const { roomId: moveRoomId } = message;
+          const { roomId: moveRoomId, playerNumber } = message;
 
           if (!moveRoomId) {
             console.log('ERROR: No roomId in guest_move');
+            break;
+          }
+
+          if (!playerNumber) {
+            console.log('ERROR: No playerNumber in guest_move');
             break;
           }
 
@@ -199,27 +204,32 @@ wss.on('connection', (ws: WebSocket, req) => {
             break;
           }
 
-          // Determine which socket is sending and which should receive
-          const isSenderHost = localSockets.hostSocket === ws;
-          const targetSocket = isSenderHost ? localSockets.guestSocket : localSockets.hostSocket;
-          const senderName = isSenderHost ? 'Player 1' : 'Player 2';
+          // Determine target based on player number (1 or 2)
+          const senderName = `Player ${playerNumber}`;
+          const targetName = playerNumber === 1 ? 'Player 2' : 'Player 1';
+          const targetSocket = playerNumber === 1 ? localSockets.guestSocket : localSockets.hostSocket;
 
           console.log(`📨 Received move from ${senderName} in room ${moveRoomId}`);
-          console.log(`   Host socket: ${!!localSockets.hostSocket}, Guest socket: ${!!localSockets.guestSocket}`);
-          console.log(`   Sender is host: ${isSenderHost}`);
-          console.log(`   Target socket exists: ${!!targetSocket}, ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Host socket connected: ${localSockets.hostSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Guest socket connected: ${localSockets.guestSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Sender is: ${senderName}`);
+          console.log(`   Target is: ${targetName}`);
+          console.log(`   Target socket ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
 
           if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
-            console.log(`✓ Server relaying move from ${senderName} to opponent`);
-            targetSocket.send(JSON.stringify({
+            const moveData = {
               type: 'guest_move',
               newState: message.newState,
               winner: message.winner,
               isHardcoreWin: message.isHardcoreWin,
               capturedKingPos: message.capturedKingPos
-            }));
+            };
+            
+            console.log(`✅ Relaying move from ${senderName} to ${targetName}`);
+            
+            targetSocket.send(JSON.stringify(moveData));
           } else {
-            console.log(`ERROR: Could not relay move from ${senderName} - opponent not connected`);
+            console.log(`❌ Could not relay move from ${senderName} - ${targetName} not connected (ready state: ${targetSocket?.readyState})`);
           }
           break;
         }

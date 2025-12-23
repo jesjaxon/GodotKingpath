@@ -203,6 +203,22 @@ export default function PvPMatch() {
           gameWebSocket.connect();
         }
 
+        // Re-register this socket with the server for move relay
+        // Wait for connection to be established
+        const registerSocket = () => {
+          if (gameWebSocket.isConnected()) {
+            gameWebSocket.send('register_player', {
+              roomId: pvpData.roomId,
+              playerNumber: pvpData.playerNumber
+            });
+            console.log(`🔌 Re-registered Player ${pvpData.playerNumber} socket for room ${pvpData.roomId}`);
+          } else {
+            // Wait for connection, then register
+            setTimeout(registerSocket, 100);
+          }
+        };
+        registerSocket();
+
         console.log(`✅ PvP Match Ready - Room: ${pvpData.roomId}, You: Player ${pvpData.playerNumber}`);
       } catch (error) {
         console.error('Failed to parse PvP match data:', error);

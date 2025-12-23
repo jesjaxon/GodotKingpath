@@ -641,12 +641,12 @@ export default function OnlineBotGame() {
       // Check if landing directly on opponent king
       if (to.row === opponentPos.row && to.col === opponentPos.col) {
         console.log('💀 HARDCORE MODE: Bot captured player king - INSTANT WIN FOR BOT!');
+        console.log('📊 Recording bot hardcore win NOW...');
 
-        setWinner(2);
-        setShowWinDialog(true);
-
-        // Record match result and update ratings
+        // Record match result IMMEDIATELY
         const ratingUpdate = await recordMatchResult(2, gameState);
+        console.log('✅ Bot hardcore match recorded, rating update:', ratingUpdate);
+        
         if (ratingUpdate.player1NewRating) {
           setPlayer1Rating(ratingUpdate.player1NewRating);
         }
@@ -654,6 +654,9 @@ export default function OnlineBotGame() {
           setPlayer2Rating(ratingUpdate.player2NewRating);
           setOpponentRating(ratingUpdate.player2NewRating);
         }
+
+        setWinner(2);
+        setShowWinDialog(true);
 
         confetti({
           particleCount: 150,
@@ -721,13 +724,15 @@ export default function OnlineBotGame() {
 
     if (p1Score + p2Score >= totalTiles) {
       const gameWinner = p1Score > p2Score ? 1 : 2;
-      setWinner(gameWinner);
-      setShowWinDialog(true);
+      console.log('🏆 BOT GAME ENDED - Winner: Player', gameWinner);
+      console.log('📊 Recording bot match result NOW...');
+      
       setGameState(newState);
-
-      // Record match result and update ratings
+      
+      // Record match result IMMEDIATELY and update ratings
       const ratingUpdate = await recordMatchResult(gameWinner, newState);
-      console.log("Rating update received:", ratingUpdate);
+      console.log("✅ Bot match recorded, rating update received:", ratingUpdate);
+      
       if (ratingUpdate.player1NewRating) {
         console.log("Updating player 1 rating to:", ratingUpdate.player1NewRating);
         setPlayer1Rating(ratingUpdate.player1NewRating);
@@ -737,6 +742,9 @@ export default function OnlineBotGame() {
         setPlayer2Rating(ratingUpdate.player2NewRating);
         setOpponentRating(ratingUpdate.player2NewRating);
       }
+
+      setWinner(gameWinner);
+      setShowWinDialog(true);
 
       confetti({
         particleCount: 150,
@@ -772,12 +780,12 @@ export default function OnlineBotGame() {
       // Check if landing directly on opponent king
       if (to.row === opponentPos.row && to.col === opponentPos.col) {
         console.log('💀 HARDCORE MODE: Player captured bot king - INSTANT WIN FOR PLAYER!');
+        console.log('📊 Recording hardcore win NOW...');
 
-        setWinner(1);
-        setShowWinDialog(true);
-
-        // Record match result and update ratings
+        // Record match result IMMEDIATELY
         const ratingUpdate = await recordMatchResult(1, gameState);
+        console.log('✅ Hardcore match recorded, rating update:', ratingUpdate);
+        
         if (ratingUpdate.player1NewRating) {
           setPlayer1Rating(ratingUpdate.player1NewRating);
         }
@@ -785,6 +793,9 @@ export default function OnlineBotGame() {
           setPlayer2Rating(ratingUpdate.player2NewRating);
           setOpponentRating(ratingUpdate.player2NewRating);
         }
+
+        setWinner(1);
+        setShowWinDialog(true);
 
         confetti({
           particleCount: 150,

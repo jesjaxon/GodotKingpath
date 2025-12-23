@@ -685,12 +685,22 @@ export async function registerRoutes(
         durationSeconds
       } = req.body;
 
+      console.log('🎮 MATCH RESULT RECORDING REQUEST:');
+      console.log('   Player 1 ID:', player1Id);
+      console.log('   Player 2 ID:', player2Id);
+      console.log('   Is Bot:', isBot);
+      console.log('   Winner ID:', winnerId);
+      console.log('   Game Mode:', gameMode);
+      console.log('   Moves:', movesPlayed);
+      console.log('   Duration:', durationSeconds, 'seconds');
+
       // Get current ratings
       const player1Profile = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.id, player1Id))
         .limit(1);
 
       if (player1Profile.length === 0) {
+        console.error('❌ Player 1 profile not found:', player1Id);
         return res.status(404).json({ error: 'Player 1 profile not found' });
       }
 
@@ -743,7 +753,7 @@ export async function registerRoutes(
       }
 
       // Save match history
-      await db.insert(matchHistory).values({
+      const savedMatch = await db.insert(matchHistory).values({
         player1Id,
         player2Id: player2Id || null, // Ensure player2Id is null if not applicable
         isBot,
@@ -755,7 +765,9 @@ export async function registerRoutes(
         gameMode,
         movesPlayed,
         durationSeconds
-      });
+      }).returning();
+
+      console.log(`✅ MATCH SAVED TO DATABASE - ID: ${savedMatch[0].id}`);
 
       // Update player 1 rating and game stats
       const newRating1 = player1Rating + ratingChange1;
@@ -772,7 +784,7 @@ export async function registerRoutes(
       const updatedPlayer1 = await db.select().from(playerProfiles)
         .where(eq(playerProfiles.id, player1Id))
         .limit(1);
-      console.log(`✅ Player 1 (${player1Id}) updated:`);
+      console.log(`✅ Player 1 (${player1Id}) PROFILE UPDATED:`);
       console.log(`   Games: ${player1Profile[0].gamesPlayed} → ${updatedPlayer1[0].gamesPlayed}`);
       console.log(`   Wins: ${player1Profile[0].gamesWon} → ${updatedPlayer1[0].gamesWon}`);
       console.log(`   Rating: ${player1Rating} → ${updatedPlayer1[0].rating} (${ratingChange1 >= 0 ? '+' : ''}${ratingChange1})`);
@@ -799,11 +811,13 @@ export async function registerRoutes(
         const updatedPlayer2 = await db.select().from(playerProfiles)
           .where(eq(playerProfiles.id, player2Id))
           .limit(1);
-        console.log(`✅ Player 2 (${player2Id}) ${isBot ? '(Bot)' : ''} updated:`);
+        console.log(`✅ Player 2 (${player2Id}) ${isBot ? '(Bot)' : ''} PROFILE UPDATED:`);
         console.log(`   Games: ${currentGamesPlayed} → ${updatedPlayer2[0].gamesPlayed}`);
         console.log(`   Wins: ${currentGamesWon} → ${updatedPlayer2[0].gamesWon}`);
         console.log(`   Rating: ${player2Rating} → ${updatedPlayer2[0].rating} (${ratingChange2 >= 0 ? '+' : ''}${ratingChange2})`);
       }
+
+      console.log(`🎉 MATCH RECORDING COMPLETE - All data saved successfully!`);
 
       res.json({
         success: true,

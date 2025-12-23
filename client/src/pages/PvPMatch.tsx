@@ -522,14 +522,14 @@ export default function PvPMatch() {
     setGameState(newState);
 
     if (gameWinner) {
+      console.log('🏆 GAME ENDED - Winner: Player', gameWinner);
+      console.log('📊 Recording match result NOW...');
+      
+      // Record match result IMMEDIATELY - don't wait
+      recordMatchResult(gameWinner);
+
       setWinner(gameWinner);
       setShowWinDialog(true);
-
-      // Record the match result after a brief delay to ensure state is updated
-      setTimeout(() => {
-        console.log('🏆 Game won by Player', gameWinner, '- Recording match result...');
-        recordMatchResult(gameWinner);
-      }, 100);
 
       confetti({
         particleCount: 100,

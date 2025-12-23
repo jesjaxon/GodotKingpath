@@ -725,24 +725,8 @@ export default function Account() {
             </div>
           </div>
 
-          {/* Debug & Reset Section */}
-          <div className="mt-6 pt-6 border-t border-primary/30 space-y-2">
-            <Button
-              onClick={async () => {
-                try {
-                  const response = await fetch('/api/debug/all-matches');
-                  const data = await response.json();
-                  console.log('📊 DATABASE DEBUG:', data);
-                  alert(`Database has ${data.totalMatches} total matches and ${data.profiles.length} profiles. Check console for details.`);
-                } catch (error) {
-                  console.error('Failed to fetch debug info:', error);
-                }
-              }}
-              variant="outline"
-              className="w-full border-blue-500/50 text-blue-500 hover:bg-blue-500/10"
-            >
-              Check Database
-            </Button>
+          {/* Reset Account Button */}
+          <div className="mt-6 pt-6 border-t border-primary/30">
             <Button
               onClick={handleResetAccount}
               variant="outline"
@@ -988,7 +972,34 @@ export default function Account() {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-accent">This is where game settings would go.</p>
-            {/* Add settings options here */}
+            
+            {/* Dev Tools Section */}
+            <div className="border-t border-primary/20 pt-4 mt-4">
+              <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
+              <div className="space-y-2">
+                <Button 
+                  onClick={async () => {
+                    try {
+                      const response = await fetch('/api/debug/all-matches');
+                      if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                      }
+                      const data = await response.json();
+                      console.log('📊 DATABASE DEBUG:', data);
+                      alert(`Database has ${data.totalMatches} total matches and ${data.profiles.length} profiles. Check console for details.`);
+                    } catch (error) {
+                      console.error('Failed to fetch debug info:', error);
+                      alert(`Error: ${error.message}`);
+                    }
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  Check Database
+                </Button>
+              </div>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

@@ -220,34 +220,13 @@ export default function PvPMatch() {
       gameWebSocket.connect();
     }
 
-    const handleGameStateSync = (data: any) => {
-      console.log('📥 Received game state sync from opponent');
-
-      const syncedState: PvPGameState = {
-        ...data.state,
-        player1Converted: new Set(data.state.player1Converted),
-        player2Converted: new Set(data.state.player2Converted),
-      };
-
-      setGameState(syncedState);
-
-      if (data.state.winner) {
-        console.log('🏆 Opponent declared winner:', data.state.winner);
-        setWinner(data.state.winner);
-        setShowWinDialog(true);
-
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: data.state.winner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
-        });
-      }
-    };
-
     const handleGuestMove = (data: any) => {
-      console.log('Host received guest move');
+      console.log(`📥 Player ${myPlayerNumber} received opponent's move`);
       const { newState, winner: receivedWinner } = data;
+
+      console.log(`   Current player in received state: ${newState.currentPlayer}`);
+      console.log(`   My player number: ${myPlayerNumber}`);
+      console.log(`   Is it my turn now? ${newState.currentPlayer === myPlayerNumber}`);
 
       const convertedState = {
         ...newState,
@@ -256,6 +235,7 @@ export default function PvPMatch() {
       };
 
       setGameState(convertedState);
+      console.log(`✅ Player ${myPlayerNumber} updated local game state`);
 
       if (receivedWinner && !winner) {
         setTimeout(() => {
@@ -269,20 +249,14 @@ export default function PvPMatch() {
           });
         }, 100);
       }
-
-      if (roomId && opponentConnected) {
-        syncGameState(convertedState, receivedWinner || undefined);
-      }
     };
 
-    gameWebSocket.on('game_state_sync', handleGameStateSync);
     gameWebSocket.on('guest_move', handleGuestMove);
 
     return () => {
-      gameWebSocket.off('game_state_sync', handleGameStateSync);
       gameWebSocket.off('guest_move', handleGuestMove);
     };
-  }, [roomId, winner, opponentConnected]);
+  }, [roomId, winner, myPlayerNumber]);
 
   useEffect(() => {
     if (!gameState || winner) {
@@ -328,19 +302,6 @@ export default function PvPMatch() {
 
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize, myPlayerNumber]);
-
-  const syncGameState = (state: PvPGameState, winnerPlayer?: Player) => {
-    if (!isHost || !roomId) return;
-
-    const syncState = {
-      ...state,
-      player1Converted: Array.from(state.player1Converted),
-      player2Converted: Array.from(state.player2Converted),
-      winner: winnerPlayer
-    };
-
-    gameWebSocket.send('sync_state', { state: syncState });
-  };
 
   const handleMove = (to: Position) => {
     if (!gameState || winner) {

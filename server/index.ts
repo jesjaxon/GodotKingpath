@@ -186,24 +186,28 @@ wss.on('connection', (ws: WebSocket, req) => {
         case 'guest_move': {
           // Relay move from any player to their opponent
           const { roomId: moveRoomId } = message;
-          
+
           if (!moveRoomId) {
             console.log('ERROR: No roomId in guest_move');
             break;
           }
 
-          const room = Array.from(gameRoomManager.getRooms().values())
-            .find((r: any) => gameRoomManager.getRooms().get(moveRoomId) === r);
+          const localSockets = gameRoomManager.getRooms().get(moveRoomId);
 
-          if (!room) {
+          if (!localSockets) {
             console.log(`ERROR: Room ${moveRoomId} not found for move relay`);
             break;
           }
 
           // Determine which socket is sending and which should receive
-          const isSenderHost = room.hostSocket === ws;
-          const targetSocket = isSenderHost ? room.guestSocket : room.hostSocket;
+          const isSenderHost = localSockets.hostSocket === ws;
+          const targetSocket = isSenderHost ? localSockets.guestSocket : localSockets.hostSocket;
           const senderName = isSenderHost ? 'Player 1' : 'Player 2';
+
+          console.log(`📨 Received move from ${senderName} in room ${moveRoomId}`);
+          console.log(`   Host socket: ${!!localSockets.hostSocket}, Guest socket: ${!!localSockets.guestSocket}`);
+          console.log(`   Sender is host: ${isSenderHost}`);
+          console.log(`   Target socket exists: ${!!targetSocket}, ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
 
           if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
             console.log(`✓ Server relaying move from ${senderName} to opponent`);
@@ -322,7 +326,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     console.log('   Reason:', reason.toString() || 'No reason provided');
     console.log('   IP:', clientIp);
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    
+
     if (heartbeat) {
       clearInterval(heartbeat);
     }

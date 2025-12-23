@@ -246,7 +246,7 @@ export default function PvPMatch() {
     };
 
     const handleGuestMove = (data: any) => {
-      console.log(`📥 Player ${myPlayerNumber} received opponent's move`);
+      console.log('Host received guest move');
       const { newState, winner: receivedWinner } = data;
 
       const convertedState = {
@@ -255,14 +255,9 @@ export default function PvPMatch() {
         player2Converted: new Set(newState.player2Converted),
       };
 
-      console.log(`   New game state - current player: ${convertedState.currentPlayer}`);
-      console.log(`   My player number: ${myPlayerNumber}`);
-      console.log(`   Is it my turn now? ${convertedState.currentPlayer === myPlayerNumber}`);
-
       setGameState(convertedState);
 
       if (receivedWinner && !winner) {
-        console.log(`🏆 Opponent declared winner: ${receivedWinner}`);
         setTimeout(() => {
           setWinner(receivedWinner);
           setShowWinDialog(true);
@@ -273,6 +268,10 @@ export default function PvPMatch() {
             colors: receivedWinner === 1 ? ['#3b82f6', '#60a5fa', '#93c5fd'] : ['#ef4444', '#f87171', '#fca5a5']
           });
         }, 100);
+      }
+
+      if (roomId && opponentConnected) {
+        syncGameState(convertedState, receivedWinner || undefined);
       }
     };
 

@@ -122,8 +122,10 @@ export default function Account() {
   const loadRecentMatches = async () => {
     if (!profile) return;
     try {
+      console.log('📊 Loading match history for profile:', profile.id);
       const response = await fetch(`/api/player/${profile.id}/match-history?limit=10`);
       const data = await response.json();
+      console.log('📊 Loaded', data.length, 'matches');
       setRecentMatches(data);
     } catch (error) {
       console.error('Error loading recent matches:', error);

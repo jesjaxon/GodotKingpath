@@ -344,7 +344,9 @@ export default function PvPMatch() {
 
   const recordMatchResult = async (winnerId: Player) => {
     if (!playerProfileId || !opponentProfileId) {
-      console.log('Missing profile IDs, cannot record match');
+      console.log('❌ Missing profile IDs, cannot record match');
+      console.log('   playerProfileId:', playerProfileId);
+      console.log('   opponentProfileId:', opponentProfileId);
       return;
     }
 
@@ -353,8 +355,13 @@ export default function PvPMatch() {
 
     const player1Id = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
     const player2Id = myPlayerNumber === 1 ? opponentProfileId : playerProfileId;
-    const player1RatingValue = myPlayerNumber === 1 ? playerRating : opponentRating;
-    const player2RatingValue = myPlayerNumber === 1 ? opponentRating : playerRating;
+
+    console.log('📊 Recording match result...');
+    console.log('   Player 1 ID:', player1Id);
+    console.log('   Player 2 ID:', player2Id);
+    console.log('   Winner:', winnerId === 1 ? 'Player 1' : (winnerId === 2 ? 'Player 2' : 'Draw'));
+    console.log('   Moves:', movesPlayed);
+    console.log('   Duration:', duration, 'seconds');
 
     try {
       const response = await fetch('/api/match/result', {
@@ -376,6 +383,8 @@ export default function PvPMatch() {
       if (response.ok) {
         const result = await response.json();
         console.log('✅ Match recorded successfully:', result);
+        console.log('   Player 1 rating:', playerRating, '→', result.newRating1, `(${result.player1RatingChange >= 0 ? '+' : ''}${result.player1RatingChange})`);
+        console.log('   Player 2 rating:', opponentRating, '→', result.newRating2, `(${result.player2RatingChange >= 0 ? '+' : ''}${result.player2RatingChange})`);
         
         // Store rating changes
         setRatingChanges({
@@ -394,10 +403,11 @@ export default function PvPMatch() {
           setOpponentRating(result.newRating1);
         }
       } else {
-        console.error('Failed to record match');
+        const errorText = await response.text();
+        console.error('❌ Failed to record match:', response.status, errorText);
       }
     } catch (error) {
-      console.error('Error recording match:', error);
+      console.error('❌ Error recording match:', error);
     }
   };
 
@@ -507,8 +517,11 @@ export default function PvPMatch() {
       setWinner(gameWinner);
       setShowWinDialog(true);
 
-      // Record the match result
-      recordMatchResult(gameWinner);
+      // Record the match result after a brief delay to ensure state is updated
+      setTimeout(() => {
+        console.log('🏆 Game won by Player', gameWinner, '- Recording match result...');
+        recordMatchResult(gameWinner);
+      }, 100);
 
       confetti({
         particleCount: 100,

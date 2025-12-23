@@ -770,7 +770,10 @@ export async function registerRoutes(
         })
         .where(eq(playerProfiles.id, player1Id));
 
-      console.log(`✅ Player 1 (${player1Id}) updated: Games ${player1Profile[0].gamesPlayed} → ${player1Profile[0].gamesPlayed + 1}, Wins ${player1Profile[0].gamesWon} → ${player1Won ? player1Profile[0].gamesWon + 1 : player1Profile[0].gamesWon}, Rating ${player1Rating} → ${Math.max(100, newRating1)}`);
+      const updatedPlayer1 = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.id, player1Id))
+        .limit(1);
+      console.log(`✅ Player 1 (${player1Id}) updated: Games ${player1Profile[0].gamesPlayed} → ${updatedPlayer1[0].gamesPlayed}, Wins ${player1Profile[0].gamesWon} → ${updatedPlayer1[0].gamesWon}, Rating ${player1Rating} → ${updatedPlayer1[0].rating}`);
 
       // Update player 2 rating and game stats (including bots)
       let newRating2 = player2Rating; // Initialize with current rating
@@ -789,7 +792,10 @@ export async function registerRoutes(
           })
           .where(eq(playerProfiles.id, player2Id));
 
-        console.log(`✅ Player 2 (${player2Id}) updated: Games ${(botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed)} → ${(botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed) + 1}, Wins ${(botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon)} → ${player2Won ? (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon) + 1 : (botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon)}, Rating ${player2Rating} → ${Math.max(100, newRating2)}`);
+        const updatedPlayer2 = await db.select().from(playerProfiles)
+          .where(eq(playerProfiles.id, player2Id))
+          .limit(1);
+        console.log(`✅ Player 2 (${player2Id}) updated: Games ${(botProfileData ? botProfileData.gamesPlayed : player2ProfileData[0].gamesPlayed)} → ${updatedPlayer2[0].gamesPlayed}, Wins ${(botProfileData ? botProfileData.gamesWon : player2ProfileData[0].gamesWon)} → ${updatedPlayer2[0].gamesWon}, Rating ${player2Rating} → ${updatedPlayer2[0].rating}`);
       }
 
       res.json({

@@ -315,13 +315,22 @@ export default function Account() {
   };
 
   const viewPlayerProfile = async (playerId: string) => {
+    if (!playerId) {
+      console.error('No player ID provided');
+      return;
+    }
     try {
       const response = await fetch(`/api/player/public/${playerId}`);
+      if (!response.ok) {
+        throw new Error('Failed to load profile');
+      }
       const data = await response.json();
+      console.log('Loaded player profile:', data);
       setSelectedPlayer(data);
       setShowPlayerProfile(true);
     } catch (error) {
       console.error('Error loading player profile:', error);
+      alert('Failed to load player profile');
     }
   };
 
@@ -498,6 +507,7 @@ export default function Account() {
                   const isWin = match.won;
                   const isDraw = match.draw;
                   const matchDate = new Date(match.createdAt).toLocaleDateString();
+                  const opponentId = match.isPlayer1 ? match.player2Id : match.player1Id;
                   return (
                     <Card key={match.id} className="p-3 bg-background/30 border-primary/20 hover:bg-background/40 transition-colors">
                       <div className="flex items-center justify-between mb-2">
@@ -512,7 +522,17 @@ export default function Account() {
                           <span className={`font-semibold ${isWin ? 'text-green-500' : isDraw ? 'text-yellow-500' : 'text-red-500'}`}>
                             {isWin ? 'Victory' : isDraw ? 'Draw' : 'Defeat'}
                           </span>
-                          <span className="text-sm text-accent">vs {match.opponentName}</span>
+                          <span 
+                            className="text-sm text-accent hover:text-primary cursor-pointer hover:underline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (opponentId && !match.isBot) {
+                                viewPlayerProfile(opponentId);
+                              }
+                            }}
+                          >
+                            vs {match.opponentName}
+                          </span>
                         </div>
                         <span className="text-xs text-accent">{matchDate}</span>
                       </div>
@@ -624,12 +644,15 @@ export default function Account() {
                 friends.map((friend) => (
                   <Card 
                     key={friend.id} 
-                    className="p-3 bg-background/30 border-primary/20 cursor-pointer hover:bg-primary/5"
-                    onClick={() => viewPlayerProfile(friend.id)}
+                    className="p-3 bg-background/30 border-primary/20 cursor-pointer hover:bg-primary/5 transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      viewPlayerProfile(friend.id);
+                    }}
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <div className="font-semibold text-primary">{friend.playerName}</div>
+                        <div className="font-semibold text-primary hover:underline">{friend.playerName}</div>
                         <div className="text-xs text-accent">
                           Rating: {friend.rating} • W/L: {friend.gamesWon}/{friend.gamesPlayed - friend.gamesWon}
                         </div>

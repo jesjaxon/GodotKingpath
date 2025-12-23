@@ -187,6 +187,12 @@ wss.on('connection', (ws: WebSocket, req) => {
           // Relay move from any player to their opponent
           const { roomId: moveRoomId, playerNumber } = message;
 
+          console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+          console.log('📨 GUEST_MOVE RECEIVED');
+          console.log('   Room ID:', moveRoomId);
+          console.log('   Player Number:', playerNumber);
+          console.log('   Message:', JSON.stringify(message, null, 2));
+
           if (!moveRoomId) {
             console.log('❌ ERROR: No roomId in guest_move');
             break;
@@ -202,9 +208,14 @@ wss.on('connection', (ws: WebSocket, req) => {
           const senderName = `Player ${playerNumber}`;
           const targetName = `Player ${targetPlayerNumber}`;
 
+          console.log('   Target Player:', targetPlayerNumber);
+
           // Get target socket directly from player socket map
           const targetSocket = gameRoomManager.getPlayerSocket(moveRoomId, targetPlayerNumber);
           const senderSocket = gameRoomManager.getPlayerSocket(moveRoomId, playerNumber);
+
+          console.log('   Sender socket found:', !!senderSocket);
+          console.log('   Target socket found:', !!targetSocket);
 
           // Also check localSockets as fallback
           const localSockets = gameRoomManager.getRooms().get(moveRoomId);

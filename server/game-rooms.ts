@@ -221,7 +221,12 @@ class GameRoomManager {
     }
     const room = this.playerSockets.get(roomId)!;
     room[playerNumber] = socket;
+    console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
     console.log(`🔌 [Socket Map] Registered Player ${playerNumber} socket for room ${roomId}`);
+    console.log(`   Socket ready state: ${socket.readyState}`);
+    console.log(`   Total players in room: ${Object.keys(room).length}`);
+    console.log(`   Players registered: ${Object.keys(room).join(', ')}`);
+    console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
   }
 
   getPlayerSocket(roomId: string, playerNumber: number): WebSocket | undefined {

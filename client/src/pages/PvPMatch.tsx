@@ -195,10 +195,7 @@ export default function PvPMatch() {
           setGameStartTime(Date.now());
         } else {
           console.log(`Guest (Player 2) waiting for initial game state from host`);
-          // Initialize a temporary game state so the UI doesn't break
-          const tempGameState = initializeGame(pvpData.gameSettings?.gameMode || 'hardcore');
-          setGameState(tempGameState);
-          setGameStartTime(Date.now());
+          // Guest will receive state via game_state_sync - don't initialize yet
         }
 
         // Store for reconnection
@@ -295,9 +292,14 @@ export default function PvPMatch() {
 
       console.log('✓ Guest setting game state:', syncedState);
       setGameState(syncedState);
+      
+      // Set game start time if not already set (for initial state)
+      if (!gameStartTime) {
+        setGameStartTime(Date.now());
+      }
 
       // Check both data.winner and data.state.winner for backwards compatibility
-      const receivedWinner = data.winner || data.state.winner;
+      const receivedWinner = data.winner || data.state?.winner;
       if (receivedWinner && !winner) {
         console.log('🏆 Opponent declared winner:', receivedWinner);
         setWinner(receivedWinner);

@@ -832,6 +832,60 @@ export async function registerRoutes(
     });
   });
 
+  // Get detailed match history for a player with opponent info
+  app.get("/api/player/:profileId/match-history", async (req, res) => {
+    const { profileId } = req.params;
+    const { limit = 50, offset = 0 } = req.query;
+
+    try {
+      const matches = await db.select().from(matchHistory)
+        .where(or(
+          eq(matchHistory.player1Id, profileId),
+          eq(matchHistory.player2Id, profileId)
+        ))
+        .orderBy(desc(matchHistory.createdAt))
+        .limit(parseInt(limit as string))
+        .offset(parseInt(offset as string));
+
+      // Fetch opponent profiles for each match
+      const matchesWithOpponents = await Promise.all(
+        matches.map(async (match) => {
+          const isPlayer1 = match.player1Id === profileId;
+          const opponentId = isPlayer1 ? match.player2Id : match.player1Id;
+          
+          let opponentProfile = null;
+          if (opponentId && !match.isBot) {
+            const opponent = await db.select().from(playerProfiles)
+              .where(eq(playerProfiles.id, opponentId))
+              .limit(1);
+            opponentProfile = opponent[0] || null;
+          }
+
+          const playerRating = isPlayer1 ? match.player1Rating : match.player2Rating;
+          const playerRatingChange = isPlayer1 ? match.player1RatingChange : match.player2RatingChange;
+          const opponentRating = isPlayer1 ? match.player2Rating : match.player1Rating;
+          
+          return {
+            ...match,
+            isPlayer1,
+            won: match.winnerId === profileId,
+            draw: match.winnerId === null,
+            playerRating,
+            playerRatingChange,
+            opponentRating,
+            opponentName: match.isBot ? `Bot Level ${opponentId?.replace('bot_level_', '') || 'Unknown'}` : (opponentProfile?.playerName || 'Unknown Player'),
+            opponentDeviceId: opponentProfile?.deviceId || null
+          };
+        })
+      );
+
+      res.json(matchesWithOpponents);
+    } catch (error) {
+      console.error('Error fetching match history:', error);
+      res.status(500).json({ error: 'Failed to fetch match history' });
+    }
+  });
+
   // Submit daily score
   app.post("/api/daily-score", async (req, res) => {
     const { playerId, dailyDate, moves, timeSeconds } = req.body;

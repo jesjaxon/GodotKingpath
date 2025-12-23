@@ -170,6 +170,10 @@ export default function PvPMatch() {
   const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
   const [opponentName, setOpponentName] = useState('Opponent');
+  const [playerProfileId, setPlayerProfileId] = useState<string | null>(null);
+  const [opponentProfileId, setOpponentProfileId] = useState<string | null>(null);
+  const [playerRating, setPlayerRating] = useState(1000);
+  const [opponentRating, setOpponentRating] = useState(1000);
 
   useEffect(() => {
     // Check if we arrived here from auto-match (data stored in sessionStorage)
@@ -186,6 +190,10 @@ export default function PvPMatch() {
 
         setPlayerName(pvpData.playerName || 'You');
         setOpponentName(pvpData.opponentName || 'Opponent');
+        setPlayerProfileId(pvpData.playerProfileId || null);
+        setOpponentProfileId(pvpData.opponentProfileId || null);
+        setPlayerRating(pvpData.playerRating || 1000);
+        setOpponentRating(pvpData.opponentRating || 1000);
 
         console.log(`🎮 Player setup: You are Player ${pvpData.playerNumber}, Opponent is ${pvpData.opponentName}`);
         console.log(`   Your turn: ${pvpData.playerNumber === 1 ? 'FIRST (Blue)' : 'SECOND (Red)'}`);
@@ -319,6 +327,49 @@ export default function PvPMatch() {
     setValidMoves(moveSet);
   }, [gameState, winner, gridSize, myPlayerNumber]);
 
+  const recordMatchResult = async (winnerId: Player) => {
+    if (!playerProfileId || !opponentProfileId) {
+      console.log('Missing profile IDs, cannot record match');
+      return;
+    }
+
+    const duration = Math.floor((Date.now() - gameStartTime) / 1000);
+    const movesPlayed = gameState ? (gameState.player1Moves + gameState.player2Moves) : 0;
+
+    const player1Id = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
+    const player2Id = myPlayerNumber === 1 ? opponentProfileId : playerProfileId;
+    const player1RatingValue = myPlayerNumber === 1 ? playerRating : opponentRating;
+    const player2RatingValue = myPlayerNumber === 1 ? opponentRating : playerRating;
+
+    try {
+      const response = await fetch('/api/match/record', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          player1Id,
+          player2Id,
+          player1Rating: player1RatingValue,
+          player2Rating: player2RatingValue,
+          winnerId: winnerId === 1 ? player1Id : (winnerId === 2 ? player2Id : null),
+          gameMode: gameState?.gameMode || 'conquest',
+          movesPlayed,
+          durationSeconds: duration,
+        }),
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        console.log('✅ Match recorded successfully:', result);
+      } else {
+        console.error('Failed to record match');
+      }
+    } catch (error) {
+      console.error('Error recording match:', error);
+    }
+  };
+
   const handleMove = (to: Position) => {
     if (!gameState || winner) {
       console.log('❌ Cannot move: game not ready or already won');
@@ -424,6 +475,9 @@ export default function PvPMatch() {
     if (gameWinner) {
       setWinner(gameWinner);
       setShowWinDialog(true);
+
+      // Record the match result
+      recordMatchResult(gameWinner);
 
       confetti({
         particleCount: 100,

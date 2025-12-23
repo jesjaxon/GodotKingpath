@@ -91,6 +91,8 @@ class MatchmakingQueue {
     const roomId = await gameRoomManager.createRoomWithBothPlayers(player1.socket, player2.socket);
 
     console.log(`✓ Created room ${roomId} with both players registered`);
+    console.log(`   Player 1 socket ready: ${player1.socket.readyState === WebSocket.OPEN}`);
+    console.log(`   Player 2 socket ready: ${player2.socket.readyState === WebSocket.OPEN}`);
 
     // Small delay to ensure both sockets are ready
     await new Promise(resolve => setTimeout(resolve, 100));

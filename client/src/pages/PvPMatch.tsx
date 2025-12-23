@@ -203,15 +203,6 @@ export default function PvPMatch() {
           gameWebSocket.connect();
         }
 
-        // Wait a moment for connection, then register this player's socket
-        setTimeout(() => {
-          gameWebSocket.send('register_player', {
-            roomId: pvpData.roomId,
-            playerNumber: pvpData.playerNumber
-          });
-          console.log(`📤 Sent player registration for Player ${pvpData.playerNumber} in room ${pvpData.roomId}`);
-        }, 500);
-
         console.log(`✅ PvP Match Ready - Room: ${pvpData.roomId}, You: Player ${pvpData.playerNumber}`);
       } catch (error) {
         console.error('Failed to parse PvP match data:', error);

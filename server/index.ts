@@ -188,12 +188,12 @@ wss.on('connection', (ws: WebSocket, req) => {
           const { roomId: moveRoomId, playerNumber } = message;
 
           if (!moveRoomId) {
-            console.log('ERROR: No roomId in guest_move');
+            console.log('❌ ERROR: No roomId in guest_move');
             break;
           }
 
           if (!playerNumber) {
-            console.log('ERROR: No playerNumber in guest_move');
+            console.log('❌ ERROR: No playerNumber in guest_move');
             break;
           }
 
@@ -206,12 +206,28 @@ wss.on('connection', (ws: WebSocket, req) => {
           const targetSocket = gameRoomManager.getPlayerSocket(moveRoomId, targetPlayerNumber);
           const senderSocket = gameRoomManager.getPlayerSocket(moveRoomId, playerNumber);
 
-          console.log(`📨 Received move from ${senderName} in room ${moveRoomId}`);
-          console.log(`   Sender socket exists: ${!!senderSocket}, ready: ${senderSocket?.readyState === WebSocket.OPEN}`);
-          console.log(`   Target socket exists: ${!!targetSocket}, ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
-          console.log(`   Move from ${senderName} -> ${targetName}`);
+          // Also check localSockets as fallback
+          const localSockets = gameRoomManager.getRooms().get(moveRoomId);
+          const hostSocket = localSockets?.hostSocket;
+          const guestSocket = localSockets?.guestSocket;
 
-          if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
+          console.log(`📨 Received move from ${senderName} in room ${moveRoomId}`);
+          console.log(`   PlayerSockets map - Sender: ${!!senderSocket}, Target: ${!!targetSocket}`);
+          console.log(`   LocalSockets - Host: ${!!hostSocket}, Guest: ${!!guestSocket}`);
+          console.log(`   Sender socket ready: ${senderSocket?.readyState === WebSocket.OPEN}`);
+          console.log(`   Target socket ready: ${targetSocket?.readyState === WebSocket.OPEN}`);
+
+          // Try playerSockets first, then fall back to localSockets
+          let finalTargetSocket = targetSocket;
+          
+          if (!finalTargetSocket || finalTargetSocket.readyState !== WebSocket.OPEN) {
+            console.log(`⚠️  PlayerSockets failed, trying localSockets fallback`);
+            // Player 1 is host, Player 2 is guest
+            finalTargetSocket = targetPlayerNumber === 1 ? hostSocket : guestSocket;
+            console.log(`   Fallback socket found: ${!!finalTargetSocket}, ready: ${finalTargetSocket?.readyState === WebSocket.OPEN}`);
+          }
+
+          if (finalTargetSocket && finalTargetSocket.readyState === WebSocket.OPEN) {
             const moveData = {
               type: 'guest_move',
               newState: message.newState,
@@ -221,12 +237,13 @@ wss.on('connection', (ws: WebSocket, req) => {
             };
             
             console.log(`✅ Relaying move from ${senderName} to ${targetName}`);
-            console.log(`   Move details: currentPlayer=${message.newState?.currentPlayer}`);
+            console.log(`   New currentPlayer: ${message.newState?.currentPlayer}`);
             
-            targetSocket.send(JSON.stringify(moveData));
+            finalTargetSocket.send(JSON.stringify(moveData));
           } else {
-            console.log(`❌ Could not relay move from ${senderName} - ${targetName} not connected`);
-            console.log(`   Target socket: ${targetSocket ? 'exists' : 'null'}, ready state: ${targetSocket?.readyState}`);
+            console.log(`❌ FAILED to relay move from ${senderName} to ${targetName}`);
+            console.log(`   No valid socket found for ${targetName}`);
+            console.log(`   Room ${moveRoomId} exists: ${!!localSockets}`);
           }
           break;
         }

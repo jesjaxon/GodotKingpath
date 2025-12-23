@@ -69,6 +69,7 @@ export default function Account() {
   const [showInbox, setShowInbox] = useState(false);
   const [messageContent, setMessageContent] = useState('');
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false); // Added state for settings dialog
 
   useEffect(() => {
     const deviceId = getDeviceId();
@@ -392,25 +393,36 @@ export default function Account() {
       <div className="relative z-10 w-full max-w-2xl">
         <div className="flex items-center justify-between mb-6">
           <Button
-            onClick={() => setLocation('/')}
-            variant="outline"
-            className="border-primary/50 text-primary hover:bg-primary/10"
+            variant="ghost"
+            size="icon"
+            onClick={() => setLocation('/home')}
+            className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+            title="Back to Home"
           >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
+            <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+          </Button>
+          <h1 className="text-xl sm:text-2xl font-display font-bold text-primary text-shadow-glow">
+            Player Account
+          </h1>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setLocation('/two-player')}
+            className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+            title="Two Player"
+          >
+            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
           </Button>
           <Button
-            onClick={() => setShowInbox(true)}
-            variant="outline"
-            className="border-primary/50 text-primary hover:bg-primary/10 relative"
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowSettings(true)}
+            className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+            title="Settings"
           >
-            <Mail className="w-4 h-4 mr-2" />
-            Inbox
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                {unreadCount}
-              </span>
-            )}
+            <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
           </Button>
         </div>
 
@@ -920,6 +932,22 @@ export default function Account() {
                 </Button>
               </div>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Settings Dialog */}
+      <Dialog open={showSettings} onOpenChange={setShowSettings}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <Settings className="w-5 h-5" />
+              Settings
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-accent">This is where game settings would go.</p>
+            {/* Add settings options here */}
           </div>
         </DialogContent>
       </Dialog>

@@ -440,7 +440,7 @@ export default function PvPMatch() {
     const currentAbility = gameState.currentPlayer === 1 ? gameState.player1Ability : gameState.player2Ability;
     const opponentPos = gameState.currentPlayer === 1 ? gameState.player2Pos : gameState.player1Pos;
 
-    const isValid = validMoves.has(`${to.row},${to.col}`);
+    const isValid = validMoves.has(`${to.row},${to.col}`)
     if (!isValid) {
       console.log('❌ Invalid move');
       return;
@@ -458,25 +458,54 @@ export default function PvPMatch() {
       );
     }
 
+    // Get the path for tile conversion
+    const movePath = getPath(currentPos, to, currentAbility);
     const newBoard = gameState.board.map(row => row.map(tile => ({ ...tile })));
-    const oldTile = newBoard[currentPos.row][currentPos.col];
-    const newTile = newBoard[to.row][to.col];
 
-    newBoard[to.row][to.col] = {
-      type: currentAbility,
-      isKing: oldTile.isKing || newTile.isKing
-    };
-    newBoard[currentPos.row][currentPos.col] = {
-      type: oldTile.type,
-      isKing: false
-    };
+    // Convert tiles along path - capturing opponent's tiles based on game mode
+    const player1Converted = new Set(gameState.player1Converted);
+    const player2Converted = new Set(gameState.player2Converted);
 
-    const newConverted = gameState.currentPlayer === 1
-      ? new Set(gameState.player1Converted)
-      : new Set(gameState.player2Converted);
+    movePath.forEach(pos => {
+      const key = `${pos.row},${pos.col}`;
+      if (gameState.currentPlayer === 1) {
+        // CASUAL MODE: Don't capture opponent tiles, only neutral tiles
+        if (gameState.gameMode === 'casual') {
+          if (!player2Converted.has(key)) {
+            player1Converted.add(key);
+          }
+        } else {
+          // CONQUEST/HARDCORE: Can capture opponent tiles
+          player1Converted.add(key);
+          player2Converted.delete(key);
+        }
+      } else {
+        // CASUAL MODE: Don't capture opponent tiles, only neutral tiles
+        if (gameState.gameMode === 'casual') {
+          if (!player1Converted.has(key)) {
+            player2Converted.add(key);
+          }
+        } else {
+          // CONQUEST/HARDCORE: Can capture opponent tiles
+          player2Converted.add(key);
+          player1Converted.delete(key);
+        }
+      }
+    });
 
-    if (oldTile.isKing || newTile.isKing) {
-      newConverted.add(`${to.row},${to.col}`);
+    // Get new ability from landing tile
+    const landingTile = gameState.board[to.row][to.col];
+    let newAbility: PieceType = landingTile.type;
+
+    // Check if tile was already converted before this move
+    const opponentConverted = gameState.currentPlayer === 1 ? gameState.player2Converted : gameState.player1Converted;
+    const ownConverted = gameState.currentPlayer === 1 ? gameState.player1Converted : gameState.player2Converted;
+    const toKey = `${to.row},${to.col}`;
+
+    const wasAlreadyConverted = ownConverted.has(toKey) || opponentConverted.has(toKey);
+
+    if (wasAlreadyConverted) {
+      newAbility = 'K';
     }
 
     let gameWinner: Player | null = null;
@@ -486,7 +515,7 @@ export default function PvPMatch() {
       console.log(`🏆 HARDCORE WIN! Player ${gameWinner} captured opponent's king!`);
     } else {
       const player1AllConverted = gameState.currentPlayer === 1
-        ? Array.from(newConverted).every(pos => {
+        ? Array.from(player1Converted).every(pos => {
             const [r, c] = pos.split(',').map(Number);
             return newBoard[r][c].isKing;
           })
@@ -496,7 +525,7 @@ export default function PvPMatch() {
           });
 
       const player2AllConverted = gameState.currentPlayer === 2
-        ? Array.from(newConverted).every(pos => {
+        ? Array.from(player2Converted).every(pos => {
             const [r, c] = pos.split(',').map(Number);
             return newBoard[r][c].isKing;
           })
@@ -517,10 +546,10 @@ export default function PvPMatch() {
       board: newBoard,
       player1Pos: gameState.currentPlayer === 1 ? to : gameState.player1Pos,
       player2Pos: gameState.currentPlayer === 2 ? to : gameState.player2Pos,
-      player1Ability: gameState.currentPlayer === 1 ? newTile.type : gameState.player1Ability,
-      player2Ability: gameState.currentPlayer === 2 ? newTile.type : gameState.player2Ability,
-      player1Converted: gameState.currentPlayer === 1 ? newConverted : gameState.player1Converted,
-      player2Converted: gameState.currentPlayer === 2 ? newConverted : gameState.player2Converted,
+      player1Ability: gameState.currentPlayer === 1 ? newAbility : gameState.player1Ability,
+      player2Ability: gameState.currentPlayer === 2 ? newAbility : gameState.player2Ability,
+      player1Converted: player1Converted,
+      player2Converted: player2Converted,
       currentPlayer: (gameState.currentPlayer === 1 ? 2 : 1) as Player
     };
 
@@ -631,7 +660,7 @@ export default function PvPMatch() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-red-500/50">
             <h2 className="text-xl font-bold text-red-500 mb-2">
-              <span 
+              <span
                 className="cursor-pointer hover:underline"
                 onClick={() => {
                   const profileId = myPlayerNumber === 2 ? playerProfileId : opponentProfileId;
@@ -725,7 +754,7 @@ export default function PvPMatch() {
 
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-2 border-blue-500/50">
             <h2 className="text-xl font-bold text-blue-500 mb-2">
-              <span 
+              <span
                 className="cursor-pointer hover:underline"
                 onClick={() => {
                   const profileId = myPlayerNumber === 1 ? playerProfileId : opponentProfileId;
@@ -878,7 +907,7 @@ export default function PvPMatch() {
                 <Card className="p-3 bg-background/50 border-primary/30">
                   <div className="text-sm text-accent">Win Rate</div>
                   <div className="text-2xl font-bold text-primary">
-                    {selectedProfileData.gamesPlayed > 0 
+                    {selectedProfileData.gamesPlayed > 0
                       ? Math.round((selectedProfileData.gamesWon / selectedProfileData.gamesPlayed) * 100)
                       : 0}%
                   </div>

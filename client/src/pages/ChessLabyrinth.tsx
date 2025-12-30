@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowLeft } from "lucide-react";
 import generatedBg from "@assets/generated_images/subtle_dark_royal_background_pattern.png";
+import { gameWebSocket } from '@/lib/websocket';
 
 type PieceType = "R" | "N" | "B" | "Q";
 type Owner = "W" | "B";
@@ -342,6 +343,12 @@ export default function ChessLabyrinth() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [isBotMode, setIsBotMode] = useState(false);
   const [isBotThinking, setIsBotThinking] = useState(false);
+  const [isOnlineMode, setIsOnlineMode] = useState(false);
+  const [isSearchingMatch, setIsSearchingMatch] = useState(false);
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [myPlayerNumber, setMyPlayerNumber] = useState<'W' | 'B'>('W');
+  const [opponentName, setOpponentName] = useState('Opponent');
+  const [playerName, setPlayerName] = useState('You');
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner) {
@@ -352,6 +359,127 @@ export default function ChessLabyrinth() {
       setSelectedPiece(activeId);
     }
   }, [gameState?.turn, gameState?.activeIndexByPlayer]);
+
+  // WebSocket handlers for online mode
+  useEffect(() => {
+    if (!isOnlineMode) return;
+
+    const handleMatchFound = (data: any) => {
+      console.log('Match found for Chess Labyrinth:', data);
+      setIsSearchingMatch(false);
+      setRoomId(data.roomId);
+      setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
+      setOpponentName(data.opponentName || 'Opponent');
+      
+      // Start the game automatically
+      const initialPieces: Piece[] = [
+        { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
+        { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
+        { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
+        { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
+        { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
+        { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
+        { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
+        { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
+        { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
+        { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
+      ];
+
+      // Random runner selection for both players
+      const whiteRunner = initialPieces.filter(p => p.owner === 'W')[Math.floor(Math.random() * 5)].id;
+      const blackRunner = initialPieces.filter(p => p.owner === 'B')[Math.floor(Math.random() * 5)].id;
+
+      const blockedOrth = new Set(
+        FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+      const blockedDiag = new Set(
+        FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+
+      const whiteMoveOrder = ["W-R1", "W-N1", "W-B1", "W-Q1", "W-R2"];
+      const blackMoveOrder = ["B-R1", "B-N1", "B-B1", "B-Q1", "B-R2"];
+
+      const initialState: GameState = {
+        pieces: initialPieces,
+        runnerIdByPlayer: { W: whiteRunner, B: blackRunner },
+        moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
+        activeIndexByPlayer: { W: 0, B: 0 },
+        blockedOrthEdges: blockedOrth,
+        blockedDiagEdges: blockedDiag,
+        turn: "W",
+        visibleEnemyPieceIds: { W: new Set(), B: new Set() },
+        winner: null,
+        winReason: "",
+        moveLog: [],
+      };
+
+      const visibility = computeVisibility(
+        initialPieces,
+        blockedOrth,
+        blockedDiag,
+      );
+      initialState.visibleEnemyPieceIds = visibility;
+
+      setGameState(initialState);
+      setSetupPhase("done");
+      setSetupPieces([]);
+    };
+
+    const handleOpponentMove = (data: any) => {
+      if (data.state) {
+        setGameState(data.state);
+      }
+    };
+
+    const handleOpponentLeft = () => {
+      console.log('Opponent left the game');
+    };
+
+    gameWebSocket.on('match_found', handleMatchFound);
+    gameWebSocket.on('opponent_move', handleOpponentMove);
+    gameWebSocket.on('opponent_left_permanently', handleOpponentLeft);
+
+    return () => {
+      gameWebSocket.off('match_found', handleMatchFound);
+      gameWebSocket.off('opponent_move', handleOpponentMove);
+      gameWebSocket.off('opponent_left_permanently', handleOpponentLeft);
+    };
+  }, [isOnlineMode]);
+
+  const handleAutoMatch = () => {
+    console.log('Starting Chess Labyrinth auto-match');
+    setIsSearchingMatch(true);
+    setIsOnlineMode(true);
+
+    if (!gameWebSocket.isConnected()) {
+      gameWebSocket.connect();
+    }
+
+    setTimeout(() => {
+      const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
+      localStorage.setItem('deviceId', deviceId);
+
+      const storedName = localStorage.getItem('playerName');
+      const currentPlayerName = storedName || 'Player';
+      setPlayerName(currentPlayerName);
+
+      gameWebSocket.send('find_match', {
+        deviceId,
+        playerName: currentPlayerName,
+        rating: 500,
+        gameSettings: {
+          gameType: 'chess-labyrinth',
+          boardSize: 8
+        }
+      });
+    }, 100);
+  };
+
+  const handleCancelMatch = () => {
+    setIsSearchingMatch(false);
+    setIsOnlineMode(false);
+    gameWebSocket.send('cancel_match', {});
+  };
 
   const startSetup = () => {
     const initialPieces: Piece[] = [
@@ -472,6 +600,9 @@ export default function ChessLabyrinth() {
   const handleMove = (to: string) => {
     if (!gameState || gameState.winner || !selectedPiece) return;
 
+    // In online mode, only allow moves when it's your turn
+    if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
+
     const piece = gameState.pieces.find((p) => p.id === selectedPiece);
     if (!piece || piece.captured || piece.owner !== gameState.turn) return;
 
@@ -548,7 +679,19 @@ export default function ChessLabyrinth() {
     setSelectedPiece(null);
     setHighlightedMoves([]);
 
-    if (!newWinner && !isBotMode) {
+    // Sync to opponent in online mode
+    if (isOnlineMode && roomId) {
+      gameWebSocket.send('game_move', {
+        roomId,
+        state: {
+          ...newState,
+          player1Converted: Array.from(newState.visibleEnemyPieceIds.W),
+          player2Converted: Array.from(newState.visibleEnemyPieceIds.B),
+        }
+      });
+    }
+
+    if (!newWinner && !isBotMode && !isOnlineMode) {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
@@ -557,6 +700,9 @@ export default function ChessLabyrinth() {
   const handleWallMove = (newEdge: "top" | "bottom" | "left" | "right") => {
     if (!gameState || gameState.winner || !selectedPiece || !selectedWall)
       return;
+
+    // In online mode, only allow wall moves when it's your turn
+    if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
 
     // Prevent moving wall to same edge
     if (newEdge === selectedWall.edge) {
@@ -608,7 +754,19 @@ export default function ChessLabyrinth() {
     setHighlightedMoves([]);
     setSelectedWall(null);
 
-    if (!isBotMode) {
+    // Sync to opponent in online mode
+    if (isOnlineMode && roomId) {
+      gameWebSocket.send('game_move', {
+        roomId,
+        state: {
+          ...newState,
+          player1Converted: Array.from(newState.visibleEnemyPieceIds.W),
+          player2Converted: Array.from(newState.visibleEnemyPieceIds.B),
+        }
+      });
+    }
+
+    if (!isBotMode && !isOnlineMode) {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
@@ -729,26 +887,49 @@ export default function ChessLabyrinth() {
                 )}
               </div>
 
-              {setupPhase === "initial" && (
-                <div className="flex gap-4 justify-center">
+              {setupPhase === "initial" && !isSearchingMatch && (
+                <div className="flex flex-col gap-3 justify-center">
                   <Button
-                    onClick={() => {
-                      setIsBotMode(true);
-                      startSetup();
-                    }}
-                    className="bg-primary text-primary-foreground"
+                    onClick={handleAutoMatch}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
                   >
-                    🤖 vs Computer
+                    🌐 Online Auto Match
                   </Button>
+                  <div className="flex gap-4 justify-center">
+                    <Button
+                      onClick={() => {
+                        setIsBotMode(true);
+                        startSetup();
+                      }}
+                      variant="outline"
+                      className="border-primary text-primary flex-1"
+                    >
+                      🤖 vs Computer
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setIsBotMode(false);
+                        startSetup();
+                      }}
+                      variant="outline"
+                      className="border-primary text-primary flex-1"
+                    >
+                      👥 Local 2P
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {isSearchingMatch && (
+                <div className="flex flex-col items-center gap-4">
+                  <div className="text-primary text-lg">Searching for opponent...</div>
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                   <Button
-                    onClick={() => {
-                      setIsBotMode(false);
-                      startSetup();
-                    }}
+                    onClick={handleCancelMatch}
                     variant="outline"
                     className="border-primary text-primary"
                   >
-                    👥 Two Player
+                    Cancel Search
                   </Button>
                 </div>
               )}
@@ -1005,7 +1186,7 @@ export default function ChessLabyrinth() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-4">
           <Card className="p-2 sm:p-3 bg-card/50">
             <div className="text-xs sm:text-sm font-bold text-blue-400 mb-1 sm:mb-2">
-              White's Order
+              {isOnlineMode ? (myPlayerNumber === 'W' ? playerName : opponentName) : "White's Order"}
             </div>
             <div className="flex gap-1 sm:gap-2">
               {gameState.moveOrderByPlayer.W.map((id, idx) => {
@@ -1037,7 +1218,7 @@ export default function ChessLabyrinth() {
 
           <Card className="p-2 sm:p-3 bg-card/50">
             <div className="text-xs sm:text-sm font-bold text-red-400 mb-1 sm:mb-2">
-              Black's Order
+              {isOnlineMode ? (myPlayerNumber === 'B' ? playerName : opponentName) : "Black's Order"}
             </div>
             <div className="flex gap-1 sm:gap-2">
               {gameState.moveOrderByPlayer.B.map((id, idx) => {

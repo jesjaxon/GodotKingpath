@@ -339,6 +339,7 @@ export default function ChessLabyrinth() {
   const [whiteRunner, setWhiteRunner] = useState<string>("");
   const [highlightedMoves, setHighlightedMoves] = useState<string[]>([]);
   const [showRules, setShowRules] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [isBotMode, setIsBotMode] = useState(false);
   const [isBotThinking, setIsBotThinking] = useState(false);
 
@@ -676,13 +677,22 @@ export default function ChessLabyrinth() {
             <h1 className="text-2xl font-display font-bold text-primary">
               🏰 Chess Labyrinth
             </h1>
-            <Button
-              onClick={() => setShowRules(true)}
-              variant="outline"
-              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
-            >
-              Rules
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setShowTutorial(true)}
+                variant="outline"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+              >
+                Tutorial
+              </Button>
+              <Button
+                onClick={() => setShowRules(true)}
+                variant="outline"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+              >
+                Rules
+              </Button>
+            </div>
           </div>
 
           <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
@@ -809,11 +819,89 @@ export default function ChessLabyrinth() {
           </DialogContent>
         </Dialog>
 
+        <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
+          <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-display text-primary">
+                🏰 Chess Labyrinth Tutorial
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 text-sm">
+              <div className="bg-primary/10 p-4 rounded-lg">
+                <h3 className="font-bold text-primary mb-2 text-base">🎯 Game Overview</h3>
+                <p>
+                  Chess Labyrinth is a strategic chess variant where you navigate a maze-like board
+                  with walls blocking movement. Your goal is to reach the opponent's exit square
+                  with your secret Runner piece before they capture it or reach your exit!
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="font-bold text-primary text-base">📋 How to Play</h3>
+                
+                <div className="pl-4 space-y-3">
+                  <div>
+                    <p className="font-semibold text-primary">1. Setup Phase</p>
+                    <p className="text-accent">• Choose between playing vs Computer or Two Player mode</p>
+                    <p className="text-accent">• Select one of your pieces to be your secret Runner (marked with ⭐)</p>
+                    <p className="text-accent">• Your opponent won't know which piece is your Runner!</p>
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-primary">2. Your Pieces</p>
+                    <p className="text-accent">• 2 Rooks (♜) - Move horizontally/vertically</p>
+                    <p className="text-accent">• 1 Bishop (♝) - Move diagonally</p>
+                    <p className="text-accent">• 1 Knight (♞) - Move in L-shape (jumps over walls)</p>
+                    <p className="text-accent">• 1 Queen (♛) - Move any direction</p>
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-primary">3. Turn Order</p>
+                    <p className="text-accent">• Pieces activate in a fixed rotation order shown at the top</p>
+                    <p className="text-accent">• The active piece is highlighted with a yellow ring</p>
+                    <p className="text-accent">• Move the active piece or click "Pass" if no legal moves exist</p>
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-primary">4. Walls & Movement</p>
+                    <p className="text-accent">• Amber walls block movement between squares</p>
+                    <p className="text-accent">• Click a wall to select it, then move it to a different edge</p>
+                    <p className="text-accent">• Knights can jump over walls, other pieces cannot</p>
+                    <p className="text-accent">• Moving a wall counts as your turn</p>
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-primary">5. Fog of War</p>
+                    <p className="text-accent">• You only see enemy pieces you can capture this turn</p>
+                    <p className="text-accent">• Enemy pieces are invisible until they're in range</p>
+                    <p className="text-accent">• Use this to keep your Runner hidden!</p>
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-primary">6. Win Conditions</p>
+                    <p className="text-accent">• White wins by moving their Runner to e8 (green square at top)</p>
+                    <p className="text-accent">• Black wins by moving their Runner to e1 (green square at bottom)</p>
+                    <p className="text-accent">• Capture the opponent's Runner to win instantly!</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-accent/20 p-4 rounded-lg">
+                <h3 className="font-bold text-primary mb-2">💡 Pro Tips</h3>
+                <p className="text-accent">• Keep your Runner disguised as long as possible</p>
+                <p className="text-accent">• Use walls strategically to block opponent's vision and movement</p>
+                <p className="text-accent">• Knights are powerful since they can jump over walls</p>
+                <p className="text-accent">• Try to capture enemy pieces to narrow down which is their Runner</p>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
         <Dialog open={showRules} onOpenChange={setShowRules}>
           <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-2xl font-display text-primary">
-                Game Rules
+                Quick Rules Reference
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-3 text-sm">
@@ -878,6 +966,14 @@ export default function ChessLabyrinth() {
             🏰 Chess Labyrinth
           </h1>
           <div className="flex gap-2 self-end sm:self-auto">
+            <Button
+              onClick={() => setShowTutorial(true)}
+              variant="outline"
+              size="sm"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              ?
+            </Button>
             {activePiece &&
               getLegalMoves(
                 activePiece,

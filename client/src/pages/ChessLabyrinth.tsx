@@ -1248,9 +1248,9 @@ export default function ChessLabyrinth() {
           <div className="flex justify-center overflow-x-auto">
             <div className="inline-block bg-background/30 p-2 sm:p-4 rounded-lg">
               <div
-                className="grid grid-cols-8 gap-0 border-2 border-primary/50 relative"
+                className="grid grid-cols-8 gap-0 border-2 border-primary/50 relative w-fit"
                 style={{
-                  gridTemplateRows: "repeat(8, minmax(40px, 56px))",
+                  gridTemplateRows: "repeat(8, 1fr)",
                   gridTemplateColumns: "repeat(8, minmax(40px, 56px))",
                 }}
               >
@@ -1314,7 +1314,7 @@ export default function ChessLabyrinth() {
                       <button
                         key={square}
                         className={cn(
-                          "w-8 h-8 sm:w-14 sm:h-14 border border-border/30 flex items-center justify-center text-lg sm:text-3xl transition-all relative",
+                          "aspect-square border border-border/30 flex items-center justify-center text-lg sm:text-3xl transition-all relative",
                           (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
                           isExit && "bg-accent/20 border-accent",
                           isHighlighted && "bg-primary/20 ring-1 sm:ring-2 ring-primary",

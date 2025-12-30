@@ -16,6 +16,7 @@ import PuzzleCreator4x4 from "@/pages/PuzzleCreator4x4";
 import PuzzleCreator6x6 from "@/pages/PuzzleCreator6x6";
 import OnlineMultiplayer from '@/pages/OnlineMultiplayer';
 import Account from '@/pages/Account';
+import ChessLabyrinth from '@/pages/ChessLabyrinth';
 import NotFound from '@/pages/not-found';
 import { useLocation } from "wouter";
 
@@ -49,6 +50,8 @@ function Router() {
       return <PuzzleCreator6x6 />;
     case '/pvp-match':
       return <PvPMatch />;
+    case '/chess-labyrinth':
+      return <ChessLabyrinth />;
     default:
       return <NotFound />;
   }

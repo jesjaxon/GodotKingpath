@@ -609,6 +609,17 @@ export default function Home() {
                 >
                   🎮 Game Modes
                 </Button>
+                <Button 
+                  onClick={() => {
+                    setShowSettingsDialog(false);
+                    setLocation('/chess-labyrinth');
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  🏰 Chess Labyrinth
+                </Button>
               </div>
             </div>
             <div className="space-y-2">

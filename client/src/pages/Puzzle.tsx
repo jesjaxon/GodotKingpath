@@ -751,6 +751,17 @@ export default function Puzzle() {
             <Button
               onClick={() => {
                 setShowSettings(false);
+                setLocation('/chess-labyrinth');
+              }}
+              className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"
+              variant="outline"
+            >
+              🏰 Chess Labyrinth
+            </Button>
+
+            <Button
+              onClick={() => {
+                setShowSettings(false);
                 setLocation('/account');
               }}
               className="w-full bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30"

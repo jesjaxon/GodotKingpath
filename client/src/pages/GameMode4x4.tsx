@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -15,7 +14,7 @@ import {
   SolverResult
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award, HelpCircle } from 'lucide-react';
+import { RotateCcw, ArrowLeft, Eye, Settings, Calendar, Award, HelpCircle, Crown } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -67,14 +66,14 @@ function TutorialDemoBoard({ gridSize }: { gridSize: number }) {
   const playDemo = () => {
     if (isPlaying) return;
     setIsPlaying(true);
-    
+
     const initialBoard = createDemoPuzzle();
     setDemoBoard(initialBoard);
     setDemoPos({ row: gridSize - 1, col: 0 });
     setDemoAbility('K');
 
     const result = solveBoard(initialBoard, { row: gridSize - 1, col: 0 });
-    
+
     if (result?.path) {
       let currentBoardState = initialBoard;
       let currentPosition = { row: gridSize - 1, col: 0 };
@@ -253,12 +252,12 @@ export default function GameMode4x4() {
             date
           })
         });
-        
+
         if (!levelRes.ok) {
           console.error('Failed to save daily puzzle:', await levelRes.text());
           return null;
         }
-        
+
         return await levelRes.json();
       } catch (error) {
         console.error('Error generating daily puzzle:', error);
@@ -421,10 +420,19 @@ export default function GameMode4x4() {
         <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
           <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1 flex items-center justify-center gap-2">
             <Calendar className="w-4 h-4" />
-            King's Path 4x4
+            4x4 Mode - {isDailyMode ? 'Daily Challenge' : 'Practice'}
           </h1>
 
           <div className="flex gap-1">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setLocation('/home')}
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="Home"
+            >
+              <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
+            </Button>
             <Button 
               variant="ghost" 
               size="icon"
@@ -769,7 +777,7 @@ export default function GameMode4x4() {
             <div className="text-primary space-y-3">
               <p className="font-semibold text-primary">Goal:</p>
               <p className="text-primary">Convert all pieces on the board to Kings (♔) by moving strategically. Start from the bottom-left corner.</p>
-              
+
               <p className="font-semibold text-primary mt-4">Piece Abilities:</p>
               <ul className="space-y-2 list-disc list-inside text-primary">
                 <li><span className="font-bold text-primary">King (♔):</span> Moves 1 square in any direction</li>

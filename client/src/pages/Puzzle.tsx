@@ -432,6 +432,15 @@ export default function Puzzle() {
             <Button 
               variant="ghost" 
               size="icon"
+              onClick={() => setLocation('/home')}
+              className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+              title="Home"
+            >
+              <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
               onClick={() => setShowGameModes(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
               title="Game Modes"

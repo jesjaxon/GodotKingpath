@@ -16,7 +16,7 @@ import {
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi, Play, User, Loader2, Home } from 'lucide-react';
+import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi, Play, User, Loader2, Home, Crown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -426,7 +426,7 @@ export default function Puzzle() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setLocation('/')}
+            onClick={() => setLocation('/home')}
             className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
             title="Home"
           >

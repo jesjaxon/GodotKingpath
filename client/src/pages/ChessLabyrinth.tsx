@@ -558,6 +558,20 @@ export default function ChessLabyrinth() {
     if (!gameState || gameState.winner || !selectedPiece || !selectedWall)
       return;
 
+    // Prevent moving wall to same edge
+    if (newEdge === selectedWall.edge) {
+      return;
+    }
+
+    // Check if the new edge would be out of bounds
+    const [rank, file] = squareToCoords(selectedWall.square);
+    
+    // Prevent walls from going off the board edges
+    if (newEdge === "top" && rank >= 7) return; // Can't place wall on top of rank 8
+    if (newEdge === "bottom" && rank <= 0) return; // Can't place wall on bottom of rank 1
+    if (newEdge === "left" && file <= 0) return; // Can't place wall on left of file a
+    if (newEdge === "right" && file >= 7) return; // Can't place wall on right of file h
+
     const newOrth = moveWall(
       selectedWall.square,
       selectedWall.edge,
@@ -826,10 +840,10 @@ export default function ChessLabyrinth() {
                 🏰 Chess Labyrinth Tutorial
               </DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 text-sm">
+            <div className="space-y-4 text-sm pb-4">
               <div className="bg-primary/10 p-4 rounded-lg">
                 <h3 className="font-bold text-primary mb-2 text-base">🎯 Game Overview</h3>
-                <p>
+                <p className="text-primary/90">
                   Chess Labyrinth is a strategic chess variant where you navigate a maze-like board
                   with walls blocking movement. Your goal is to reach the opponent's exit square
                   with your secret Runner piece before they capture it or reach your exit!
@@ -1215,14 +1229,17 @@ export default function ChessLabyrinth() {
               Move Wall
             </DialogTitle>
             <DialogDescription className="text-center pt-4">
-              Use arrows to move wall to a border
+              Move wall to another edge of this square
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-2 pt-4 pb-4">
             <Button
               onClick={() => handleWallMove("top")}
               className="w-16 h-16 text-2xl"
-              disabled={selectedWall?.edge === "top"}
+              disabled={
+                selectedWall?.edge === "top" ||
+                (selectedWall && squareToCoords(selectedWall.square)[0] >= 7)
+              }
               variant={selectedWall?.edge === "top" ? "secondary" : "default"}
             >
               ↑
@@ -1231,7 +1248,10 @@ export default function ChessLabyrinth() {
               <Button
                 onClick={() => handleWallMove("left")}
                 className="w-16 h-16 text-2xl"
-                disabled={selectedWall?.edge === "left"}
+                disabled={
+                  selectedWall?.edge === "left" ||
+                  (selectedWall && squareToCoords(selectedWall.square)[1] <= 0)
+                }
                 variant={
                   selectedWall?.edge === "left" ? "secondary" : "default"
                 }
@@ -1244,7 +1264,10 @@ export default function ChessLabyrinth() {
               <Button
                 onClick={() => handleWallMove("right")}
                 className="w-16 h-16 text-2xl"
-                disabled={selectedWall?.edge === "right"}
+                disabled={
+                  selectedWall?.edge === "right" ||
+                  (selectedWall && squareToCoords(selectedWall.square)[1] >= 7)
+                }
                 variant={
                   selectedWall?.edge === "right" ? "secondary" : "default"
                 }
@@ -1255,7 +1278,10 @@ export default function ChessLabyrinth() {
             <Button
               onClick={() => handleWallMove("bottom")}
               className="w-16 h-16 text-2xl"
-              disabled={selectedWall?.edge === "bottom"}
+              disabled={
+                selectedWall?.edge === "bottom" ||
+                (selectedWall && squareToCoords(selectedWall.square)[0] <= 0)
+              }
               variant={
                 selectedWall?.edge === "bottom" ? "secondary" : "default"
               }

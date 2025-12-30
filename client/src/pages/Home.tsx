@@ -155,8 +155,8 @@ function BotMessages({ botId }: { botId: string }) {
       <h3 className="text-sm font-semibold text-primary mb-2">Messages ({messages.length})</h3>
       <div className="space-y-2 max-h-64 overflow-y-auto">
         {messages.map((msg) => (
-          <Card
-            key={msg.id}
+          <Card 
+            key={msg.id} 
             className={`p-3 ${msg.isRead ? 'bg-background/30 border-primary/20' : 'bg-primary/10 border-primary/40'}`}
           >
             <div className="flex justify-between items-start mb-2">
@@ -584,29 +584,10 @@ export default function Home() {
                 Manage Account
               </Button>
             </div>
-
-            {/* Chess Labyrinth Section - Between Account and Dev Tools */}
-            <div className="border-t border-primary/20 pt-4 mt-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-primary">Games</label>
-                <Button
-                  onClick={() => {
-                    setShowSettingsDialog(false);
-                    setLocation('/chess-labyrinth');
-                  }}
-                  variant="outline"
-                  className="w-full border-primary/30 text-primary hover:bg-primary/10"
-                >
-                  <span className="text-xl mr-2">🏰</span>
-                  Chess Labyrinth
-                </Button>
-              </div>
-            </div>
-
             <div className="border-t border-primary/20 pt-4 mt-4">
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
               <div className="space-y-2">
-                <Button
+                <Button 
                   onClick={() => {
                     setShowSettingsDialog(false);
                     setShowBotTools(true);
@@ -617,7 +598,7 @@ export default function Home() {
                 >
                   🤖 Bot Tools
                 </Button>
-                <Button
+                <Button 
                   onClick={() => {
                     setShowSettingsDialog(false);
                     setShowGameModes(true);
@@ -627,6 +608,17 @@ export default function Home() {
                   size="sm"
                 >
                   🎮 Game Modes
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setShowSettingsDialog(false);
+                    setLocation('/chess-labyrinth');
+                  }}
+                  className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
+                  variant="outline"
+                  size="sm"
+                >
+                  🏰 Chess Labyrinth
                 </Button>
               </div>
             </div>
@@ -671,7 +663,7 @@ export default function Home() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {botProfiles.map((bot) => (
-                  <Card
+                  <Card 
                     key={bot.id}
                     className="p-4 bg-background/50 border-primary/30 cursor-pointer hover:bg-primary/5 transition-colors"
                     onClick={() => setSelectedBot(bot)}
@@ -708,7 +700,7 @@ export default function Home() {
                       <div className="pt-2 border-t border-border/30">
                         <div className="text-xs text-accent mb-1">Skill Level</div>
                         <div className="w-full bg-background rounded-full h-2">
-                          <div
+                          <div 
                             className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all"
                             style={{ width: `${(bot.level / 10) * 100}%` }}
                           />
@@ -731,14 +723,14 @@ export default function Home() {
 
               <div className="flex flex-col gap-2">
                 <div className="flex gap-2">
-                  <Button
+                  <Button 
                     onClick={loadBotProfiles}
                     variant="outline"
                     className="flex-1"
                   >
                     Refresh Profiles
                   </Button>
-                  <Button
+                  <Button 
                     onClick={async () => {
                       if (!confirm('Reset ALL bots? This will reset all bot stats, names, and match history.')) {
                         return;
@@ -762,7 +754,7 @@ export default function Home() {
                     Reset All Bots
                   </Button>
                 </div>
-                <Button
+                <Button 
                   onClick={() => setShowBotTools(false)}
                   className="w-full"
                 >
@@ -783,38 +775,38 @@ export default function Home() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <Button
+            <Button 
               onClick={() => {
                 setLocation('/game-mode-4x4');
                 setShowGameModes(false);
-              }}
+              }} 
               className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
               variant="outline"
             >
               4x4 Mode
             </Button>
-            <Button
+            <Button 
               onClick={() => {
                 setLocation('/game-mode-6x6');
                 setShowGameModes(false);
-              }}
+              }} 
               className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
               variant="outline"
             >
               6x6 Mode
             </Button>
-            <Button
+            <Button 
               onClick={() => {
                 setLocation('/puzzle');
                 setShowGameModes(false);
-              }}
+              }} 
               className="w-full bg-primary/10 border border-primary/30 text-primary hover:bg-primary/20"
               variant="outline"
             >
               8x8 Puzzle Mode
             </Button>
-            <Button
-              onClick={() => setShowGameModes(false)}
+            <Button 
+              onClick={() => setShowGameModes(false)} 
               variant="outline"
               className="w-full border-red-500/50 text-red-500 hover:bg-red-500/10"
             >
@@ -870,7 +862,7 @@ export default function Home() {
                 <div>
                   <h3 className="text-lg font-bold text-primary mb-2">Skill Level: {selectedBot.level}/10</h3>
                   <div className="w-full bg-background rounded-full h-3">
-                    <div
+                    <div 
                       className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all"
                       style={{ width: `${(selectedBot.level / 10) * 100}%` }}
                     />

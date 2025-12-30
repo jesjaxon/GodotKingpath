@@ -585,19 +585,22 @@ export default function Home() {
               </Button>
             </div>
 
-            <div className="space-y-2 pt-4">
-              <label className="text-sm font-medium text-primary">Games</label>
-              <Button
-                onClick={() => {
-                  setShowSettingsDialog(false);
-                  setLocation('/chess-labyrinth');
-                }}
-                variant="outline"
-                className="w-full border-primary/30 text-primary hover:bg-primary/10"
-              >
-                <span className="text-xl mr-2">🏰</span>
-                Chess Labyrinth
-              </Button>
+            {/* Chess Labyrinth Section - Between Account and Dev Tools */}
+            <div className="border-t border-primary/20 pt-4 mt-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-primary">Games</label>
+                <Button
+                  onClick={() => {
+                    setShowSettingsDialog(false);
+                    setLocation('/chess-labyrinth');
+                  }}
+                  variant="outline"
+                  className="w-full border-primary/30 text-primary hover:bg-primary/10"
+                >
+                  <span className="text-xl mr-2">🏰</span>
+                  Chess Labyrinth
+                </Button>
+              </div>
             </div>
 
             <div className="border-t border-primary/20 pt-4 mt-4">

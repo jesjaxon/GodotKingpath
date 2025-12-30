@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { ArrowLeft, HelpCircle, Flag } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import generatedBg from "@assets/generated_images/subtle_dark_royal_background_pattern.png";
 import { gameWebSocket } from '@/lib/websocket';
 
@@ -86,21 +85,6 @@ const canonicalEdgeKey = (a: string, b: string): string => {
 const getPieceSymbol = (type: PieceType) => {
   const symbols = { R: "♜", N: "♞", B: "♝", Q: "♛" };
   return symbols[type];
-};
-
-const getPieceName = (type: PieceType) => {
-  const names = { R: "Rook", N: "Knight", B: "Bishop", Q: "Queen" };
-  return names[type];
-};
-
-const getPieceHint = (type: PieceType) => {
-  const hints = {
-    R: "Moves in straight lines",
-    N: "Jumps over walls in L-shape",
-    B: "Moves diagonally",
-    Q: "Most versatile mover"
-  };
-  return hints[type];
 };
 
 const squareToCoords = (square: string): [number, number] => {
@@ -355,6 +339,7 @@ export default function ChessLabyrinth() {
   const [whiteRunner, setWhiteRunner] = useState<string>("");
   const [highlightedMoves, setHighlightedMoves] = useState<string[]>([]);
   const [showRules, setShowRules] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [isBotMode, setIsBotMode] = useState(false);
   const [isBotThinking, setIsBotThinking] = useState(false);
   const [isOnlineMode, setIsOnlineMode] = useState(false);
@@ -363,7 +348,6 @@ export default function ChessLabyrinth() {
   const [myPlayerNumber, setMyPlayerNumber] = useState<'W' | 'B'>('W');
   const [opponentName, setOpponentName] = useState('Opponent');
   const [playerName, setPlayerName] = useState('You');
-  const [hoveredPiece, setHoveredPiece] = useState<string | null>(null);
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner) {
@@ -515,13 +499,6 @@ export default function ChessLabyrinth() {
     setSetupPhase("white-runner");
     setSelectedRunner(null);
     setWhiteRunner("");
-  };
-
-  const selectRandomRunner = () => {
-    const currentPlayer = setupPhase === "white-runner" ? "W" : "B";
-    const availablePieces = setupPieces.filter((p) => p.owner === currentPlayer);
-    const randomPiece = availablePieces[Math.floor(Math.random() * availablePieces.length)];
-    setSelectedRunner(randomPiece.id);
   };
 
   const advanceSetupPhase = () => {
@@ -735,10 +712,10 @@ export default function ChessLabyrinth() {
     const [rank, file] = squareToCoords(selectedWall.square);
 
     // Prevent walls from going off the board edges
-    if (newEdge === "top" && rank >= 7) return;
-    if (newEdge === "bottom" && rank <= 0) return;
-    if (newEdge === "left" && file <= 0) return;
-    if (newEdge === "right" && file >= 7) return;
+    if (newEdge === "top" && rank >= 7) return; // Can't place wall on top of rank 8
+    if (newEdge === "bottom" && rank <= 0) return; // Can't place wall on bottom of rank 1
+    if (newEdge === "left" && file <= 0) return; // Can't place wall on left of file a
+    if (newEdge === "right" && file >= 7) return; // Can't place wall on right of file h
 
     const newOrth = moveWall(
       selectedWall.square,
@@ -849,88 +826,87 @@ export default function ChessLabyrinth() {
   if (!gameState || setupPhase !== "done") {
     return (
       <div
-        className="min-h-screen w-full flex flex-col items-center justify-start p-4 bg-[--bg] relative overflow-hidden"
+        className="min-h-screen w-full flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4 bg-background relative overflow-hidden"
         style={{
           backgroundImage: `url(${generatedBg})`,
           backgroundSize: "cover",
           backgroundBlendMode: "overlay",
-          '--bg': '#1a1a1a',
-          '--panel': '#242424',
-          '--gridLine': '#3a3a3a',
-          '--text': '#f0f0f0',
-          '--mutedText': '#888888',
-          '--accent': '#d4af37',
-          '--goal': '#10b981',
-        } as React.CSSProperties}
+        }}
       >
-        <div className="absolute inset-0 bg-[--bg]/90 pointer-events-none" />
+        <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-4xl">
-          {/* TOP BAR */}
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-2 sm:mb-4 gap-2">
             <Button
               onClick={() => setLocation("/home")}
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="text-[--text] hover:bg-[--panel]"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 flex-shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Back</span>
             </Button>
-            <h1 className="text-xl font-display font-bold text-[--text] tracking-wider">
-              CHESS LABYRINTH
+            <h1 className="text-base sm:text-2xl font-display font-bold text-primary text-center">
+              🏰 Chess Labyrinth
             </h1>
-            <Button
-              onClick={() => setShowRules(true)}
-              variant="ghost"
-              size="sm"
-              className="text-[--text] hover:bg-[--panel]"
-            >
-              <HelpCircle className="w-5 h-5" />
-            </Button>
+            <div className="flex gap-1 sm:gap-2 flex-shrink-0">
+              <Button
+                onClick={() => setShowTutorial(true)}
+                variant="outline"
+                size="sm"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 text-xs sm:text-sm"
+              >
+                <span className="hidden sm:inline">Tutorial</span>
+                <span className="sm:hidden">?</span>
+              </Button>
+              <Button
+                onClick={() => setShowRules(true)}
+                variant="outline"
+                size="sm"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 text-xs sm:text-sm"
+              >
+                <span className="hidden sm:inline">Rules</span>
+                <span className="sm:hidden">📖</span>
+              </Button>
+            </div>
           </div>
 
-          <Card className="bg-[--panel]/50 backdrop-blur-sm border border-[--gridLine]">
-            <div className="p-6 space-y-6">
-              {/* STEP HEADER */}
-              {setupPhase !== "initial" && (
-                <div className="text-center space-y-2">
-                  <div className="text-sm text-[--mutedText]">
-                    Step {setupPhase === "white-runner" ? "1" : "2"} of 2
-                  </div>
-                  <h2 className="text-2xl font-bold text-[--text]">
-                    Choose your Runner
-                  </h2>
-                  <p className="text-sm text-[--mutedText]">
-                    Goal: reach the enemy <span className="text-[--goal]">Exit</span>
+          <Card className="p-3 sm:p-6 bg-card/50 backdrop-blur-sm border border-border/50">
+            <div className="text-center space-y-2 sm:space-y-4">
+              <h2 className="text-base sm:text-xl font-bold text-primary">
+                {setupPhase === "initial" && "Chess Labyrinth - Setup"}
+                {setupPhase === "white-runner" && "White: Select Your Runner"}
+                {setupPhase === "black-runner" && "Black: Select Your Runner"}
+              </h2>
+
+              <div className="text-accent text-xs sm:text-sm">
+                {setupPhase === "initial" && (
+                  <p>Board is ready! Choose your game mode.</p>
+                )}
+                {setupPhase.includes("runner") && (
+                  <p>
+                    Choose which piece will be your secret Runner (goal: reach
+                    opponent's exit)
                   </p>
-                </div>
-              )}
+                )}
+              </div>
 
-              {setupPhase === "initial" && (
-                <div className="text-center space-y-4">
-                  <h2 className="text-xl font-bold text-[--text]">
-                    Choose Game Mode
-                  </h2>
-                </div>
-              )}
-
-              {/* GAME MODE SELECTION */}
               {setupPhase === "initial" && !isSearchingMatch && (
-                <div className="flex flex-col gap-3 max-w-md mx-auto">
+                <div className="flex flex-col gap-2 sm:gap-3 justify-center">
                   <Button
                     onClick={handleAutoMatch}
-                    className="bg-[--accent] text-black hover:bg-[--accent]/90 h-12"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 text-sm sm:text-base h-10 sm:h-auto"
                   >
                     🌐 Online Auto Match
                   </Button>
-                  <div className="flex gap-3">
+                  <div className="flex gap-2 sm:gap-4 justify-center">
                     <Button
                       onClick={() => {
                         setIsBotMode(true);
                         startSetup();
                       }}
                       variant="outline"
-                      className="border-[--gridLine] text-[--text] hover:bg-[--panel] flex-1 h-12"
+                      className="border-primary text-primary flex-1 text-sm sm:text-base h-10 sm:h-auto"
                     >
                       🤖 vs Computer
                     </Button>
@@ -940,7 +916,7 @@ export default function ChessLabyrinth() {
                         startSetup();
                       }}
                       variant="outline"
-                      className="border-[--gridLine] text-[--text] hover:bg-[--panel] flex-1 h-12"
+                      className="border-primary text-primary flex-1 text-sm sm:text-base h-10 sm:h-auto"
                     >
                       👥 Local 2P
                     </Button>
@@ -949,173 +925,110 @@ export default function ChessLabyrinth() {
               )}
 
               {isSearchingMatch && (
-                <div className="flex flex-col items-center gap-4 py-8">
-                  <div className="text-[--text] text-lg">Searching for opponent...</div>
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[--accent]"></div>
+                <div className="flex flex-col items-center gap-4">
+                  <div className="text-primary text-lg">Searching for opponent...</div>
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                   <Button
                     onClick={handleCancelMatch}
                     variant="outline"
-                    className="border-[--gridLine] text-[--text]"
+                    className="border-primary text-primary"
                   >
                     Cancel Search
                   </Button>
                 </div>
               )}
 
-              {/* BOARD */}
-              {setupPhase !== "initial" && (
-                <div className="flex justify-center">
-                  <div className="inline-block bg-[--bg]/30 p-4 rounded-lg border border-[--gridLine]">
-                    <div
-                      className="grid grid-cols-8 gap-0 relative"
-                      style={{
-                        gridTemplateRows: "repeat(8, 1fr)",
-                        gridTemplateColumns: "repeat(8, minmax(48px, 64px))",
-                      }}
-                    >
-                      {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
-                        Array.from({ length: 8 }, (_, f) => f).map((file) => {
-                          const square = coordsToSquare(rank, file);
-                          const piece = setupPieces.find(
-                            (p) => p.square === square,
-                          );
-                          const currentPlayer = setupPhase === "white-runner" ? "W" : "B";
-                          const isSelectableRunner =
-                            piece && piece.owner === currentPlayer;
-                          const isSelected = selectedRunner === piece?.id;
-                          const isExit = 
-                            (currentPlayer === "W" && square === "e8") ||
-                            (currentPlayer === "B" && square === "e1");
+              <div className="flex justify-center">
+                <div className="grid grid-cols-8 gap-1 border-2 border-primary/50 p-2">
+                  {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
+                    Array.from({ length: 8 }, (_, f) => f).map((file) => {
+                      const square = coordsToSquare(rank, file);
+                      const piece = setupPieces.find(
+                        (p) => p.square === square,
+                      );
+                      const isSelectableRunner =
+                        setupPhase.includes("runner") &&
+                        piece &&
+                        ((setupPhase === "white-runner" &&
+                          piece.owner === "W") ||
+                          (setupPhase === "black-runner" &&
+                            piece.owner === "B"));
 
-                          return (
-                            <button
-                              key={square}
-                              className={cn(
-                                "aspect-square border border-[--gridLine] flex items-center justify-center text-3xl transition-all relative group",
-                                (rank + file) % 2 === 0 ? "bg-[--panel]" : "bg-[--panel]/50",
-                                isExit && "bg-[--goal]/20 shadow-[inset_0_0_20px_rgba(16,185,129,0.3)]",
-                                isSelectableRunner && "hover:bg-[--accent]/10 cursor-pointer",
-                                isSelected && "scale-105",
-                              )}
-                              onClick={() => {
-                                if (isSelectableRunner) {
-                                  setSelectedRunner(piece.id);
-                                }
-                              }}
-                              onMouseEnter={() => {
-                                if (piece) setHoveredPiece(piece.id);
-                              }}
-                              onMouseLeave={() => setHoveredPiece(null)}
+                      return (
+                        <button
+                          key={square}
+                          className={cn(
+                            "w-12 h-12 border border-border/30 flex items-center justify-center text-2xl transition-all",
+                            (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
+                            square === "e8" && "bg-green-500/20",
+                            square === "e1" && "bg-green-500/20",
+                            isSelectableRunner &&
+                              "ring-2 ring-primary cursor-pointer hover:bg-primary/20",
+                            selectedRunner === piece?.id && "bg-primary/30",
+                          )}
+                          onClick={() => {
+                            if (
+                              setupPhase.includes("runner") &&
+                              isSelectableRunner
+                            ) {
+                              setSelectedRunner(piece.id);
+                            }
+                          }}
+                        >
+                          {piece && (
+                            <span
+                              className={
+                                piece.owner === "W"
+                                  ? "text-blue-400"
+                                  : "text-red-400"
+                              }
                             >
-                              {/* Exit icon */}
-                              {isExit && (
-                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                  <Flag className="w-6 h-6 text-[--goal]/60" />
-                                </div>
-                              )}
-
-                              {/* Selected Runner Ring */}
-                              {isSelected && (
-                                <div className="absolute inset-0 border-2 border-[--accent] rounded-sm shadow-[0_0_10px_rgba(212,175,55,0.5)] pointer-events-none" />
-                              )}
-
-                              {/* Runner Badge */}
-                              {isSelected && (
-                                <div className="absolute top-0 left-0 bg-[--accent] text-black text-[8px] font-bold px-1 rounded-br-sm">
-                                  RUNNER
-                                </div>
-                              )}
-
-                              {/* Piece */}
-                              {piece && (
-                                <span
-                                  className={cn(
-                                    "relative z-10",
-                                    piece.owner === "W"
-                                      ? "text-blue-400"
-                                      : "text-red-400"
-                                  )}
-                                >
-                                  {getPieceSymbol(piece.type)}
-                                </span>
-                              )}
-
-                              {/* Hover Tooltip */}
-                              {hoveredPiece === piece?.id && (
-                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-[--panel] border border-[--gridLine] px-3 py-2 rounded shadow-lg whitespace-nowrap z-50 pointer-events-none">
-                                  <div className="text-xs font-bold text-[--text]">{getPieceName(piece.type)}</div>
-                                  <div className="text-[10px] text-[--mutedText]">{getPieceHint(piece.type)}</div>
-                                </div>
-                              )}
-                            </button>
-                          );
-                        }),
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* BOTTOM ACTION BAR */}
-            {setupPhase !== "initial" && (
-              <div className="border-t border-[--gridLine] p-4 bg-[--bg]/30 flex items-center justify-between gap-3">
-                <Button
-                  onClick={() => {
-                    setSetupPhase("initial");
-                    setSelectedRunner(null);
-                  }}
-                  variant="ghost"
-                  size="sm"
-                  className="text-[--mutedText] hover:text-[--text]"
-                >
-                  Back
-                </Button>
-                <div className="flex gap-3">
-                  <Button
-                    onClick={selectRandomRunner}
-                    variant="outline"
-                    className="border-[--gridLine] text-[--text] hover:bg-[--panel] h-11"
-                  >
-                    Random Runner
-                  </Button>
-                  <Button
-                    onClick={advanceSetupPhase}
-                    disabled={!selectedRunner}
-                    className="bg-[--accent] text-black hover:bg-[--accent]/90 disabled:bg-[--gridLine] disabled:text-[--mutedText] h-11 px-6"
-                  >
-                    Confirm Runner
-                  </Button>
+                              {getPieceSymbol(piece.type)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    }),
+                  )}
                 </div>
               </div>
-            )}
+
+              {setupPhase !== "initial" && selectedRunner && (
+                <Button
+                  onClick={advanceSetupPhase}
+                  className="bg-primary text-primary-foreground"
+                >
+                  Continue
+                </Button>
+              )}
+            </div>
           </Card>
         </div>
 
         <Dialog open={showPassDevice} onOpenChange={setShowPassDevice}>
-          <DialogContent className="sm:max-w-md bg-[--panel] border-[--gridLine]">
+          <DialogContent className="sm:max-w-md bg-card border-primary/20">
             <DialogHeader>
-              <DialogTitle className="text-center text-2xl font-display text-[--text]">
+              <DialogTitle className="text-center text-2xl font-display text-primary">
                 🔄 Pass Device
               </DialogTitle>
-              <DialogDescription className="text-center pt-4 text-lg text-[--mutedText]">
+              <DialogDescription className="text-center pt-4 text-lg">
                 Hand the device to the other player
               </DialogDescription>
             </DialogHeader>
           </DialogContent>
         </Dialog>
 
-        <Dialog open={showRules} onOpenChange={setShowRules}>
-          <DialogContent className="sm:max-w-3xl bg-[--panel] border-[--gridLine] max-h-[80vh] overflow-y-auto">
+        <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
+          <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-2xl font-display text-[--text]">
-                🏰 Chess Labyrinth Rules
+              <DialogTitle className="text-2xl font-display text-primary">
+                🏰 Chess Labyrinth Tutorial
               </DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 text-sm pb-4 text-[--text]">
-              <div className="bg-[--accent]/10 p-4 rounded-lg border border-[--accent]/30">
-                <h3 className="font-bold text-[--accent] mb-2 text-base">🎯 Game Overview</h3>
-                <p className="text-[--mutedText]">
+            <div className="space-y-4 text-sm pb-4">
+              <div className="bg-primary/10 p-4 rounded-lg">
+                <h3 className="font-bold text-primary mb-2 text-base">🎯 Game Overview</h3>
+                <p className="text-primary/90">
                   Chess Labyrinth is a strategic chess variant where you navigate a maze-like board
                   with walls blocking movement. Your goal is to reach the opponent's exit square
                   with your secret Runner piece before they capture it or reach your exit!
@@ -1123,62 +1036,95 @@ export default function ChessLabyrinth() {
               </div>
 
               <div className="space-y-3">
-                <h3 className="font-bold text-[--text] text-base">📋 How to Play</h3>
+                <h3 className="font-bold text-primary text-base">📋 How to Play</h3>
 
                 <div className="pl-4 space-y-3">
                   <div>
-                    <p className="font-semibold text-[--text]">1. Setup Phase</p>
-                    <p className="text-[--mutedText]">• Choose between playing vs Computer or Two Player mode</p>
-                    <p className="text-[--mutedText]">• Select one of your pieces to be your secret Runner</p>
-                    <p className="text-[--mutedText]">• Your opponent won't know which piece is your Runner!</p>
+                    <p className="font-semibold text-primary">1. Setup Phase</p>
+                    <p className="text-accent">• Choose between playing vs Computer or Two Player mode</p>
+                    <p className="text-accent">• Select one of your pieces to be your secret Runner (marked with ⭐)</p>
+                    <p className="text-accent">• Your opponent won't know which piece is your Runner!</p>
                   </div>
 
                   <div>
-                    <p className="font-semibold text-[--text]">2. Your Pieces</p>
-                    <p className="text-[--mutedText]">• 2 Rooks (♜) - Move horizontally/vertically</p>
-                    <p className="text-[--mutedText]">• 1 Bishop (♝) - Move diagonally</p>
-                    <p className="text-[--mutedText]">• 1 Knight (♞) - Move in L-shape (jumps over walls)</p>
-                    <p className="text-[--mutedText]">• 1 Queen (♛) - Move any direction</p>
+                    <p className="font-semibold text-primary">2. Your Pieces</p>
+                    <p className="text-accent">• 2 Rooks (♜) - Move horizontally/vertically</p>
+                    <p className="text-accent">• 1 Bishop (♝) - Move diagonally</p>
+                    <p className="text-accent">• 1 Knight (♞) - Move in L-shape (jumps over walls)</p>
+                    <p className="text-accent">• 1 Queen (♛) - Move any direction</p>
                   </div>
 
                   <div>
-                    <p className="font-semibold text-[--text]">3. Turn Order</p>
-                    <p className="text-[--mutedText]">• Pieces activate in a fixed rotation order shown at the top</p>
-                    <p className="text-[--mutedText]">• The active piece is highlighted</p>
-                    <p className="text-[--mutedText]">• Move the active piece or click "Pass" if no legal moves exist</p>
+                    <p className="font-semibold text-primary">3. Turn Order</p>
+                    <p className="text-accent">• Pieces activate in a fixed rotation order shown at the top</p>
+                    <p className="text-accent">• The active piece is highlighted with a yellow ring</p>
+                    <p className="text-accent">• Move the active piece or click "Pass" if no legal moves exist</p>
                   </div>
 
                   <div>
-                    <p className="font-semibold text-[--text]">4. Walls & Movement</p>
-                    <p className="text-[--mutedText]">• Amber walls block movement between squares</p>
-                    <p className="text-[--mutedText]">• Click a wall to select it, then move it to a different edge</p>
-                    <p className="text-[--mutedText]">• Knights can jump over walls, other pieces cannot</p>
-                    <p className="text-[--mutedText]">• Moving a wall counts as your turn</p>
+                    <p className="font-semibold text-primary">4. Walls & Movement</p>
+                    <p className="text-accent">• Amber walls block movement between squares</p>
+                    <p className="text-accent">• Click a wall to select it, then move it to a different edge</p>
+                    <p className="text-accent">• Knights can jump over walls, other pieces cannot</p>
+                    <p className="text-accent">• Moving a wall counts as your turn</p>
                   </div>
 
                   <div>
-                    <p className="font-semibold text-[--text]">5. Fog of War</p>
-                    <p className="text-[--mutedText]">• You only see enemy pieces you can capture this turn</p>
-                    <p className="text-[--mutedText]">• Enemy pieces are invisible until they're in range</p>
-                    <p className="text-[--mutedText]">• Use this to keep your Runner hidden!</p>
+                    <p className="font-semibold text-primary">5. Fog of War</p>
+                    <p className="text-accent">• You only see enemy pieces you can capture this turn</p>
+                    <p className="text-accent">• Enemy pieces are invisible until they're in range</p>
+                    <p className="text-accent">• Use this to keep your Runner hidden!</p>
                   </div>
 
                   <div>
-                    <p className="font-semibold text-[--text]">6. Win Conditions</p>
-                    <p className="text-[--mutedText]">• White wins by moving their Runner to e8 (exit at top)</p>
-                    <p className="text-[--mutedText]">• Black wins by moving their Runner to e1 (exit at bottom)</p>
-                    <p className="text-[--mutedText]">• Capture the opponent's Runner to win instantly!</p>
+                    <p className="font-semibold text-primary">6. Win Conditions</p>
+                    <p className="text-accent">• White wins by moving their Runner to e8 (green square at top)</p>
+                    <p className="text-accent">• Black wins by moving their Runner to e1 (green square at bottom)</p>
+                    <p className="text-accent">• Capture the opponent's Runner to win instantly!</p>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[--goal]/10 p-4 rounded-lg border border-[--goal]/30">
-                <h3 className="font-bold text-[--goal] mb-2">💡 Pro Tips</h3>
-                <p className="text-[--mutedText]">• Keep your Runner disguised as long as possible</p>
-                <p className="text-[--mutedText]">• Use walls strategically to block opponent's vision and movement</p>
-                <p className="text-[--mutedText]">• Knights are powerful since they can jump over walls</p>
-                <p className="text-[--mutedText]">• Try to capture enemy pieces to narrow down which is their Runner</p>
+              <div className="bg-accent/20 p-4 rounded-lg">
+                <h3 className="font-bold text-primary mb-2">💡 Pro Tips</h3>
+                <p className="text-accent">• Keep your Runner disguised as long as possible</p>
+                <p className="text-accent">• Use walls strategically to block opponent's vision and movement</p>
+                <p className="text-accent">• Knights are powerful since they can jump over walls</p>
+                <p className="text-accent">• Try to capture enemy pieces to narrow down which is their Runner</p>
               </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showRules} onOpenChange={setShowRules}>
+          <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-display text-primary">
+                Quick Rules Reference
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <p>
+                <strong>Objective:</strong> Move your Runner to the exit on the
+                opponent's edge before they capture it!
+              </p>
+              <p>
+                <strong>Exits:</strong> White wins at e8, Black wins at e1
+              </p>
+              <p>
+                <strong>Pieces:</strong> 2 Rooks, 1 Bishop, 1 Knight, 1 Queen
+              </p>
+              <p>
+                <strong>Movement:</strong> Standard chess rules, but walls block
+                movement
+              </p>
+              <p>
+                <strong>Fog of War:</strong> You only see enemy pieces you could
+                capture right now
+              </p>
+              <p>
+                <strong>Turn Order:</strong> Move pieces in rotation order
+              </p>
             </div>
           </DialogContent>
         </Dialog>
@@ -1220,12 +1166,12 @@ export default function ChessLabyrinth() {
           </h1>
           <div className="flex gap-2 self-end sm:self-auto">
             <Button
-              onClick={() => setShowRules(true)}
+              onClick={() => setShowTutorial(true)}
               variant="outline"
               size="sm"
               className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
             >
-              <HelpCircle className="w-4 h-4" />
+              ?
             </Button>
             {activePiece &&
               getLegalMoves(
@@ -1547,84 +1493,6 @@ export default function ChessLabyrinth() {
           <Button onClick={() => setLocation("/home")} className="mt-4">
             Return to Menu
           </Button>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showRules} onOpenChange={setShowRules}>
-        <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-display text-primary">
-              🏰 Chess Labyrinth Rules
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 text-sm pb-4">
-            <div className="bg-primary/10 p-4 rounded-lg">
-              <h3 className="font-bold text-primary mb-2 text-base">🎯 Game Overview</h3>
-              <p className="text-primary/90">
-                Chess Labyrinth is a strategic chess variant where you navigate a maze-like board
-                with walls blocking movement. Your goal is to reach the opponent's exit square
-                with your secret Runner piece before they capture it or reach your exit!
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <h3 className="font-bold text-primary text-base">📋 How to Play</h3>
-
-              <div className="pl-4 space-y-3">
-                <div>
-                  <p className="font-semibold text-primary">1. Setup Phase</p>
-                  <p className="text-accent">• Choose between playing vs Computer or Two Player mode</p>
-                  <p className="text-accent">• Select one of your pieces to be your secret Runner</p>
-                  <p className="text-accent">• Your opponent won't know which piece is your Runner!</p>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-primary">2. Your Pieces</p>
-                  <p className="text-accent">• 2 Rooks (♜) - Move horizontally/vertically</p>
-                  <p className="text-accent">• 1 Bishop (♝) - Move diagonally</p>
-                  <p className="text-accent">• 1 Knight (♞) - Move in L-shape (jumps over walls)</p>
-                  <p className="text-accent">• 1 Queen (♛) - Move any direction</p>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-primary">3. Turn Order</p>
-                  <p className="text-accent">• Pieces activate in a fixed rotation order shown at the top</p>
-                  <p className="text-accent">• The active piece is highlighted</p>
-                  <p className="text-accent">• Move the active piece or click "Pass" if no legal moves exist</p>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-primary">4. Walls & Movement</p>
-                  <p className="text-accent">• Amber walls block movement between squares</p>
-                  <p className="text-accent">• Click a wall to select it, then move it to a different edge</p>
-                  <p className="text-accent">• Knights can jump over walls, other pieces cannot</p>
-                  <p className="text-accent">• Moving a wall counts as your turn</p>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-primary">5. Fog of War</p>
-                  <p className="text-accent">• You only see enemy pieces you can capture this turn</p>
-                  <p className="text-accent">• Enemy pieces are invisible until they're in range</p>
-                  <p className="text-accent">• Use this to keep your Runner hidden!</p>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-primary">6. Win Conditions</p>
-                  <p className="text-accent">• White wins by moving their Runner to e8 (exit at top)</p>
-                  <p className="text-accent">• Black wins by moving their Runner to e1 (exit at bottom)</p>
-                  <p className="text-accent">• Capture the opponent's Runner to win instantly!</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-accent/20 p-4 rounded-lg">
-              <h3 className="font-bold text-primary mb-2">💡 Pro Tips</h3>
-              <p className="text-accent">• Keep your Runner disguised as long as possible</p>
-              <p className="text-accent">• Use walls strategically to block opponent's vision and movement</p>
-              <p className="text-accent">• Knights are powerful since they can jump over walls</p>
-              <p className="text-accent">• Try to capture enemy pieces to narrow down which is their Runner</p>
-            </div>
-          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -4,21 +4,21 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Board } from '@/components/game/Board';
-import { 
-  generateBoard, 
-  executeMove, 
-  checkWin, 
+import {
+  generateBoard,
+  executeMove,
+  checkWin,
   solveBoard,
-  BoardState, 
-  Position, 
+  BoardState,
+  Position,
   PieceType,
   SolverResult,
   PIECE_NAMES
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi, Play, User, Loader2 } from 'lucide-react';
+import { RotateCcw, Trophy, Eye, X, Settings, Calendar, Award, HelpCircle, Users, Wifi, Play, User, Loader2, Home } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { 
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -143,7 +143,7 @@ export default function Puzzle() {
       const allLevels = await res.json();
       if (allLevels.length > 0) {
         // Filter for smaller, easier puzzles (6x6 grid or smaller, low difficulty)
-        const smallLevels = allLevels.filter((level: any) => 
+        const smallLevels = allLevels.filter((level: any) =>
           level.gridSize <= 6 && level.difficulty <= 2
         );
         const levelsToChooseFrom = smallLevels.length > 0 ? smallLevels : allLevels;
@@ -247,8 +247,8 @@ export default function Puzzle() {
       const nameRes = await fetch('/api/levels/generate-name', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          gridSize: 8, 
+        body: JSON.stringify({
+          gridSize: 8,
           optimalMoves: result.moves,
           seed: seed,
           boardState: newBoard
@@ -410,7 +410,7 @@ export default function Puzzle() {
   const totalTiles = gridSize * gridSize;
 
   return (
-    <div 
+    <div
       className="min-h-screen w-full flex flex-col items-center justify-center p-2 sm:p-3 bg-background text-foreground relative overflow-hidden"
       style={{
         backgroundImage: `url(${generatedBg})`,
@@ -423,14 +423,23 @@ export default function Puzzle() {
       <div className="relative z-10 w-full h-full flex flex-col items-center px-1 sm:px-2">
         {/* Header */}
         <div className="w-full flex items-center justify-between mb-1 sm:mb-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setLocation('/')}
+            className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
+            title="Home"
+          >
+            <Home className="w-4 h-4 sm:w-5 sm:h-5" />
+          </Button>
           <h1 className="text-sm sm:text-lg font-display font-bold text-primary text-shadow-glow text-center flex-1 flex items-center justify-center gap-2">
             <Calendar className="w-4 h-4" />
             King's Path - {isDailyMode ? 'Daily Challenge' : 'Practice Mode'}
           </h1>
 
           <div className="flex gap-1">
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               size="icon"
               onClick={() => setShowGameModes(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
@@ -444,8 +453,8 @@ export default function Puzzle() {
                 <rect x="2" y="6" width="20" height="12" rx="2"/>
               </svg>
             </Button>
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               size="icon"
               onClick={() => setShowTutorial(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
@@ -453,8 +462,8 @@ export default function Puzzle() {
             >
               <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               size="icon"
               onClick={() => setShowLeaderboard(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
@@ -462,8 +471,8 @@ export default function Puzzle() {
             >
               <Award className="w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               size="icon"
               onClick={() => setShowSettings(true)}
               className="text-primary hover:text-primary/80 h-7 sm:h-8 w-7 sm:w-8"
@@ -515,9 +524,9 @@ export default function Puzzle() {
           )}
 
           {!isDailyMode && (
-            <Button 
-              variant="outline" 
-              size="sm" 
+            <Button
+              variant="outline"
+              size="sm"
               className="ml-auto border-secondary text-secondary hover:bg-secondary/10 hover:text-secondary"
               onClick={() => {
                 setIsAutoSolving(true);
@@ -555,10 +564,10 @@ export default function Puzzle() {
         </div>
 
         <div className="flex-1 flex items-center justify-start sm:justify-center w-full overflow-hidden">
-          <Board 
-            board={board} 
-            currentPos={currentPos} 
-            currentAbility={currentAbility} 
+          <Board
+            board={board}
+            currentPos={currentPos}
+            currentAbility={currentAbility}
             onMove={handleMove}
             isWon={isWon}
             gridSize={gridSize}
@@ -656,7 +665,7 @@ export default function Puzzle() {
           </DialogHeader>
 
           <div className="space-y-3 py-4">
-            <Button 
+            <Button
               onClick={() => {
                 setShowGameModes(false);
                 setLocation('/game-mode-4x4');
@@ -667,7 +676,7 @@ export default function Puzzle() {
               <span className="font-bold">4x4 Grid Mode</span>
             </Button>
 
-            <Button 
+            <Button
               onClick={() => {
                 setShowGameModes(false);
                 setLocation('/game-mode-6x6');
@@ -678,7 +687,7 @@ export default function Puzzle() {
               <span className="font-bold">6x6 Grid Mode</span>
             </Button>
 
-            <Button 
+            <Button
               onClick={() => {
                 setShowGameModes(false);
               }}
@@ -701,7 +710,7 @@ export default function Puzzle() {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <Button 
+            <Button
               onClick={() => {
                 const today = new Date().toISOString().split('T')[0];
                 setCurrentDailyDate(today);
@@ -716,7 +725,7 @@ export default function Puzzle() {
               Today's Daily Challenge
             </Button>
 
-            <Button 
+            <Button
               onClick={() => {
                 setShowSettings(false);
                 setShowLevelDatabase(true);
@@ -727,7 +736,7 @@ export default function Puzzle() {
               Practice Previous Puzzles
             </Button>
 
-            <Button 
+            <Button
               onClick={() => {
                 setShowSettings(false);
                 setLocation('/two-player');
@@ -739,7 +748,7 @@ export default function Puzzle() {
               Two Player Mode
             </Button>
 
-            <Button 
+            <Button
               onClick={() => {
                 setShowSettings(false);
                 setLocation('/account');
@@ -754,7 +763,7 @@ export default function Puzzle() {
             <div className="border-t border-primary/20 pt-4 mt-4">
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
               <div className="space-y-2">
-                <Button 
+                <Button
                   onClick={() => {
                     setShowSettings(false);
                     setShowDevCalendar(true);
@@ -766,7 +775,7 @@ export default function Puzzle() {
                   <Calendar className="w-4 h-4 mr-2" />
                   Test Daily Puzzle Date
                 </Button>
-                <Button 
+                <Button
                   onClick={() => {
                     setShowSettings(false);
                     setLocation('/puzzle-creator');
@@ -777,7 +786,7 @@ export default function Puzzle() {
                 >
                   Create Custom Puzzle
                 </Button>
-                <Button 
+                <Button
                   onClick={() => {
                     setShowSettings(false);
                     setShowBotTools(true);
@@ -817,7 +826,7 @@ export default function Puzzle() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {botProfiles.map((bot: any) => (
-                  <Card 
+                  <Card
                     key={bot.id}
                     className="p-4 bg-background/50 border-primary/30 cursor-pointer hover:bg-primary/5 transition-colors"
                     onClick={() => setSelectedBot(bot)}
@@ -854,7 +863,7 @@ export default function Puzzle() {
                       <div className="pt-2 border-t border-border/30">
                         <div className="text-xs text-accent mb-1">Skill Level</div>
                         <div className="w-full bg-background rounded-full h-2">
-                          <div 
+                          <div
                             className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all"
                             style={{ width: `${((bot.level || bot.skillLevel) / 10) * 100}%` }}
                           />
@@ -877,14 +886,14 @@ export default function Puzzle() {
 
               <div className="flex flex-col gap-2">
                 <div className="flex gap-2">
-                  <Button 
+                  <Button
                     onClick={loadBotProfiles}
                     variant="outline"
                     className="flex-1"
                   >
                     Refresh Profiles
                   </Button>
-                  <Button 
+                  <Button
                     onClick={async () => {
                       if (!confirm('Reset ALL bots? This will reset all bot stats, names, and match history.')) {
                         return;
@@ -908,7 +917,7 @@ export default function Puzzle() {
                     Reset All Bots
                   </Button>
                 </div>
-                <Button 
+                <Button
                   onClick={() => setShowBotTools(false)}
                   className="w-full"
                 >
@@ -960,7 +969,7 @@ export default function Puzzle() {
                 <div>
                   <h3 className="text-lg font-bold text-primary mb-2">Skill Level: {selectedBot.level || selectedBot.skillLevel}/10</h3>
                   <div className="w-full bg-background rounded-full h-3">
-                    <div 
+                    <div
                       className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all"
                       style={{ width: `${((selectedBot.level || selectedBot.skillLevel) / 10) * 100}%` }}
                     />

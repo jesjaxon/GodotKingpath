@@ -636,8 +636,9 @@ export default function Home() {
                 <Switch />
               </div>
             </div>
-          </DialogContent>
-        </Dialog>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Bot Tools Dialog */}
       <Dialog open={showBotTools} onOpenChange={setShowBotTools}>

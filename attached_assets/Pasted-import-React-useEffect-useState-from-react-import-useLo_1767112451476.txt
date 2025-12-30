@@ -1,0 +1,1434 @@
+import React, { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { ArrowLeft, Plus, X } from "lucide-react";
+import generatedBg from "@assets/generated_images/subtle_dark_royal_background_pattern.png";
+
+type PieceType = "R" | "N" | "B" | "Q";
+type Owner = "W" | "B";
+
+interface Piece {
+  id: string;
+  owner: Owner;
+  type: PieceType;
+  square: string;
+  captured: boolean;
+}
+
+interface GameState {
+  pieces: Piece[];
+  runnerIdByPlayer: { W: string; B: string };
+  moveOrderByPlayer: { W: string[]; B: string[] };
+  activeIndexByPlayer: { W: number; B: number };
+  blockedOrthEdges: Set<string>;
+  blockedDiagEdges: Set<string>;
+  turn: Owner;
+  visibleEnemyPieceIds: { W: Set<string>; B: Set<string> };
+  winner: Owner | null;
+  winReason: string;
+  moveLog: string[];
+}
+
+const FIXED_LABYRINTH = {
+  blockedOrthEdges: [
+    { a: "a2", b: "a3" },
+    { a: "b2", b: "b3" },
+    { a: "c1", b: "c2" },
+    { a: "d3", b: "d4" },
+    { a: "e3", b: "e4" },
+    { a: "f1", b: "f2" },
+    { a: "g2", b: "g3" },
+    { a: "h2", b: "h3" },
+    { a: "a4", b: "b4" },
+    { a: "c4", b: "d4" },
+    { a: "e4", b: "f4" },
+    { a: "g4", b: "h4" },
+    { a: "a5", b: "b5" },
+    { a: "c5", b: "d5" },
+    { a: "e5", b: "f5" },
+    { a: "g5", b: "h5" },
+    { a: "a6", b: "a7" },
+    { a: "b6", b: "b7" },
+    { a: "c7", b: "c8" },
+    { a: "d5", b: "d6" },
+    { a: "e5", b: "e6" },
+    { a: "f7", b: "f8" },
+    { a: "g6", b: "g7" },
+    { a: "h6", b: "h7" },
+  ],
+  blockedDiagEdges: [
+    { a: "a2", b: "b3" },
+    { a: "b1", b: "c2" },
+    { a: "d3", b: "e4" },
+    { a: "f1", b: "g2" },
+    { a: "a6", b: "b7" },
+    { a: "b7", b: "c8" },
+    { a: "d5", b: "e6" },
+    { a: "f7", b: "g8" },
+  ],
+};
+
+const canonicalEdgeKey = (a: string, b: string): string => {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+};
+
+const getPieceSymbol = (type: PieceType) => {
+  const symbols = { R: "♜", N: "♞", B: "♝", Q: "♛" };
+  return symbols[type];
+};
+
+const squareToCoords = (square: string): [number, number] => {
+  const file = square.charCodeAt(0) - 97;
+  const rank = parseInt(square[1]) - 1;
+  return [rank, file];
+};
+
+const coordsToSquare = (rank: number, file: number): string => {
+  return String.fromCharCode(97 + file) + (rank + 1);
+};
+
+const getTileSquares = (tileRow: number, tileCol: number): string[] => {
+  const baseRank = (tileRow - 1) * 2;
+  const baseFile = (tileCol - 1) * 2;
+  return [
+    coordsToSquare(baseRank, baseFile),
+    coordsToSquare(baseRank, baseFile + 1),
+    coordsToSquare(baseRank + 1, baseFile),
+    coordsToSquare(baseRank + 1, baseFile + 1),
+  ];
+};
+
+const getTileFromSquare = (square: string): [number, number] => {
+  const [rank, file] = squareToCoords(square);
+  return [Math.floor(rank / 2) + 1, Math.floor(file / 2) + 1];
+};
+
+const isOrthAdjacent = (sq1: string, sq2: string): boolean => {
+  const [r1, f1] = squareToCoords(sq1);
+  const [r2, f2] = squareToCoords(sq2);
+  return (
+    (Math.abs(r1 - r2) === 1 && f1 === f2) ||
+    (Math.abs(f1 - f2) === 1 && r1 === r2)
+  );
+};
+
+const isDiagAdjacent = (sq1: string, sq2: string): boolean => {
+  const [r1, f1] = squareToCoords(sq1);
+  const [r2, f2] = squareToCoords(sq2);
+  return Math.abs(r1 - r2) === 1 && Math.abs(f1 - f2) === 1;
+};
+
+const getLegalMoves = (
+  piece: Piece,
+  pieces: Piece[],
+  blockedOrth: Set<string>,
+  blockedDiag: Set<string>,
+): string[] => {
+  const moves: string[] = [];
+  const [startRank, startFile] = squareToCoords(piece.square);
+  const occupancy = new Map<string, Piece>();
+  pieces.filter((p) => !p.captured).forEach((p) => occupancy.set(p.square, p));
+
+  if (piece.type === "N") {
+    const knightMoves = [
+      [-2, -1],
+      [-2, 1],
+      [-1, -2],
+      [-1, 2],
+      [1, -2],
+      [1, 2],
+      [2, -1],
+      [2, 1],
+    ];
+    for (const [dr, df] of knightMoves) {
+      const r = startRank + dr;
+      const f = startFile + df;
+      if (r >= 0 && r < 8 && f >= 0 && f < 8) {
+        const sq = coordsToSquare(r, f);
+        const occ = occupancy.get(sq);
+        if (!occ || occ.owner !== piece.owner) {
+          moves.push(sq);
+        }
+      }
+    }
+  } else if (piece.type === "R" || piece.type === "Q") {
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ];
+    for (const [dr, df] of dirs) {
+      let r = startRank;
+      let f = startFile;
+
+      while (true) {
+        const nextR = r + dr;
+        const nextF = f + df;
+
+        if (nextR < 0 || nextR >= 8 || nextF < 0 || nextF >= 8) break;
+
+        const currentSq = coordsToSquare(r, f);
+        const nextSq = coordsToSquare(nextR, nextF);
+
+        // Check for wall between current and next square
+        if (blockedOrth.has(canonicalEdgeKey(currentSq, nextSq))) break;
+
+        const occ = occupancy.get(nextSq);
+        if (occ) {
+          if (occ.owner !== piece.owner) moves.push(nextSq);
+          break;
+        }
+        moves.push(nextSq);
+
+        r = nextR;
+        f = nextF;
+      }
+    }
+  }
+
+  if (piece.type === "B" || piece.type === "Q") {
+    const dirs = [
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ];
+    for (const [dr, df] of dirs) {
+      let r = startRank;
+      let f = startFile;
+
+      while (true) {
+        const nextR = r + dr;
+        const nextF = f + df;
+
+        if (nextR < 0 || nextR >= 8 || nextF < 0 || nextF >= 8) break;
+
+        const currentSq = coordsToSquare(r, f);
+        const nextSq = coordsToSquare(nextR, nextF);
+
+        // Check diagonal wall
+        if (blockedDiag.has(canonicalEdgeKey(currentSq, nextSq))) break;
+
+        // CRITICAL: Check if orthogonal walls block diagonal movement
+        // For diagonal movement, check both adjacent orthogonal edges
+        // Example: moving from (r,f) to (r+1,f+1) requires no wall at (r,f)-(r+1,f) AND (r,f)-(r,f+1)
+        const intermediateR = coordsToSquare(r, nextF); // same rank, new file
+        const intermediateF = coordsToSquare(nextR, f); // new rank, same file
+
+        if (blockedOrth.has(canonicalEdgeKey(currentSq, intermediateR))) break;
+        if (blockedOrth.has(canonicalEdgeKey(currentSq, intermediateF))) break;
+
+        const occ = occupancy.get(nextSq);
+        if (occ) {
+          if (occ.owner !== piece.owner) moves.push(nextSq);
+          break;
+        }
+        moves.push(nextSq);
+
+        r = nextR;
+        f = nextF;
+      }
+    }
+  }
+
+  return moves;
+};
+
+const computeVisibility = (
+  pieces: Piece[],
+  blockedOrth: Set<string>,
+  blockedDiag: Set<string>,
+): { W: Set<string>; B: Set<string> } => {
+  const visibility = { W: new Set<string>(), B: new Set<string>() };
+
+  // Only reveal pieces that are on legal capture squares (respecting walls)
+  for (const piece of pieces.filter((p) => !p.captured)) {
+    const legalMoves = getLegalMoves(piece, pieces, blockedOrth, blockedDiag);
+
+    // Check if any enemy piece is directly on a legal move square
+    for (const enemyPiece of pieces.filter(
+      (p) => !p.captured && p.owner !== piece.owner,
+    )) {
+      if (legalMoves.includes(enemyPiece.square)) {
+        visibility[piece.owner].add(enemyPiece.id);
+      }
+    }
+  }
+
+  return visibility;
+};
+
+const moveWall = (
+  oldSquare: string,
+  oldEdge: "top" | "bottom" | "left" | "right",
+  newSquare: string,
+  newEdge: "top" | "bottom" | "left" | "right",
+  blockedOrth: Set<string>,
+): Set<string> => {
+  const newOrth = new Set(blockedOrth);
+
+  // Remove old wall
+  const [oldRank, oldFile] = squareToCoords(oldSquare);
+  let oldAdjacentSquare: string | null = null;
+
+  if (oldEdge === "top" && oldRank < 7) {
+    oldAdjacentSquare = coordsToSquare(oldRank + 1, oldFile);
+  } else if (oldEdge === "bottom" && oldRank > 0) {
+    oldAdjacentSquare = coordsToSquare(oldRank - 1, oldFile);
+  } else if (oldEdge === "left" && oldFile > 0) {
+    oldAdjacentSquare = coordsToSquare(oldRank, oldFile - 1);
+  } else if (oldEdge === "right" && oldFile < 7) {
+    oldAdjacentSquare = coordsToSquare(oldRank, oldFile + 1);
+  }
+
+  if (oldAdjacentSquare) {
+    const oldEdgeKey = canonicalEdgeKey(oldSquare, oldAdjacentSquare);
+    newOrth.delete(oldEdgeKey);
+
+    // Remove mirrored wall
+    const oldMirrorRank = 7 - oldRank;
+    const oldMirrorSquare = coordsToSquare(oldMirrorRank, oldFile);
+    const [oldMirrorAdjRank, oldMirrorAdjFile] =
+      squareToCoords(oldAdjacentSquare);
+    const oldMirrorAdjSquare = coordsToSquare(
+      7 - oldMirrorAdjRank,
+      oldMirrorAdjFile,
+    );
+    const oldMirrorEdgeKey = canonicalEdgeKey(
+      oldMirrorSquare,
+      oldMirrorAdjSquare,
+    );
+    newOrth.delete(oldMirrorEdgeKey);
+  }
+
+  // Add new wall
+  const [newRank, newFile] = squareToCoords(newSquare);
+  let newAdjacentSquare: string | null = null;
+
+  if (newEdge === "top" && newRank < 7) {
+    newAdjacentSquare = coordsToSquare(newRank + 1, newFile);
+  } else if (newEdge === "bottom" && newRank > 0) {
+    newAdjacentSquare = coordsToSquare(newRank - 1, newFile);
+  } else if (newEdge === "left" && newFile > 0) {
+    newAdjacentSquare = coordsToSquare(newRank, newFile - 1);
+  } else if (newEdge === "right" && newFile < 7) {
+    newAdjacentSquare = coordsToSquare(newRank, newFile + 1);
+  }
+
+  if (newAdjacentSquare) {
+    const newEdgeKey = canonicalEdgeKey(newSquare, newAdjacentSquare);
+    newOrth.add(newEdgeKey);
+
+    // Add mirrored wall
+    const newMirrorRank = 7 - newRank;
+    const newMirrorSquare = coordsToSquare(newMirrorRank, newFile);
+    const [newMirrorAdjRank, newMirrorAdjFile] =
+      squareToCoords(newAdjacentSquare);
+    const newMirrorAdjSquare = coordsToSquare(
+      7 - newMirrorAdjRank,
+      newMirrorAdjFile,
+    );
+    const newMirrorEdgeKey = canonicalEdgeKey(
+      newMirrorSquare,
+      newMirrorAdjSquare,
+    );
+    newOrth.add(newMirrorEdgeKey);
+  }
+
+  return newOrth;
+};
+
+export default function LabyrinthRunner() {
+  const [, setLocation] = useLocation();
+  const [setupPhase, setSetupPhase] = useState<
+    "initial" | "white-runner" | "black-runner" | "done"
+  >("initial");
+  const [showPassDevice, setShowPassDevice] = useState(false);
+  const [gameState, setGameState] = useState<GameState | null>(null);
+  const [selectedPiece, setSelectedPiece] = useState<string | null>(null);
+  const [selectedWall, setSelectedWall] = useState<{
+    square: string;
+    edge: "top" | "bottom" | "left" | "right";
+  } | null>(null);
+  const [setupPieces, setSetupPieces] = useState<Piece[]>([]);
+  const [selectedRunner, setSelectedRunner] = useState<string | null>(null);
+  const [whiteRunner, setWhiteRunner] = useState<string>("");
+  const [highlightedMoves, setHighlightedMoves] = useState<string[]>([]);
+  const [showRules, setShowRules] = useState(false);
+  const [isBotMode, setIsBotMode] = useState(false);
+  const [isBotThinking, setIsBotThinking] = useState(false);
+
+  useEffect(() => {
+    if (gameState && gameState.turn && !gameState.winner) {
+      const activeId =
+        gameState.moveOrderByPlayer[gameState.turn][
+          gameState.activeIndexByPlayer[gameState.turn]
+        ];
+      setSelectedPiece(activeId);
+    }
+  }, [gameState?.turn, gameState?.activeIndexByPlayer]);
+
+  const startSetup = () => {
+    // Pre-defined board setup with spread out positions
+    // Exit squares: e8 (White's goal), e1 (Black's goal) must be empty
+    const initialPieces: Piece[] = [
+      // White pieces (ranks 1-2, spread across the board, avoiding e1)
+      { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
+      { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
+      { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
+      { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
+      { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
+
+      // Black pieces (ranks 7-8, spread across the board, avoiding e8)
+      { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
+      { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
+      { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
+      { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
+      { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
+    ];
+
+    setSetupPieces(initialPieces);
+    setSetupPhase("white-runner");
+    setSelectedRunner(null);
+    setWhiteRunner("");
+  };
+
+  const handlePlacePiece = (square: string, owner: Owner) => {
+    const [rank] = squareToCoords(square);
+    if (owner === "W" && (rank < 0 || rank > 1)) return;
+    if (owner === "B" && (rank < 6 || rank > 7)) return;
+
+    if (setupPieces.find((p) => p.square === square)) return;
+
+    const ownerPieces = setupPieces.filter((p) => p.owner === owner);
+    if (ownerPieces.length >= 5) return;
+
+    let type: PieceType;
+    const rooks = ownerPieces.filter((p) => p.type === "R").length;
+    if (rooks < 2) type = "R";
+    else if (!ownerPieces.find((p) => p.type === "B")) type = "B";
+    else if (!ownerPieces.find((p) => p.type === "N")) type = "N";
+    else type = "Q";
+
+    const newPiece: Piece = {
+      id: `${owner}-${type}-${Date.now()}`,
+      owner,
+      type,
+      square,
+      captured: false,
+    };
+    setSetupPieces([...setupPieces, newPiece]);
+  };
+
+  const advanceSetupPhase = () => {
+    if (setupPhase === "white-runner" && selectedRunner) {
+      setWhiteRunner(selectedRunner);
+
+      if (isBotMode) {
+        // Bot mode: auto-select a runner for black
+        const blackPieces = setupPieces.filter((p) => p.owner === "B");
+        const botRunner =
+          blackPieces[Math.floor(Math.random() * blackPieces.length)].id;
+
+        const blockedOrth = new Set(
+          FIXED_LABYRINTH.blockedOrthEdges.map((e) =>
+            canonicalEdgeKey(e.a, e.b),
+          ),
+        );
+        const blockedDiag = new Set(
+          FIXED_LABYRINTH.blockedDiagEdges.map((e) =>
+            canonicalEdgeKey(e.a, e.b),
+          ),
+        );
+
+        const whitePieces = setupPieces.filter((p) => p.owner === "W");
+        const blackPieces2 = setupPieces.filter((p) => p.owner === "B");
+        const whiteMoveOrder = ["W-R1", "W-N1", "W-B1", "W-Q1", "W-R2"];
+        const blackMoveOrder = ["B-R1", "B-N1", "B-B1", "B-Q1", "B-R2"];
+
+        const initialState: GameState = {
+          pieces: setupPieces,
+          runnerIdByPlayer: { W: selectedRunner, B: botRunner },
+          moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
+          activeIndexByPlayer: { W: 0, B: 0 },
+          blockedOrthEdges: blockedOrth,
+          blockedDiagEdges: blockedDiag,
+          turn: "W",
+          visibleEnemyPieceIds: { W: new Set(), B: new Set() },
+          winner: null,
+          winReason: "",
+          moveLog: [],
+        };
+
+        const visibility = computeVisibility(
+          setupPieces,
+          blockedOrth,
+          blockedDiag,
+        );
+        initialState.visibleEnemyPieceIds = visibility;
+
+        setGameState(initialState);
+        setSetupPhase("done");
+      } else {
+        setShowPassDevice(true);
+        setTimeout(() => {
+          setShowPassDevice(false);
+          setSetupPhase("black-runner");
+          setSelectedRunner(null);
+        }, 2000);
+      }
+    } else if (setupPhase === "black-runner" && selectedRunner) {
+      const blockedOrth = new Set(
+        FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+      const blockedDiag = new Set(
+        FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+
+      // Fixed move order: R1, N1, B1, Q1, R2
+      const whitePieces = setupPieces.filter((p) => p.owner === "W");
+      const blackPieces = setupPieces.filter((p) => p.owner === "B");
+      const whiteMoveOrder = ["W-R1", "W-N1", "W-B1", "W-Q1", "W-R2"];
+      const blackMoveOrder = ["B-R1", "B-N1", "B-B1", "B-Q1", "B-R2"];
+
+      const initialState: GameState = {
+        pieces: setupPieces,
+        runnerIdByPlayer: { W: whiteRunner, B: selectedRunner || "" },
+        moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
+        activeIndexByPlayer: { W: 0, B: 0 },
+        blockedOrthEdges: blockedOrth,
+        blockedDiagEdges: blockedDiag,
+        turn: "W",
+        visibleEnemyPieceIds: { W: new Set(), B: new Set() },
+        winner: null,
+        winReason: "",
+        moveLog: [],
+      };
+
+      // Note: Exit squares remain e8 for White and e1 for Black as per game rules
+
+      const visibility = computeVisibility(
+        setupPieces,
+        blockedOrth,
+        blockedDiag,
+      );
+      initialState.visibleEnemyPieceIds = visibility;
+
+      setShowPassDevice(true);
+      setTimeout(() => {
+        setShowPassDevice(false);
+        setGameState(initialState);
+        setSetupPhase("done");
+      }, 2000);
+    }
+  };
+
+  const handleMove = (to: string) => {
+    if (!gameState || gameState.winner || !selectedPiece) return;
+
+    const piece = gameState.pieces.find((p) => p.id === selectedPiece);
+    if (!piece || piece.captured || piece.owner !== gameState.turn) return;
+
+    const legalMoves = getLegalMoves(
+      piece,
+      gameState.pieces,
+      gameState.blockedOrthEdges,
+      gameState.blockedDiagEdges,
+    );
+    if (!legalMoves.includes(to)) return;
+
+    const newPieces = gameState.pieces.map((p) => ({ ...p }));
+    const movingPiece = newPieces.find((p) => p.id === selectedPiece)!;
+    const capturedPiece = newPieces.find((p) => p.square === to && !p.captured);
+
+    movingPiece.square = to;
+
+    let newWinner: Owner | null = null;
+    let newWinReason = "";
+
+    if (capturedPiece) {
+      capturedPiece.captured = true;
+      const opponentRunner = gameState.runnerIdByPlayer[capturedPiece.owner];
+      if (capturedPiece.id === opponentRunner) {
+        newWinner = gameState.turn;
+        newWinReason = `${newWinner === "W" ? "White" : "Black"} captured the opponent's Runner!`;
+      }
+    }
+
+    if (!newWinner) {
+      if (
+        gameState.turn === "W" &&
+        to === "e8" &&
+        movingPiece.id === gameState.runnerIdByPlayer.W
+      ) {
+        newWinner = "W";
+        newWinReason = "White's Runner reached the exit!";
+      } else if (
+        gameState.turn === "B" &&
+        to === "e1" &&
+        movingPiece.id === gameState.runnerIdByPlayer.B
+      ) {
+        newWinner = "B";
+        newWinReason = "Black's Runner reached the exit!";
+      }
+    }
+
+    const visibility = computeVisibility(
+      newPieces,
+      gameState.blockedOrthEdges,
+      gameState.blockedDiagEdges,
+    );
+
+    const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
+    const newActiveIndex = {
+      ...gameState.activeIndexByPlayer,
+      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
+    };
+
+    const logEntry = `${gameState.turn} ${piece.type} ${piece.square}→${to}${capturedPiece ? " (capture)" : ""}`;
+
+    const newState: GameState = {
+      ...gameState,
+      pieces: newPieces,
+      visibleEnemyPieceIds: visibility,
+      turn: newTurn,
+      activeIndexByPlayer: newActiveIndex,
+      winner: newWinner,
+      winReason: newWinReason,
+      moveLog: [...gameState.moveLog, logEntry],
+    };
+
+    setGameState(newState);
+    setSelectedPiece(null);
+    setHighlightedMoves([]);
+
+    if (!newWinner) {
+      if (isBotMode && newTurn === "B") {
+        // Bot will move after a short delay
+        setTimeout(() => makeBotMove(newState), 1000);
+      } else if (!isBotMode) {
+        setShowPassDevice(true);
+        setTimeout(() => setShowPassDevice(false), 1500);
+      }
+    }
+  };
+
+  const makeBotMove = (state: GameState) => {
+    setIsBotThinking(true);
+
+    setTimeout(() => {
+      const botActivePieceId =
+        state.moveOrderByPlayer.B[state.activeIndexByPlayer.B];
+      const botPiece = state.pieces.find((p) => p.id === botActivePieceId);
+
+      if (!botPiece || botPiece.captured) {
+        setIsBotThinking(false);
+        return;
+      }
+
+      const legalMoves = getLegalMoves(
+        botPiece,
+        state.pieces,
+        state.blockedOrthEdges,
+        state.blockedDiagEdges,
+      );
+
+      if (legalMoves.length === 0) {
+        // Bot passes
+        const newState: GameState = {
+          ...state,
+          turn: "W",
+          activeIndexByPlayer: {
+            ...state.activeIndexByPlayer,
+            B: (state.activeIndexByPlayer.B + 1) % 5,
+          },
+          moveLog: [...state.moveLog, "B passed (no legal moves)"],
+        };
+        setGameState(newState);
+        setIsBotThinking(false);
+        return;
+      }
+
+      // Bot strategy: prefer capturing opponent pieces, then moving toward exit
+      const scoredMoves = legalMoves.map((move) => {
+        let score = Math.random() * 2;
+
+        // Check if this move captures an opponent piece
+        const targetPiece = state.pieces.find(
+          (p) => p.square === move && !p.captured && p.owner === "W",
+        );
+        if (targetPiece) score += 10;
+
+        // Prefer moving toward opponent's exit (e1 for Black)
+        const [rank] = squareToCoords(move);
+        score += 7 - rank;
+
+        return { move, score };
+      });
+
+      scoredMoves.sort((a, b) => b.score - a.score);
+      const chosenMove = scoredMoves[0].move;
+
+      const newPieces = state.pieces.map((p) => ({ ...p }));
+      const movingPiece = newPieces.find((p) => p.id === botActivePieceId)!;
+      const capturedPiece = newPieces.find(
+        (p) => p.square === chosenMove && !p.captured,
+      );
+
+      movingPiece.square = chosenMove;
+
+      let newWinner: Owner | null = null;
+      let newWinReason = "";
+
+      if (capturedPiece) {
+        capturedPiece.captured = true;
+        const opponentRunner = state.runnerIdByPlayer[capturedPiece.owner];
+        if (capturedPiece.id === opponentRunner) {
+          newWinner = "B";
+          newWinReason = "Black captured the opponent's Runner!";
+        }
+      }
+
+      if (
+        !newWinner &&
+        chosenMove === "e1" &&
+        movingPiece.id === state.runnerIdByPlayer.B
+      ) {
+        newWinner = "B";
+        newWinReason = "Black's Runner reached the exit!";
+      }
+
+      const visibility = computeVisibility(
+        newPieces,
+        state.blockedOrthEdges,
+        state.blockedDiagEdges,
+      );
+
+      const logEntry = `B ${botPiece.type} ${botPiece.square}→${chosenMove}${capturedPiece ? " (capture)" : ""}`;
+
+      const newState: GameState = {
+        ...state,
+        pieces: newPieces,
+        visibleEnemyPieceIds: visibility,
+        turn: "W",
+        activeIndexByPlayer: {
+          ...state.activeIndexByPlayer,
+          B: (state.activeIndexByPlayer.B + 1) % 5,
+        },
+        winner: newWinner,
+        winReason: newWinReason,
+        moveLog: [...state.moveLog, logEntry],
+      };
+
+      setGameState(newState);
+      setIsBotThinking(false);
+    }, 800);
+  };
+
+  const getPath = (
+    fromRank: number,
+    fromFile: number,
+    toRank: number,
+    toFile: number,
+    type: PieceType,
+  ): string[] => {
+    const path: string[] = [];
+    if (type === "N") return [coordsToSquare(toRank, toFile)];
+
+    const dr = toRank - fromRank;
+    const df = toFile - fromFile;
+    const steps = Math.max(Math.abs(dr), Math.abs(df));
+
+    for (let i = 1; i <= steps; i++) {
+      const r = fromRank + Math.round((dr / steps) * i);
+      const f = fromFile + Math.round((df / steps) * i);
+      path.push(coordsToSquare(r, f));
+    }
+    return path;
+  };
+
+  const handleWallMove = (newEdge: "top" | "bottom" | "left" | "right") => {
+    if (!gameState || gameState.winner || !selectedPiece || !selectedWall)
+      return;
+
+    const newOrth = moveWall(
+      selectedWall.square,
+      selectedWall.edge,
+      selectedWall.square,
+      newEdge,
+      gameState.blockedOrthEdges,
+    );
+
+    const visibility = computeVisibility(
+      gameState.pieces,
+      newOrth,
+      gameState.blockedDiagEdges,
+    );
+
+    const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
+    const newActiveIndex = {
+      ...gameState.activeIndexByPlayer,
+      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
+    };
+
+    const logEntry = `${gameState.turn} moved wall from ${selectedWall.edge} to ${newEdge}`;
+
+    const newState: GameState = {
+      ...gameState,
+      blockedOrthEdges: newOrth,
+      visibleEnemyPieceIds: visibility,
+      turn: newTurn,
+      activeIndexByPlayer: newActiveIndex,
+      moveLog: [...gameState.moveLog, logEntry],
+    };
+
+    setGameState(newState);
+    setSelectedPiece(null);
+    setHighlightedMoves([]);
+    setSelectedWall(null);
+
+    if (!isBotMode) {
+      setShowPassDevice(true);
+      setTimeout(() => setShowPassDevice(false), 1500);
+    }
+  };
+
+  const handlePass = () => {
+    if (!gameState || gameState.winner || !selectedPiece) return;
+
+    const piece = gameState.pieces.find((p) => p.id === selectedPiece);
+    if (!piece) return;
+
+    const legalMoves = getLegalMoves(
+      piece,
+      gameState.pieces,
+      gameState.blockedOrthEdges,
+      gameState.blockedDiagEdges,
+    );
+    if (legalMoves.length > 0) return;
+
+    const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
+    const newActiveIndex = {
+      ...gameState.activeIndexByPlayer,
+      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
+    };
+
+    const logEntry = `${gameState.turn} passed (no legal moves)`;
+
+    const newState: GameState = {
+      ...gameState,
+      turn: newTurn,
+      activeIndexByPlayer: newActiveIndex,
+      moveLog: [...gameState.moveLog, logEntry],
+    };
+
+    setGameState(newState);
+    setSelectedPiece(null);
+    setShowPassDevice(true);
+    setTimeout(() => setShowPassDevice(false), 1500);
+  };
+
+  useEffect(() => {
+    if (gameState && selectedPiece && !selectedWall) {
+      const piece = gameState.pieces.find((p) => p.id === selectedPiece);
+      if (piece) {
+        const moves = getLegalMoves(
+          piece,
+          gameState.pieces,
+          gameState.blockedOrthEdges,
+          gameState.blockedDiagEdges,
+        );
+        setHighlightedMoves(moves);
+      }
+    } else {
+      setHighlightedMoves([]);
+    }
+  }, [selectedPiece, gameState, selectedWall]);
+
+  if (!gameState || setupPhase !== "done") {
+    return (
+      <div
+        className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
+        style={{
+          backgroundImage: `url(${generatedBg})`,
+          backgroundSize: "cover",
+          backgroundBlendMode: "overlay",
+        }}
+      >
+        <div className="absolute inset-0 bg-background/85 pointer-events-none" />
+
+        <div className="relative z-10 w-full max-w-4xl">
+          <div className="flex items-center justify-between mb-4">
+            <Button
+              onClick={() => setLocation("/")}
+              variant="outline"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
+            </Button>
+            <h1 className="text-2xl font-display font-bold text-primary">
+              🏰 Labyrinth Runner Chess
+            </h1>
+            <Button
+              onClick={() => setShowRules(true)}
+              variant="outline"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+            >
+              Rules
+            </Button>
+          </div>
+
+          <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
+            <div className="text-center space-y-4">
+              <h2 className="text-xl font-bold text-primary">
+                {setupPhase === "initial" && "Labyrinth Runner Chess - Setup"}
+                {setupPhase === "white-runner" && "White: Select Your Runner"}
+                {setupPhase === "black-runner" && "Black: Select Your Runner"}
+              </h2>
+
+              <div className="text-accent text-sm">
+                {setupPhase === "initial" && (
+                  <p>Board is ready! Choose your game mode.</p>
+                )}
+                {setupPhase.includes("runner") && (
+                  <p>
+                    Choose which piece will be your secret Runner (goal: reach
+                    opponent's exit)
+                  </p>
+                )}
+              </div>
+
+              {setupPhase === "initial" && (
+                <div className="flex gap-4 justify-center">
+                  <Button
+                    onClick={() => {
+                      setIsBotMode(true);
+                      startSetup();
+                    }}
+                    className="bg-primary text-primary-foreground"
+                  >
+                    🤖 vs Computer
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setIsBotMode(false);
+                      startSetup();
+                    }}
+                    variant="outline"
+                    className="border-primary text-primary"
+                  >
+                    👥 Two Player
+                  </Button>
+                </div>
+              )}
+
+              <div className="flex justify-center">
+                <div className="grid grid-cols-8 gap-1 border-2 border-primary/50 p-2">
+                  {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
+                    Array.from({ length: 8 }, (_, f) => f).map((file) => {
+                      const square = coordsToSquare(rank, file);
+                      const piece = setupPieces.find(
+                        (p) => p.square === square,
+                      );
+                      const isSelectableRunner =
+                        setupPhase.includes("runner") &&
+                        piece &&
+                        ((setupPhase === "white-runner" &&
+                          piece.owner === "W") ||
+                          (setupPhase === "black-runner" &&
+                            piece.owner === "B"));
+
+                      return (
+                        <button
+                          key={square}
+                          className={cn(
+                            "w-12 h-12 border border-border/30 flex items-center justify-center text-2xl transition-all",
+                            (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
+                            square === "e8" && "bg-green-500/20",
+                            square === "e1" && "bg-green-500/20",
+                            isSelectableRunner &&
+                              "ring-2 ring-primary cursor-pointer hover:bg-primary/20",
+                            selectedRunner === piece?.id && "bg-primary/30",
+                          )}
+                          onClick={() => {
+                            if (
+                              setupPhase.includes("runner") &&
+                              isSelectableRunner
+                            ) {
+                              setSelectedRunner(piece.id);
+                            }
+                          }}
+                        >
+                          {piece && (
+                            <span
+                              className={
+                                piece.owner === "W"
+                                  ? "text-blue-400"
+                                  : "text-red-400"
+                              }
+                            >
+                              {getPieceSymbol(piece.type)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    }),
+                  )}
+                </div>
+              </div>
+
+              {setupPhase !== "initial" && selectedRunner && (
+                <Button
+                  onClick={advanceSetupPhase}
+                  className="bg-primary text-primary-foreground"
+                >
+                  Continue
+                </Button>
+              )}
+            </div>
+          </Card>
+        </div>
+
+        <Dialog open={showPassDevice} onOpenChange={setShowPassDevice}>
+          <DialogContent className="sm:max-w-md bg-card border-primary/20">
+            <DialogHeader>
+              <DialogTitle className="text-center text-2xl font-display text-primary">
+                🔄 Pass Device
+              </DialogTitle>
+              <DialogDescription className="text-center pt-4 text-lg">
+                Hand the device to the other player
+              </DialogDescription>
+            </DialogHeader>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showRules} onOpenChange={setShowRules}>
+          <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-display text-primary">
+                Game Rules
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <p>
+                <strong>Objective:</strong> Move your Runner to the exit on the
+                opponent's edge before they capture it!
+              </p>
+              <p>
+                <strong>Exits:</strong> White wins at e8, Black wins at e1
+              </p>
+              <p>
+                <strong>Pieces:</strong> 2 Rooks, 1 Bishop, 1 Knight, 1 Queen
+                (no pawns/kings)
+              </p>
+              <p>
+                <strong>Movement:</strong> Standard chess rules, but walls block
+                movement
+              </p>
+              <p>
+                <strong>Fog of War:</strong> You only see enemy pieces you could
+                capture right now
+              </p>
+              <p>
+                <strong>Turn Order:</strong> You must move pieces in your chosen
+                rotation order
+              </p>
+              <p>
+                <strong>Actions per turn:</strong> Move the active piece OR
+                place/remove a wall OR pass (if no moves)
+              </p>
+              <p>
+                <strong>Placing Walls:</strong> Click "Place Wall", select a
+                square, then choose which edge. Mirrors to opponent side!
+              </p>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  const currentPlayer = gameState.turn;
+  const activePieceId =
+    gameState.moveOrderByPlayer[currentPlayer][
+      gameState.activeIndexByPlayer[currentPlayer]
+    ];
+  const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
+
+  return (
+    <div
+      className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
+      style={{
+        backgroundImage: `url(${generatedBg})`,
+        backgroundSize: "cover",
+        backgroundBlendMode: "overlay",
+      }}
+    >
+      <div className="absolute inset-0 bg-background/85 pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-6xl">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mb-4">
+          <Button
+            onClick={() => setLocation("/")}
+            variant="outline"
+            className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 self-start"
+            size="sm"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Exit
+          </Button>
+          <h1 className="text-lg sm:text-2xl font-display font-bold text-primary text-center">
+            🏰 Labyrinth Runner
+          </h1>
+          <div className="flex gap-2 self-end sm:self-auto">
+            {activePiece &&
+              getLegalMoves(
+                activePiece,
+                gameState.pieces,
+                gameState.blockedOrthEdges,
+                gameState.blockedDiagEdges,
+              ).length === 0 && (
+                <Button onClick={handlePass} variant="outline" size="sm">
+                  Pass
+                </Button>
+              )}
+          </div>
+        </div>
+
+        {isBotThinking && (
+          <Card className="mb-4 p-4 bg-primary/10 border-primary/30">
+            <p className="text-center text-primary">🤖 Bot is thinking...</p>
+          </Card>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-4">
+          <Card className="p-2 sm:p-3 bg-card/50">
+            <div className="text-xs sm:text-sm font-bold text-blue-400 mb-1 sm:mb-2">
+              White's Order
+            </div>
+            <div className="flex gap-1 sm:gap-2">
+              {gameState.moveOrderByPlayer.W.map((id, idx) => {
+                const p = gameState.pieces.find((piece) => piece.id === id);
+                return p ? (
+                  <div
+                    key={id}
+                    className={cn(
+                      "text-lg sm:text-xl",
+                      idx === gameState.activeIndexByPlayer.W &&
+                        "ring-2 ring-primary rounded p-0.5",
+                    )}
+                  >
+                    {getPieceSymbol(p.type)}
+                  </div>
+                ) : null;
+              })}
+            </div>
+          </Card>
+
+          <Card className="p-2 sm:p-3 bg-card/50 text-center">
+            <div className="text-base sm:text-lg font-bold text-primary">
+              {currentPlayer === "W" ? "White's Turn" : "Black's Turn"}
+            </div>
+            <div className="text-xs sm:text-sm text-accent">
+              Active: {activePiece ? getPieceSymbol(activePiece.type) : "?"}
+            </div>
+          </Card>
+
+          <Card className="p-2 sm:p-3 bg-card/50">
+            <div className="text-xs sm:text-sm font-bold text-red-400 mb-1 sm:mb-2">
+              Black's Order
+            </div>
+            <div className="flex gap-1 sm:gap-2">
+              {gameState.moveOrderByPlayer.B.map((id, idx) => {
+                const p = gameState.pieces.find((piece) => piece.id === id);
+                return p ? (
+                  <div
+                    key={id}
+                    className={cn(
+                      "text-lg sm:text-xl",
+                      idx === gameState.activeIndexByPlayer.B &&
+                        "ring-2 ring-primary rounded p-0.5",
+                    )}
+                  >
+                    {getPieceSymbol(p.type)}
+                  </div>
+                ) : null;
+              })}
+            </div>
+          </Card>
+        </div>
+
+        <Card className="p-2 sm:p-4 bg-card/50 backdrop-blur-sm border border-border/50">
+          <div className="flex justify-center overflow-x-auto">
+            <div className="inline-block bg-background/30 p-2 sm:p-4 rounded-lg">
+              <div
+                className="grid grid-cols-8 gap-0 border-2 border-primary/50 relative"
+                style={{
+                  gridTemplateRows: "repeat(8, minmax(40px, 56px))",
+                  gridTemplateColumns: "repeat(8, minmax(40px, 56px))",
+                }}
+              >
+                {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
+                  Array.from({ length: 8 }, (_, f) => f).map((file) => {
+                    const square = coordsToSquare(rank, file);
+                    const piece = gameState.pieces.find(
+                      (p) => p.square === square && !p.captured,
+                    );
+                    const isExit =
+                      (square === "e8" && currentPlayer === "W") ||
+                      (square === "e1" && currentPlayer === "B");
+                    const isHighlighted = highlightedMoves.includes(square);
+                    const isActive = piece?.id === activePieceId;
+                    const isMyPiece = piece?.owner === currentPlayer;
+                    const isVisibleEnemy =
+                      piece &&
+                      piece.owner !== currentPlayer &&
+                      gameState.visibleEnemyPieceIds[currentPlayer].has(
+                        piece.id,
+                      );
+                    // Only show runner star for your own pieces
+                    const isRunner =
+                      piece &&
+                      gameState.runnerIdByPlayer[piece.owner] === piece.id &&
+                      piece.owner === currentPlayer;
+
+                    // Check for walls around this square
+                    const hasTopWall =
+                      rank < 7 &&
+                      gameState.blockedOrthEdges.has(
+                        canonicalEdgeKey(
+                          square,
+                          coordsToSquare(rank + 1, file),
+                        ),
+                      );
+                    const hasBottomWall =
+                      rank > 0 &&
+                      gameState.blockedOrthEdges.has(
+                        canonicalEdgeKey(
+                          square,
+                          coordsToSquare(rank - 1, file),
+                        ),
+                      );
+                    const hasLeftWall =
+                      file > 0 &&
+                      gameState.blockedOrthEdges.has(
+                        canonicalEdgeKey(
+                          square,
+                          coordsToSquare(rank, file - 1),
+                        ),
+                      );
+                    const hasRightWall =
+                      file < 7 &&
+                      gameState.blockedOrthEdges.has(
+                        canonicalEdgeKey(
+                          square,
+                          coordsToSquare(rank, file + 1),
+                        ),
+                      );
+
+                    return (
+                      <button
+                        key={square}
+                        className={cn(
+                          "w-10 h-10 sm:w-14 sm:h-14 border border-border/30 flex items-center justify-center text-2xl sm:text-3xl transition-all relative",
+                          (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
+                          isExit && "bg-accent/20 border-accent",
+                          isHighlighted && "bg-primary/20 ring-2 ring-primary",
+                          isActive && "ring-4 ring-yellow-400",
+                          isRunner &&
+                            "after:content-['⭐'] after:absolute after:top-0 after:right-0 after:text-xs",
+                        )}
+                        onClick={() => {
+                          if (isHighlighted) {
+                            handleMove(square);
+                          }
+                        }}
+                      >
+                        {/* Wall overlays - clickable */}
+                        {hasTopWall && (
+                          <div
+                            className="absolute top-0 left-0 right-0 h-1 sm:h-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!gameState.winner && activePiece) {
+                                setSelectedWall({ square, edge: "top" });
+                              }
+                            }}
+                          />
+                        )}
+                        {hasBottomWall && (
+                          <div
+                            className="absolute bottom-0 left-0 right-0 h-1 sm:h-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!gameState.winner && activePiece) {
+                                setSelectedWall({ square, edge: "bottom" });
+                              }
+                            }}
+                          />
+                        )}
+                        {hasLeftWall && (
+                          <div
+                            className="absolute left-0 top-0 bottom-0 w-1 sm:w-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!gameState.winner && activePiece) {
+                                setSelectedWall({ square, edge: "left" });
+                              }
+                            }}
+                          />
+                        )}
+                        {hasRightWall && (
+                          <div
+                            className="absolute right-0 top-0 bottom-0 w-1 sm:w-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!gameState.winner && activePiece) {
+                                setSelectedWall({ square, edge: "right" });
+                              }
+                            }}
+                          />
+                        )}
+
+                        {piece && (isMyPiece || isVisibleEnemy) && (
+                          <span
+                            className={
+                              piece.owner === "W"
+                                ? "text-blue-500"
+                                : "text-red-500"
+                            }
+                          >
+                            {getPieceSymbol(piece.type)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <Dialog open={showPassDevice} onOpenChange={setShowPassDevice}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              🔄 Pass Device
+            </DialogTitle>
+            <DialogDescription className="text-center pt-4 text-lg">
+              Hand the device to the other player
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedWall} onOpenChange={() => setSelectedWall(null)}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-display text-primary">
+              Move Wall
+            </DialogTitle>
+            <DialogDescription className="text-center pt-4">
+              Use arrows to move wall to a border
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-2 pt-4 pb-4">
+            {/* Top arrow */}
+            <Button
+              onClick={() => handleWallMove("top")}
+              className="w-16 h-16 text-2xl"
+              disabled={selectedWall?.edge === "top"}
+              variant={selectedWall?.edge === "top" ? "secondary" : "default"}
+            >
+              ↑
+            </Button>
+            {/* Middle row with left and right arrows */}
+            <div className="flex gap-2">
+              <Button
+                onClick={() => handleWallMove("left")}
+                className="w-16 h-16 text-2xl"
+                disabled={selectedWall?.edge === "left"}
+                variant={
+                  selectedWall?.edge === "left" ? "secondary" : "default"
+                }
+              >
+                ←
+              </Button>
+              <div className="w-16 h-16 flex items-center justify-center border-2 border-primary/30 rounded-md bg-primary/10">
+                <span className="text-primary text-sm">Wall</span>
+              </div>
+              <Button
+                onClick={() => handleWallMove("right")}
+                className="w-16 h-16 text-2xl"
+                disabled={selectedWall?.edge === "right"}
+                variant={
+                  selectedWall?.edge === "right" ? "secondary" : "default"
+                }
+              >
+                →
+              </Button>
+            </div>
+            {/* Bottom arrow */}
+            <Button
+              onClick={() => handleWallMove("bottom")}
+              className="w-16 h-16 text-2xl"
+              disabled={selectedWall?.edge === "bottom"}
+              variant={
+                selectedWall?.edge === "bottom" ? "secondary" : "default"
+              }
+            >
+              ↓
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!gameState.winner} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              🎉 Game Over!
+            </DialogTitle>
+            <DialogDescription className="text-center pt-4 space-y-2">
+              <div className="text-xl font-bold">
+                {gameState.winner === "W" ? "White" : "Black"} Wins!
+              </div>
+              <div>{gameState.winReason}</div>
+              <div className="text-sm text-accent mt-4">
+                White's Runner:{" "}
+                {
+                  gameState.pieces.find(
+                    (p) => p.id === gameState.runnerIdByPlayer.W,
+                  )?.type
+                }
+                <br />
+                Black's Runner:{" "}
+                {
+                  gameState.pieces.find(
+                    (p) => p.id === gameState.runnerIdByPlayer.B,
+                  )?.type
+                }
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <Button onClick={() => setLocation("/")} className="mt-4">
+            Return to Menu
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

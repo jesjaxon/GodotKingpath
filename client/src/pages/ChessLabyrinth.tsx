@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -370,7 +369,7 @@ export default function ChessLabyrinth() {
       setRoomId(data.roomId);
       setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
       setOpponentName(data.opponentName || 'Opponent');
-      
+
       // Start the game automatically
       const initialPieces: Piece[] = [
         { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
@@ -711,7 +710,7 @@ export default function ChessLabyrinth() {
 
     // Check if the new edge would be out of bounds
     const [rank, file] = squareToCoords(selectedWall.square);
-    
+
     // Prevent walls from going off the board edges
     if (newEdge === "top" && rank >= 7) return; // Can't place wall on top of rank 8
     if (newEdge === "bottom" && rank <= 0) return; // Can't place wall on bottom of rank 1
@@ -827,7 +826,7 @@ export default function ChessLabyrinth() {
   if (!gameState || setupPhase !== "done") {
     return (
       <div
-        className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
+        className="min-h-screen w-full flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4 bg-background relative overflow-hidden"
         style={{
           backgroundImage: `url(${generatedBg})`,
           backgroundSize: "cover",
@@ -837,45 +836,50 @@ export default function ChessLabyrinth() {
         <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-4xl">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-2 sm:mb-4 gap-2">
             <Button
               onClick={() => setLocation("/home")}
               variant="outline"
-              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+              size="sm"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 flex-shrink-0"
             >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back
+              <ArrowLeft className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Back</span>
             </Button>
-            <h1 className="text-2xl font-display font-bold text-primary">
+            <h1 className="text-base sm:text-2xl font-display font-bold text-primary text-center">
               🏰 Chess Labyrinth
             </h1>
-            <div className="flex gap-2">
+            <div className="flex gap-1 sm:gap-2 flex-shrink-0">
               <Button
                 onClick={() => setShowTutorial(true)}
                 variant="outline"
-                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+                size="sm"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 text-xs sm:text-sm"
               >
-                Tutorial
+                <span className="hidden sm:inline">Tutorial</span>
+                <span className="sm:hidden">?</span>
               </Button>
               <Button
                 onClick={() => setShowRules(true)}
                 variant="outline"
-                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
+                size="sm"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 text-xs sm:text-sm"
               >
-                Rules
+                <span className="hidden sm:inline">Rules</span>
+                <span className="sm:hidden">📖</span>
               </Button>
             </div>
           </div>
 
-          <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
-            <div className="text-center space-y-4">
-              <h2 className="text-xl font-bold text-primary">
+          <Card className="p-3 sm:p-6 bg-card/50 backdrop-blur-sm border border-border/50">
+            <div className="text-center space-y-2 sm:space-y-4">
+              <h2 className="text-base sm:text-xl font-bold text-primary">
                 {setupPhase === "initial" && "Chess Labyrinth - Setup"}
                 {setupPhase === "white-runner" && "White: Select Your Runner"}
                 {setupPhase === "black-runner" && "Black: Select Your Runner"}
               </h2>
 
-              <div className="text-accent text-sm">
+              <div className="text-accent text-xs sm:text-sm">
                 {setupPhase === "initial" && (
                   <p>Board is ready! Choose your game mode.</p>
                 )}
@@ -888,21 +892,21 @@ export default function ChessLabyrinth() {
               </div>
 
               {setupPhase === "initial" && !isSearchingMatch && (
-                <div className="flex flex-col gap-3 justify-center">
+                <div className="flex flex-col gap-2 sm:gap-3 justify-center">
                   <Button
                     onClick={handleAutoMatch}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 text-sm sm:text-base h-10 sm:h-auto"
                   >
                     🌐 Online Auto Match
                   </Button>
-                  <div className="flex gap-4 justify-center">
+                  <div className="flex gap-2 sm:gap-4 justify-center">
                     <Button
                       onClick={() => {
                         setIsBotMode(true);
                         startSetup();
                       }}
                       variant="outline"
-                      className="border-primary text-primary flex-1"
+                      className="border-primary text-primary flex-1 text-sm sm:text-base h-10 sm:h-auto"
                     >
                       🤖 vs Computer
                     </Button>
@@ -912,7 +916,7 @@ export default function ChessLabyrinth() {
                         startSetup();
                       }}
                       variant="outline"
-                      className="border-primary text-primary flex-1"
+                      className="border-primary text-primary flex-1 text-sm sm:text-base h-10 sm:h-auto"
                     >
                       👥 Local 2P
                     </Button>
@@ -1033,7 +1037,7 @@ export default function ChessLabyrinth() {
 
               <div className="space-y-3">
                 <h3 className="font-bold text-primary text-base">📋 How to Play</h3>
-                
+
                 <div className="pl-4 space-y-3">
                   <div>
                     <p className="font-semibold text-primary">1. Setup Phase</p>
@@ -1310,13 +1314,13 @@ export default function ChessLabyrinth() {
                       <button
                         key={square}
                         className={cn(
-                          "w-10 h-10 sm:w-14 sm:h-14 border border-border/30 flex items-center justify-center text-2xl sm:text-3xl transition-all relative",
+                          "w-8 h-8 sm:w-14 sm:h-14 border border-border/30 flex items-center justify-center text-lg sm:text-3xl transition-all relative",
                           (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
                           isExit && "bg-accent/20 border-accent",
-                          isHighlighted && "bg-primary/20 ring-2 ring-primary",
-                          isActive && "ring-4 ring-yellow-400",
+                          isHighlighted && "bg-primary/20 ring-1 sm:ring-2 ring-primary",
+                          isActive && "ring-2 sm:ring-4 ring-yellow-400",
                           isRunner &&
-                            "after:content-['⭐'] after:absolute after:top-0 after:right-0 after:text-xs",
+                            "after:content-['⭐'] after:absolute after:top-0 after:right-0 after:text-[8px] sm:after:text-xs",
                         )}
                         onClick={() => {
                           if (isHighlighted) {
@@ -1326,7 +1330,7 @@ export default function ChessLabyrinth() {
                       >
                         {hasTopWall && (
                           <div
-                            className="absolute top-0 left-0 right-0 h-1 sm:h-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute top-0 left-0 right-0 h-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1337,7 +1341,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasBottomWall && (
                           <div
-                            className="absolute bottom-0 left-0 right-0 h-1 sm:h-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute bottom-0 left-0 right-0 h-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1348,7 +1352,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasLeftWall && (
                           <div
-                            className="absolute left-0 top-0 bottom-0 w-1 sm:w-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute left-0 top-0 bottom-0 w-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1359,7 +1363,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasRightWall && (
                           <div
-                            className="absolute right-0 top-0 bottom-0 w-1 sm:w-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute right-0 top-0 bottom-0 w-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {

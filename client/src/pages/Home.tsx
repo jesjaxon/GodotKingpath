@@ -565,25 +565,11 @@ export default function Home() {
       <Dialog open={showSettingsDialog} onOpenChange={setShowSettingsDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
           <DialogHeader>
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-2xl font-display text-primary text-center flex-1">
-                Settings
-              </DialogTitle>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  setShowSettingsDialog(false);
-                  setLocation('/home');
-                }}
-                className="text-primary hover:text-primary/80 h-8 w-8"
-                title="Home"
-              >
-                <Crown className="w-5 h-5" />
-              </Button>
-            </div>
+            <DialogTitle className="text-2xl font-display text-primary text-center">
+              Settings
+            </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4"></div>
+          <div className="space-y-4 py-4">
             <div className="space-y-2">
               <label className="text-sm font-medium text-primary">Account</label>
               <Button

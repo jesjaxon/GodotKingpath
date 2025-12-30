@@ -584,7 +584,9 @@ export default function Home() {
                 Manage Account
               </Button>
             </div>
+
             <div className="space-y-2 pt-4">
+              <label className="text-sm font-medium text-primary">Games</label>
               <Button
                 onClick={() => {
                   setShowSettingsDialog(false);
@@ -597,6 +599,7 @@ export default function Home() {
                 Chess Labyrinth
               </Button>
             </div>
+
             <div className="border-t border-primary/20 pt-4 mt-4">
               <p className="text-xs text-white/50 mb-2 uppercase tracking-wide">Dev Tools</p>
               <div className="space-y-2">

@@ -356,8 +356,42 @@ export default function ChessLabyrinth() {
           gameState.activeIndexByPlayer[gameState.turn]
         ];
       setSelectedPiece(activeId);
+
+      // Bot makes move if it's Black's turn and in bot mode
+      if (isBotMode && gameState.turn === "B" && !isOnlineMode) {
+        const timer = setTimeout(() => {
+          makeBotMove();
+        }, 800);
+        return () => clearTimeout(timer);
+      }
     }
-  }, [gameState?.turn, gameState?.activeIndexByPlayer]);
+  }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode]);
+
+  const makeBotMove = () => {
+    if (!gameState || gameState.winner || gameState.turn !== "B") return;
+
+    const activePieceId =
+      gameState.moveOrderByPlayer.B[gameState.activeIndexByPlayer.B];
+    const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
+
+    if (!activePiece || activePiece.captured) return;
+
+    const legalMoves = getLegalMoves(
+      activePiece,
+      gameState.pieces,
+      gameState.blockedOrthEdges,
+      gameState.blockedDiagEdges,
+    );
+
+    if (legalMoves.length === 0) {
+      handlePass();
+      return;
+    }
+
+    // Simple bot: pick a random legal move
+    const randomMove = legalMoves[Math.floor(Math.random() * legalMoves.length)];
+    handleMove(randomMove);
+  };
 
   // WebSocket handlers for online mode
   useEffect(() => {
@@ -1266,10 +1300,13 @@ export default function ChessLabyrinth() {
                     const isHighlighted = highlightedMoves.includes(square);
                     const isActive = piece?.id === activePieceId;
                     const isMyPiece = piece?.owner === currentPlayer;
+                    
+                    // In online mode, show pieces based on player number
+                    const viewingPlayer = isOnlineMode ? myPlayerNumber : currentPlayer;
                     const isVisibleEnemy =
                       piece &&
-                      piece.owner !== currentPlayer &&
-                      gameState.visibleEnemyPieceIds[currentPlayer].has(
+                      piece.owner !== viewingPlayer &&
+                      gameState.visibleEnemyPieceIds[viewingPlayer].has(
                         piece.id,
                       );
                     const isRunner =
@@ -1373,7 +1410,10 @@ export default function ChessLabyrinth() {
                           />
                         )}
 
-                        {piece && (isMyPiece || isVisibleEnemy) && (
+                        {piece && (
+                          // Show piece if: it's our piece OR it's a visible enemy
+                          (piece.owner === (isOnlineMode ? myPlayerNumber : currentPlayer) || isVisibleEnemy)
+                        ) && (
                           <span
                             className={
                               piece.owner === "W"

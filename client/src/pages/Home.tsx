@@ -1034,28 +1034,7 @@ export default function Home() {
             </p>
             
             <p>
-              Not in the literal sense—people still play it, engines still calculate it, grandmasters still memorize it. But the <span className="text-primary font-semibold">soul</span> of chess? That died long ago, suffocated under the weight of opening theory, engine analysis, and the tyranny of perfect play.
-            </p>
-
-            <p>
-              Modern chess isn't a battle of minds anymore. It's a <span className="text-primary font-semibold">memory contest</span>. Who studied the Najdorf better? Who analyzed the Berlin Defense deeper? Who spent more hours with Stockfish? The first 20 moves are pre-programmed. The middle game is a calculation race. The endgame is tablebase territory.
-            </p>
-
-            <p className="italic text-primary">
-              Where is the creativity? Where is the strategy? Where is the triumph of human ingenuity over robotic precision?
-            </p>
-
-            <div className="border-l-4 border-primary pl-4 bg-primary/5 p-4 rounded">
-              <p className="font-semibold text-primary mb-2">Chess has become:</p>
-              <ul className="list-disc list-inside space-y-1">
-                <li>A game of preparation, not adaptation</li>
-                <li>A test of memory, not imagination</li>
-                <li>A battleground where computers reign supreme</li>
-              </ul>
-            </div>
-
-            <p>
-              But what if there was a game that kept the <span className="text-primary font-semibold">tactical depth</span> of chess while destroying the crutch of memorization? What if every game started fresh, with no opening books to lean on? What if <span className="text-primary font-semibold">adaptability</span> and <span className="text-primary font-semibold">strategic vision</span> mattered more than who studied harder?
+              I wanted something fresh that truly challenged my ability to think. Not memorization. Not opening theory. Just pure strategic problem-solving.
             </p>
 
             <p className="text-xl font-bold text-primary text-center py-4">
@@ -1063,33 +1042,15 @@ export default function Home() {
             </p>
 
             <p>
-              King's Path is chess <span className="text-primary font-semibold">reimagined</span>. Every piece matters. Every move is a puzzle. There are no openings to memorize because <span className="text-primary font-semibold">the game is the opening</span>. Your movement changes with each tile you touch. Landing on a knight? You move like a knight. Touch a queen? Suddenly you command the board.
+              Every move is a puzzle. Your movement changes with each piece you land on. Touch a knight? Move like a knight. Land on a queen? Command the board. Hit a king? Reset to standard movement.
             </p>
 
             <p>
-              But land on a king, and you reset—back to the fundamental movement that gives this game its name. It's dynamic. It's unpredictable. It's a <span className="text-primary font-semibold">pure test of strategic thinking</span>.
-            </p>
-
-            <div className="border-l-4 border-primary pl-4 bg-primary/5 p-4 rounded">
-              <p className="font-semibold text-primary mb-2">In King's Path:</p>
-              <ul className="list-disc list-inside space-y-1">
-                <li>The better strategist wins—not the better memorizer</li>
-                <li>Adaptation trumps preparation</li>
-                <li>Creativity is rewarded, not punished</li>
-                <li>Every game is unique, every puzzle fresh</li>
-              </ul>
-            </div>
-
-            <p>
-              No engines have solved it. No databases dictate your moves. No grandmaster can memorize their way to victory. It's just you, the board, and your ability to <span className="text-primary font-semibold">think</span>.
+              No databases. No engines. No memorization. Just you, the board, and your ability to <span className="text-primary font-semibold">think</span>.
             </p>
 
             <p className="text-lg font-semibold text-primary text-center">
-              This is strategy in its purest form.
-            </p>
-
-            <p className="text-center italic">
-              Welcome to King's Path. Where the best strategist wins.
+              Where the best strategist wins.
             </p>
           </div>
           <DialogFooter>

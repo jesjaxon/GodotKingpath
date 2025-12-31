@@ -407,6 +407,7 @@ export default function Home() {
   const [selectedBot, setSelectedBot] = useState<BotProfile | null>(null);
   const [loadingBots, setLoadingBots] = useState(false);
   const [showDevCalendar, setShowDevCalendar] = useState(false);
+  const [showOriginStory, setShowOriginStory] = useState(false);
 
 
   useEffect(() => {
@@ -425,6 +426,13 @@ export default function Home() {
       }
     };
     checkProfile();
+
+    // Show origin story on first visit
+    const hasSeenStory = localStorage.getItem('hasSeenOriginStory');
+    if (!hasSeenStory) {
+      setTimeout(() => setShowOriginStory(true), 1500);
+      localStorage.setItem('hasSeenOriginStory', 'true');
+    }
   }, []);
 
   useEffect(() => {
@@ -495,27 +503,93 @@ export default function Home() {
           />
         </div>
 
-        <div className="pt-8 space-y-6">
+        <div className="pt-8 space-y-4">
+          {/* Game Mode Selection */}
+          <div>
+            <h2 className="text-2xl font-display font-bold text-primary mb-4 text-center">Choose Your Challenge</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card 
+                className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
+                onClick={() => setLocation('/game-mode-4x4')}
+              >
+                <div className="text-center space-y-3">
+                  <div className="text-4xl font-bold text-primary">4x4</div>
+                  <h3 className="text-lg font-bold text-primary">Quick Game</h3>
+                  <p className="text-sm text-accent">Perfect for beginners</p>
+                  <Button className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white">
+                    Play Now
+                  </Button>
+                </div>
+              </Card>
+
+              <Card 
+                className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
+                onClick={() => setLocation('/game-mode-6x6')}
+              >
+                <div className="text-center space-y-3">
+                  <div className="text-4xl font-bold text-primary">6x6</div>
+                  <h3 className="text-lg font-bold text-primary">Medium Game</h3>
+                  <p className="text-sm text-accent">Balanced challenge</p>
+                  <Button className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white">
+                    Play Now
+                  </Button>
+                </div>
+              </Card>
+
+              <Card 
+                className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
+                onClick={() => setLocation('/puzzle')}
+              >
+                <div className="text-center space-y-3">
+                  <div className="text-4xl font-bold text-primary">8x8</div>
+                  <h3 className="text-lg font-bold text-primary">Full Board</h3>
+                  <p className="text-sm text-accent">Ultimate challenge</p>
+                  <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white">
+                    Play Now
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          </div>
+
           {/* Daily Challenges Section */}
           <div>
             <h2 className="text-2xl font-display font-bold text-primary mb-4 text-center">Daily Challenges</h2>
             <DailyChallengesGrid />
           </div>
 
-          {/* Multiplayer Button */}
-          <Button
-            onClick={() => setLocation('/two-player')}
-            className="w-full h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
-          >
-            <Users className="w-6 h-6 mr-3" />
-            <span className="text-lg font-semibold">Multiplayer</span>
-          </Button>
+          {/* Multiplayer and Chess Labyrinth Buttons */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Button
+              onClick={() => setLocation('/two-player')}
+              className="h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
+            >
+              <Users className="w-6 h-6 mr-3" />
+              <span className="text-lg font-semibold">Multiplayer</span>
+            </Button>
+
+            <Button
+              onClick={() => setLocation('/chess-labyrinth')}
+              className="h-16 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
+            >
+              <span className="text-2xl mr-3">🏰</span>
+              <span className="text-lg font-semibold">Chess Labyrinth</span>
+            </Button>
+          </div>
         </div>
 
       </div>
 
       {/* Bottom Navigation */}
       <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-4">
+        <Button
+          onClick={() => setShowOriginStory(true)}
+          variant="outline"
+          className="bg-card/90 backdrop-blur-sm border-primary/30 text-primary hover:bg-card/100"
+        >
+          <Crown className="w-5 h-5 mr-2" />
+          Origin Story
+        </Button>
         <Button
           onClick={() => setShowRulesDialog(true)}
           variant="outline"
@@ -941,6 +1015,91 @@ export default function Home() {
               Set Date
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Origin Story Dialog */}
+      <Dialog open={showOriginStory} onOpenChange={setShowOriginStory}>
+        <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-3xl font-display text-primary text-center flex items-center justify-center gap-3">
+              <Crown className="w-8 h-8" />
+              The Fall of Chess & Rise of King's Path
+              <Crown className="w-8 h-8" />
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4 text-accent leading-relaxed">
+            <p className="text-lg font-semibold text-primary">
+              Chess is dead.
+            </p>
+            
+            <p>
+              Not in the literal sense—people still play it, engines still calculate it, grandmasters still memorize it. But the <span className="text-primary font-semibold">soul</span> of chess? That died long ago, suffocated under the weight of opening theory, engine analysis, and the tyranny of perfect play.
+            </p>
+
+            <p>
+              Modern chess isn't a battle of minds anymore. It's a <span className="text-primary font-semibold">memory contest</span>. Who studied the Najdorf better? Who analyzed the Berlin Defense deeper? Who spent more hours with Stockfish? The first 20 moves are pre-programmed. The middle game is a calculation race. The endgame is tablebase territory.
+            </p>
+
+            <p className="italic text-primary">
+              Where is the creativity? Where is the strategy? Where is the triumph of human ingenuity over robotic precision?
+            </p>
+
+            <div className="border-l-4 border-primary pl-4 bg-primary/5 p-4 rounded">
+              <p className="font-semibold text-primary mb-2">Chess has become:</p>
+              <ul className="list-disc list-inside space-y-1">
+                <li>A game of preparation, not adaptation</li>
+                <li>A test of memory, not imagination</li>
+                <li>A battleground where computers reign supreme</li>
+              </ul>
+            </div>
+
+            <p>
+              But what if there was a game that kept the <span className="text-primary font-semibold">tactical depth</span> of chess while destroying the crutch of memorization? What if every game started fresh, with no opening books to lean on? What if <span className="text-primary font-semibold">adaptability</span> and <span className="text-primary font-semibold">strategic vision</span> mattered more than who studied harder?
+            </p>
+
+            <p className="text-xl font-bold text-primary text-center py-4">
+              Enter King's Path.
+            </p>
+
+            <p>
+              King's Path is chess <span className="text-primary font-semibold">reimagined</span>. Every piece matters. Every move is a puzzle. There are no openings to memorize because <span className="text-primary font-semibold">the game is the opening</span>. Your movement changes with each tile you touch. Landing on a knight? You move like a knight. Touch a queen? Suddenly you command the board.
+            </p>
+
+            <p>
+              But land on a king, and you reset—back to the fundamental movement that gives this game its name. It's dynamic. It's unpredictable. It's a <span className="text-primary font-semibold">pure test of strategic thinking</span>.
+            </p>
+
+            <div className="border-l-4 border-primary pl-4 bg-primary/5 p-4 rounded">
+              <p className="font-semibold text-primary mb-2">In King's Path:</p>
+              <ul className="list-disc list-inside space-y-1">
+                <li>The better strategist wins—not the better memorizer</li>
+                <li>Adaptation trumps preparation</li>
+                <li>Creativity is rewarded, not punished</li>
+                <li>Every game is unique, every puzzle fresh</li>
+              </ul>
+            </div>
+
+            <p>
+              No engines have solved it. No databases dictate your moves. No grandmaster can memorize their way to victory. It's just you, the board, and your ability to <span className="text-primary font-semibold">think</span>.
+            </p>
+
+            <p className="text-lg font-semibold text-primary text-center">
+              This is strategy in its purest form.
+            </p>
+
+            <p className="text-center italic">
+              Welcome to King's Path. Where the best strategist wins.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button 
+              onClick={() => setShowOriginStory(false)}
+              className="w-full bg-gradient-to-r from-primary to-yellow-500 hover:from-yellow-600 hover:to-primary text-white text-lg py-6"
+            >
+              Begin Your Journey
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

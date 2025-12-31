@@ -1159,14 +1159,26 @@ export default function ChessLabyrinth() {
                       onClick={() => {
                         setIsBotMode(false);
                         startSetup(true);
-                        advanceSetupPhase();
                       }}
                       className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white flex-1"
                     >
-                      🏃 Runner Mode
+                      🏃 Runner Mode (2P)
                     </Button>
                   </div>
-                  <div className="flex gap-4 justify-center">
+                  <div className="flex gap-3 justify-center">
+                    <Button
+                      onClick={() => {
+                        setIsBotMode(true);
+                        setIsRunnerMode(true);
+                        startSetup(true);
+                      }}
+                      variant="outline"
+                      className="border-orange-500 text-orange-500 hover:bg-orange-500/10 flex-1"
+                    >
+                      🤖 Runner vs Bot
+                    </Button>
+                  </div>
+                  <div className="flex gap-3 justify-center">
                     <Button
                       onClick={() => {
                         setIsBotMode(true);
@@ -1175,7 +1187,7 @@ export default function ChessLabyrinth() {
                       variant="outline"
                       className="border-primary text-primary flex-1"
                     >
-                      🤖 vs Computer
+                      🤖 Classic vs Bot
                     </Button>
                     <Button
                       onClick={() => {
@@ -1185,7 +1197,7 @@ export default function ChessLabyrinth() {
                       variant="outline"
                       className="border-primary text-primary flex-1"
                     >
-                      👥 Local 2P
+                      👥 Classic 2P
                     </Button>
                   </div>
                 </div>

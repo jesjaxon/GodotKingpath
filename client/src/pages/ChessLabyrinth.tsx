@@ -1225,7 +1225,7 @@ export default function ChessLabyrinth() {
     >
       <div className="absolute inset-0 bg-background/90 pointer-events-none" />
 
-      <div className="relative z-10 w-full max-w-5xl flex flex-col h-full">
+      <div className="relative z-10 w-full max-w-7xl flex flex-col h-full">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
           <Button
@@ -1263,242 +1263,226 @@ export default function ChessLabyrinth() {
           </div>
         </div>
 
-        {/* Player Status Cards - Stacked on mobile */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3 sm:mb-4">
-          {/* White Player */}
-          <Card className="p-2 sm:p-3 bg-gradient-to-br from-blue-500/15 to-blue-600/8 backdrop-blur-sm border border-blue-400/20 shadow-lg">
-            <div className="flex items-center justify-between mb-1 sm:mb-2">
-              <div className="text-xs sm:text-sm font-semibold text-blue-200 tracking-wide">
-                {isOnlineMode ? (myPlayerNumber === 'W' ? playerName : opponentName) : "WHITE"}
-              </div>
-              {gameState.turn === "W" && (
-                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-primary rounded-full animate-pulse shadow-md shadow-primary/40" />
-              )}
-            </div>
-            <div className="flex gap-1 sm:gap-2 flex-wrap">
-              {gameState.moveOrderByPlayer.W.map((id, idx) => {
-                const p = gameState.pieces.find((piece) => piece.id === id);
-                return p ? (
-                  <div
-                    key={id}
-                    className={cn(
-                      "text-xl sm:text-2xl transition-all duration-200",
-                      idx === gameState.activeIndexByPlayer.W &&
-                        "ring-2 ring-primary rounded-md p-0.5 sm:p-1 bg-primary/15 scale-105 sm:scale-110 shadow-md shadow-primary/30",
-                    )}
-                  >
-                    {getPieceSymbol(p.type)}
-                  </div>
-                ) : null;
-              })}
-            </div>
-          </Card>
-
-          {/* Turn Indicator */}
-          <Card className="p-2 sm:p-3 bg-gradient-to-br from-primary/20 to-primary/8 backdrop-blur-sm border border-primary/30 shadow-lg">
-            <div className="text-center">
-              <div className="text-base sm:text-xl font-display font-semibold text-primary mb-1">
-                {currentPlayer === "W" ? "⚪ White's Turn" : "⚫ Black's Turn"}
-              </div>
-              <div className="text-xs sm:text-sm text-accent font-medium">
-                Active: {activePiece ? getPieceSymbol(activePiece.type) : "?"}
-              </div>
-              {isBotThinking && (
-                <div className="mt-1.5 sm:mt-2 flex items-center justify-center gap-1.5 sm:gap-2 text-primary/80">
-                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                  <span className="text-xs font-medium">Thinking...</span>
+        {/* Player Status Cards & Game Area */}
+        <div className="flex flex-col lg:flex-row gap-3 w-full flex-1">
+          {/* Left Sidebar - White Player */}
+          <div className="lg:w-48 flex-shrink-0">
+            <div className="bg-gradient-to-br from-blue-500/10 to-blue-600/5 backdrop-blur-sm border border-blue-400/20 rounded-lg p-2 sm:p-3">
+              <div className="flex lg:flex-col items-center lg:items-start gap-2 mb-2">
+                <div className="text-xs sm:text-sm font-semibold text-blue-200 flex-1 lg:flex-none">
+                  {isOnlineMode ? (myPlayerNumber === 'W' ? playerName : opponentName) : "WHITE"}
                 </div>
-              )}
-            </div>
-          </Card>
-
-          {/* Black Player */}
-          <Card className="p-2 sm:p-3 bg-gradient-to-br from-red-500/15 to-red-600/8 backdrop-blur-sm border border-red-400/20 shadow-lg">
-            <div className="flex items-center justify-between mb-1 sm:mb-2">
-              <div className="text-xs sm:text-sm font-semibold text-red-200 tracking-wide">
-                {isOnlineMode ? (myPlayerNumber === 'B' ? playerName : opponentName) : "BLACK"}
-              </div>
-              {gameState.turn === "B" && (
-                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-primary rounded-full animate-pulse shadow-md shadow-primary/40" />
-              )}
-            </div>
-            <div className="flex gap-1 sm:gap-2 flex-wrap">
-              {gameState.moveOrderByPlayer.B.map((id, idx) => {
-                const p = gameState.pieces.find((piece) => piece.id === id);
-                return p ? (
-                  <div
-                    key={id}
-                    className={cn(
-                      "text-xl sm:text-2xl transition-all duration-200",
-                      idx === gameState.activeIndexByPlayer.B &&
-                        "ring-2 ring-primary rounded-md p-0.5 sm:p-1 bg-primary/15 scale-105 sm:scale-110 shadow-md shadow-primary/30",
-                    )}
-                  >
-                    {getPieceSymbol(p.type)}
-                  </div>
-                ) : null;
-              })}
-            </div>
-          </Card>
-        </div>
-
-        {/* Game Board */}
-        <Card className="p-3 sm:p-6 bg-card/60 backdrop-blur-md border-2 border-primary/40 shadow-2xl flex-1 flex items-center justify-center">
-          <div className="flex justify-center overflow-x-auto w-full">
-            <div className="inline-block bg-gradient-to-br from-background/50 to-background/30 p-3 sm:p-4 rounded-xl border border-primary/20 shadow-inner">
-              <div
-                className="grid grid-cols-8 gap-0 border-4 border-primary/60 relative rounded-lg overflow-hidden shadow-2xl"
-                style={{
-                  gridTemplateRows: "repeat(8, minmax(44px, 60px))",
-                  gridTemplateColumns: "repeat(8, minmax(44px, 60px))",
-                }}
-              >
-                {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
-                  Array.from({ length: 8 }, (_, f) => f).map((file) => {
-                    const square = coordsToSquare(rank, file);
-                    const piece = gameState.pieces.find(
-                      (p) => p.square === square && !p.captured,
-                    );
-                    const isExit =
-                      (square === "e8" && currentPlayer === "W") ||
-                      (square === "e1" && currentPlayer === "B");
-                    const isHighlighted = highlightedMoves.includes(square);
-                    const isActive = piece?.id === activePieceId;
-                    const isMyPiece = piece?.owner === currentPlayer;
-                    const isVisibleEnemy =
-                      piece &&
-                      piece.owner !== currentPlayer &&
-                      gameState.visibleEnemyPieceIds[currentPlayer].has(
-                        piece.id,
-                      );
-                    const isRunner =
-                      piece &&
-                      gameState.runnerIdByPlayer[piece.owner] === piece.id &&
-                      piece.owner === currentPlayer;
-
-                    const hasTopWall =
-                      rank < 7 &&
-                      gameState.blockedOrthEdges.has(
-                        canonicalEdgeKey(
-                          square,
-                          coordsToSquare(rank + 1, file),
-                        ),
-                      );
-                    const hasBottomWall =
-                      rank > 0 &&
-                      gameState.blockedOrthEdges.has(
-                        canonicalEdgeKey(
-                          square,
-                          coordsToSquare(rank - 1, file),
-                        ),
-                      );
-                    const hasLeftWall =
-                      file > 0 &&
-                      gameState.blockedOrthEdges.has(
-                        canonicalEdgeKey(
-                          square,
-                          coordsToSquare(rank, file - 1),
-                        ),
-                      );
-                    const hasRightWall =
-                      file < 7 &&
-                      gameState.blockedOrthEdges.has(
-                        canonicalEdgeKey(
-                          square,
-                          coordsToSquare(rank, file + 1),
-                        ),
-                      );
-
-                    return (
-                      <button
-                        key={square}
-                        className={cn(
-                          "w-11 h-11 sm:w-[60px] sm:h-[60px] flex items-center justify-center text-3xl sm:text-4xl transition-all duration-200 relative",
-                          (rank + file) % 2 === 0 
-                            ? "bg-gradient-to-br from-slate-700/90 to-slate-800/90" 
-                            : "bg-gradient-to-br from-slate-800/90 to-slate-900/90",
-                          isExit && "bg-gradient-to-br from-green-600/30 to-green-700/20 shadow-[inset_0_0_15px_rgba(34,197,94,0.25)]",
-                          isHighlighted && "ring-2 sm:ring-3 ring-accent/80 shadow-md shadow-accent/30 bg-gradient-to-br from-accent/20 to-accent/15 scale-105 z-20",
-                          isActive && "ring-2 sm:ring-3 ring-primary/80 shadow-lg shadow-primary/40 bg-gradient-to-br from-primary/25 to-primary/20 scale-105 sm:scale-110 z-30",
-                          isRunner &&
-                            "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-xs sm:after:text-sm",
-                          !isHighlighted && !isActive && "hover:scale-105 hover:z-10"
-                        )}
-                        onClick={() => {
-                          if (isHighlighted) {
-                            handleMove(square);
-                          }
-                        }}
-                      >
-                        {/* Softer Walls */}
-                        {hasTopWall && (
-                          <div
-                            className="absolute top-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!gameState.winner && activePiece) {
-                                setSelectedWall({ square, edge: "top" });
-                              }
-                            }}
-                          />
-                        )}
-                        {hasBottomWall && (
-                          <div
-                            className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!gameState.winner && activePiece) {
-                                setSelectedWall({ square, edge: "bottom" });
-                              }
-                            }}
-                          />
-                        )}
-                        {hasLeftWall && (
-                          <div
-                            className="absolute left-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!gameState.winner && activePiece) {
-                                setSelectedWall({ square, edge: "left" });
-                              }
-                            }}
-                          />
-                        )}
-                        {hasRightWall && (
-                          <div
-                            className="absolute right-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!gameState.winner && activePiece) {
-                                setSelectedWall({ square, edge: "right" });
-                              }
-                            }}
-                          />
-                        )}
-
-                        {piece && (isMyPiece || isVisibleEnemy) && (
-                          <span
-                            className={cn(
-                              "drop-shadow-2xl transition-all duration-200",
-                              piece.owner === "W"
-                                ? "text-blue-400"
-                                : "text-red-400",
-                              isActive && "scale-110"
-                            )}
-                          >
-                            {getPieceSymbol(piece.type)}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  }),
+                {gameState.turn === "W" && (
+                  <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 bg-primary rounded-full animate-pulse" />
                 )}
+              </div>
+              <div className="flex lg:flex-col gap-1.5 flex-wrap">
+                {gameState.moveOrderByPlayer.W.map((id, idx) => {
+                  const p = gameState.pieces.find((piece) => piece.id === id);
+                  return p ? (
+                    <div
+                      key={id}
+                      className={cn(
+                        "text-2xl sm:text-3xl transition-all duration-200 text-blue-300",
+                        idx === gameState.activeIndexByPlayer.W &&
+                          "ring-2 ring-primary rounded p-1 bg-primary/15 scale-110",
+                      )}
+                    >
+                      {getPieceSymbol(p.type)}
+                    </div>
+                  ) : null;
+                })}
               </div>
             </div>
           </div>
-        </Card>
+
+          {/* Game Board */}
+          <Card className="p-3 sm:p-6 bg-card/60 backdrop-blur-md border-2 border-primary/40 shadow-2xl flex-1 flex items-center justify-center">
+            <div className="flex justify-center overflow-x-auto w-full">
+              <div className="inline-block bg-gradient-to-br from-background/50 to-background/30 p-3 sm:p-4 rounded-xl border border-primary/20 shadow-inner">
+                <div
+                  className="grid grid-cols-8 gap-0 border-4 border-primary/60 relative rounded-lg overflow-hidden shadow-2xl"
+                  style={{
+                    gridTemplateRows: "repeat(8, minmax(44px, 60px))",
+                    gridTemplateColumns: "repeat(8, minmax(44px, 60px))",
+                  }}
+                >
+                  {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
+                    Array.from({ length: 8 }, (_, f) => f).map((file) => {
+                      const square = coordsToSquare(rank, file);
+                      const piece = gameState.pieces.find(
+                        (p) => p.square === square && !p.captured,
+                      );
+                      const isExit =
+                        (square === "e8" && currentPlayer === "W") ||
+                        (square === "e1" && currentPlayer === "B");
+                      const isHighlighted = highlightedMoves.includes(square);
+                      const isActive = piece?.id === activePieceId;
+                      const isMyPiece = piece?.owner === currentPlayer;
+                      const isVisibleEnemy =
+                        piece &&
+                        piece.owner !== currentPlayer &&
+                        gameState.visibleEnemyPieceIds[currentPlayer].has(
+                          piece.id,
+                        );
+                      const isRunner =
+                        piece &&
+                        gameState.runnerIdByPlayer[piece.owner] === piece.id &&
+                        piece.owner === currentPlayer;
+
+                      const hasTopWall =
+                        rank < 7 &&
+                        gameState.blockedOrthEdges.has(
+                          canonicalEdgeKey(
+                            square,
+                            coordsToSquare(rank + 1, file),
+                          ),
+                        );
+                      const hasBottomWall =
+                        rank > 0 &&
+                        gameState.blockedOrthEdges.has(
+                          canonicalEdgeKey(
+                            square,
+                            coordsToSquare(rank - 1, file),
+                          ),
+                        );
+                      const hasLeftWall =
+                        file > 0 &&
+                        gameState.blockedOrthEdges.has(
+                          canonicalEdgeKey(
+                            square,
+                            coordsToSquare(rank, file - 1),
+                          ),
+                        );
+                      const hasRightWall =
+                        file < 7 &&
+                        gameState.blockedOrthEdges.has(
+                          canonicalEdgeKey(
+                            square,
+                            coordsToSquare(rank, file + 1),
+                          ),
+                        );
+
+                      return (
+                        <button
+                          key={square}
+                          className={cn(
+                            "w-11 h-11 sm:w-[60px] sm:h-[60px] flex items-center justify-center text-3xl sm:text-4xl transition-all duration-200 relative",
+                            (rank + file) % 2 === 0 
+                              ? "bg-gradient-to-br from-slate-700/90 to-slate-800/90" 
+                              : "bg-gradient-to-br from-slate-800/90 to-slate-900/90",
+                            isExit && "bg-gradient-to-br from-green-600/30 to-green-700/20 shadow-[inset_0_0_15px_rgba(34,197,94,0.25)]",
+                            isHighlighted && "ring-2 sm:ring-3 ring-accent/80 shadow-md shadow-accent/30 bg-gradient-to-br from-accent/20 to-accent/15 scale-105 z-20",
+                            isActive && "ring-2 sm:ring-3 ring-primary/80 shadow-lg shadow-primary/40 bg-gradient-to-br from-primary/25 to-primary/20 scale-105 sm:scale-110 z-30",
+                            isRunner &&
+                              "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-xs sm:after:text-sm",
+                            !isHighlighted && !isActive && "hover:scale-105 hover:z-10"
+                          )}
+                          onClick={() => {
+                            if (isHighlighted) {
+                              handleMove(square);
+                            }
+                          }}
+                        >
+                          {/* Softer Walls */}
+                          {hasTopWall && (
+                            <div
+                              className="absolute top-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!gameState.winner && activePiece) {
+                                  setSelectedWall({ square, edge: "top" });
+                                }
+                              }}
+                            />
+                          )}
+                          {hasBottomWall && (
+                            <div
+                              className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!gameState.winner && activePiece) {
+                                  setSelectedWall({ square, edge: "bottom" });
+                                }
+                              }}
+                            />
+                          )}
+                          {hasLeftWall && (
+                            <div
+                              className="absolute left-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!gameState.winner && activePiece) {
+                                  setSelectedWall({ square, edge: "left" });
+                                }
+                              }}
+                            />
+                          )}
+                          {hasRightWall && (
+                            <div
+                              className="absolute right-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!gameState.winner && activePiece) {
+                                  setSelectedWall({ square, edge: "right" });
+                                }
+                              }}
+                            />
+                          )}
+
+                          {piece && (isMyPiece || isVisibleEnemy) && (
+                            <span
+                              className={cn(
+                                "drop-shadow-2xl transition-all duration-200",
+                                piece.owner === "W"
+                                  ? "text-blue-400"
+                                  : "text-red-400",
+                                isActive && "scale-110"
+                              )}
+                            >
+                              {getPieceSymbol(piece.type)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    }),
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* Right Sidebar - Black Player */}
+          <div className="lg:w-48 flex-shrink-0">
+            <div className="bg-gradient-to-br from-red-500/10 to-red-600/5 backdrop-blur-sm border border-red-400/20 rounded-lg p-2 sm:p-3">
+              <div className="flex lg:flex-col items-center lg:items-start gap-2 mb-2">
+                <div className="text-xs sm:text-sm font-semibold text-red-200 flex-1 lg:flex-none">
+                  {isOnlineMode ? (myPlayerNumber === 'B' ? playerName : opponentName) : "BLACK"}
+                </div>
+                {gameState.turn === "B" && (
+                  <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 bg-primary rounded-full animate-pulse" />
+                )}
+              </div>
+              <div className="flex lg:flex-col gap-1.5 flex-wrap">
+                {gameState.moveOrderByPlayer.B.map((id, idx) => {
+                  const p = gameState.pieces.find((piece) => piece.id === id);
+                  return p ? (
+                    <div
+                      key={id}
+                      className={cn(
+                        "text-2xl sm:text-3xl transition-all duration-200 text-red-300",
+                        idx === gameState.activeIndexByPlayer.B &&
+                          "ring-2 ring-primary rounded p-1 bg-primary/15 scale-110",
+                      )}
+                    >
+                      {getPieceSymbol(p.type)}
+                    </div>
+                  ) : null;
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <Dialog open={showPassDevice} onOpenChange={setShowPassDevice}>

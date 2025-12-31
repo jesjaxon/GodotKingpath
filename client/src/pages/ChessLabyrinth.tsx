@@ -410,6 +410,7 @@ export default function ChessLabyrinth() {
   const [playerName, setPlayerName] = useState('You');
   const [isRunnerMode, setIsRunnerMode] = useState(false);
   const [pieceMoveThisTurn, setPieceMoveThisTurn] = useState(false);
+  const [showWallMoveDialog, setShowWallMoveDialog] = useState(false);
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner && !showPassDevice) {
@@ -738,9 +739,6 @@ export default function ChessLabyrinth() {
     // In online mode, only allow moves when it's your turn
     if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
 
-    // In Runner mode, prevent multiple piece moves per turn for White
-    if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) return;
-
     const piece = gameState.pieces.find((p) => p.id === selectedPiece);
     if (!piece || piece.captured || piece.owner !== gameState.turn) return;
 
@@ -855,6 +853,9 @@ export default function ChessLabyrinth() {
     // Mark that piece was moved this turn (for Runner mode White)
     if (isRunnerMode && gameState.turn === "W") {
       setPieceMoveThisTurn(true);
+      // Show dialog asking if they want to move a wall
+      setShowWallMoveDialog(true);
+      return; // Don't pass device yet
     }
 
     // Sync to opponent in online mode
@@ -949,6 +950,7 @@ export default function ChessLabyrinth() {
     setHighlightedMoves([]);
     setSelectedWall(null);
     setPieceMoveThisTurn(false); // Reset for next turn
+    setShowWallMoveDialog(false); // Close the dialog
 
     // Sync to opponent in online mode
     if (isOnlineMode && roomId) {
@@ -1003,7 +1005,37 @@ export default function ChessLabyrinth() {
     setTimeout(() => setShowPassDevice(false), 1500);
   }, [gameState, selectedPiece]);
 
+  const handleSkipWallMove = () => {
+    if (!gameState) return;
+
+    setShowWallMoveDialog(false);
+    setPieceMoveThisTurn(false);
+
+    // Switch to Black's turn
+    const newTurn: Owner = "B";
+    const newActiveIndex = { W: 0, B: 0 };
+
+    const newState: GameState = {
+      ...gameState,
+      turn: newTurn,
+      activeIndexByPlayer: newActiveIndex,
+    };
+
+    setGameState(newState);
+
+    if (!isBotMode && !isOnlineMode) {
+      setShowPassDevice(true);
+      setTimeout(() => setShowPassDevice(false), 1500);
+    }
+  };
+
   useEffect(() => {
+    // Don't show highlighted moves if we're in wall move mode (Runner mode White after piece move)
+    if (isRunnerMode && gameState?.turn === "W" && pieceMoveThisTurn) {
+      setHighlightedMoves([]);
+      return;
+    }
+
     if (gameState && selectedPiece && !selectedWall && !gameState.winner) {
       const piece = gameState.pieces.find((p) => p.id === selectedPiece);
       if (piece && !piece.captured) {
@@ -1020,7 +1052,7 @@ export default function ChessLabyrinth() {
     } else {
       setHighlightedMoves([]);
     }
-  }, [selectedPiece, gameState, selectedWall]);
+  }, [selectedPiece, gameState, selectedWall, isRunnerMode, pieceMoveThisTurn]);
 
   useEffect(() => {
     // Bot makes move if it's Black's turn and in bot mode
@@ -1581,15 +1613,6 @@ export default function ChessLabyrinth() {
             >
               <span className="text-base sm:text-sm">?</span>
             </Button>
-            {((activePiece && selectedPiece) || (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn)) && (
-                <Button
-                  onClick={handlePass}
-                  variant="outline"
-                  className="border-accent text-accent hover:bg-accent/10"
-                >
-                  Pass
-                </Button>
-              )}
           </div>
         </div>
 
@@ -1953,6 +1976,34 @@ export default function ChessLabyrinth() {
           <Button onClick={() => setLocation("/home")} className="mt-4">
             Return to Menu
           </Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showWallMoveDialog} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-display text-primary">
+              🧱 Move a Wall?
+            </DialogTitle>
+            <DialogDescription className="text-center pt-4 text-base">
+              Your runner has moved. Would you like to move a wall?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-3 pt-4">
+            <Button
+              onClick={() => setShowWallMoveDialog(false)}
+              className="flex-1 bg-primary text-primary-foreground"
+            >
+              Yes, Move Wall
+            </Button>
+            <Button
+              onClick={handleSkipWallMove}
+              variant="outline"
+              className="flex-1 border-primary text-primary"
+            >
+              No, End Turn
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

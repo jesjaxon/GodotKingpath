@@ -1298,13 +1298,16 @@ export default function ChessLabyrinth() {
 
           {/* Game Board */}
           <Card className="p-3 sm:p-6 bg-card/60 backdrop-blur-md border-2 border-primary/40 shadow-2xl flex-1 flex items-center justify-center">
-            <div className="flex justify-center overflow-x-auto w-full">
-              <div className="inline-block bg-gradient-to-br from-background/50 to-background/30 p-3 sm:p-4 rounded-xl border border-primary/20 shadow-inner">
+            <div className="flex justify-center w-full h-full items-center">
+              <div className="inline-block bg-gradient-to-br from-background/50 to-background/30 p-2 sm:p-3 rounded-xl border border-primary/20 shadow-inner">
                 <div
                   className="grid grid-cols-8 gap-0 border-4 border-primary/60 relative rounded-lg overflow-hidden shadow-2xl"
                   style={{
-                    gridTemplateRows: "repeat(8, minmax(44px, 60px))",
-                    gridTemplateColumns: "repeat(8, minmax(44px, 60px))",
+                    width: 'min(85vw, 85vh, 600px)',
+                    height: 'min(85vw, 85vh, 600px)',
+                    aspectRatio: '1/1',
+                    gridTemplateRows: "repeat(8, 1fr)",
+                    gridTemplateColumns: "repeat(8, 1fr)",
                   }}
                 >
                   {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
@@ -1367,7 +1370,7 @@ export default function ChessLabyrinth() {
                         <button
                           key={square}
                           className={cn(
-                            "w-11 h-11 sm:w-[60px] sm:h-[60px] flex items-center justify-center text-3xl sm:text-4xl transition-all duration-200 relative",
+                            "w-full h-full flex items-center justify-center transition-all duration-200 relative",
                             (rank + file) % 2 === 0 
                               ? "bg-gradient-to-br from-slate-700/90 to-slate-800/90" 
                               : "bg-gradient-to-br from-slate-800/90 to-slate-900/90",
@@ -1375,9 +1378,12 @@ export default function ChessLabyrinth() {
                             isHighlighted && "ring-2 sm:ring-3 ring-accent/80 shadow-md shadow-accent/30 bg-gradient-to-br from-accent/20 to-accent/15 scale-105 z-20",
                             isActive && "ring-2 sm:ring-3 ring-primary/80 shadow-lg shadow-primary/40 bg-gradient-to-br from-primary/25 to-primary/20 scale-105 sm:scale-110 z-30",
                             isRunner &&
-                              "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-xs sm:after:text-sm",
+                              "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-[0.5em]",
                             !isHighlighted && !isActive && "hover:scale-105 hover:z-10"
                           )}
+                          style={{
+                            fontSize: 'min(7vw, 7vh, 3rem)'
+                          }}
                           onClick={() => {
                             if (isHighlighted) {
                               handleMove(square);
@@ -1387,7 +1393,8 @@ export default function ChessLabyrinth() {
                           {/* Softer Walls */}
                           {hasTopWall && (
                             <div
-                              className="absolute top-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
+                              className="absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && activePiece) {
@@ -1398,7 +1405,8 @@ export default function ChessLabyrinth() {
                           )}
                           {hasBottomWall && (
                             <div
-                              className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
+                              className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && activePiece) {
@@ -1409,7 +1417,8 @@ export default function ChessLabyrinth() {
                           )}
                           {hasLeftWall && (
                             <div
-                              className="absolute left-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
+                              className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && activePiece) {
@@ -1420,7 +1429,8 @@ export default function ChessLabyrinth() {
                           )}
                           {hasRightWall && (
                             <div
-                              className="absolute right-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
+                              className="absolute right-0 top-0 bottom-0 bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && activePiece) {
@@ -1439,6 +1449,9 @@ export default function ChessLabyrinth() {
                                   : "text-red-400",
                                 isActive && "scale-110"
                               )}
+                              style={{
+                                fontSize: 'inherit'
+                              }}
                             >
                               {getPieceSymbol(piece.type)}
                             </span>

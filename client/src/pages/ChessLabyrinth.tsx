@@ -825,9 +825,18 @@ export default function ChessLabyrinth() {
 
   useEffect(() => {
     // Bot makes move if it's Black's turn and in bot mode
-    if (isBotMode && gameState?.turn === "B" && !isOnlineMode) {
+    if (!gameState || gameState.winner || !isBotMode || isOnlineMode) {
+      return;
+    }
+
+    if (gameState.turn === "B") {
       setIsBotThinking(true);
       const timer = setTimeout(() => {
+        if (!gameState) {
+          setIsBotThinking(false);
+          return;
+        }
+
         const activePieceId =
           gameState.moveOrderByPlayer.B[gameState.activeIndexByPlayer.B];
         const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
@@ -891,7 +900,7 @@ export default function ChessLabyrinth() {
         setIsBotThinking(false);
       };
     }
-  }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode]);
+  }, [gameState, isBotMode, isOnlineMode, handleMove, handlePass]);
 
 
   if (!gameState || setupPhase !== "done") {

@@ -1366,23 +1366,28 @@ export default function ChessLabyrinth() {
                           ),
                         );
 
+                      const tileSize = typeof window !== 'undefined' && window.innerWidth < 640
+                        ? 'min(10vw, 10vh, 48px)'
+                        : 'min(8vw, 8vh, 72px)';
+
                       return (
                         <button
-                          key={square}
+                          key={`${rank}-${file}`}
                           className={cn(
-                            "w-full h-full flex items-center justify-center transition-all duration-200 relative",
-                            (rank + file) % 2 === 0 
-                              ? "bg-gradient-to-br from-slate-700/90 to-slate-800/90" 
-                              : "bg-gradient-to-br from-slate-800/90 to-slate-900/90",
-                            isExit && "bg-gradient-to-br from-green-600/30 to-green-700/20 shadow-[inset_0_0_15px_rgba(34,197,94,0.25)]",
-                            isHighlighted && "ring-2 sm:ring-3 ring-accent/80 shadow-md shadow-accent/30 bg-gradient-to-br from-accent/20 to-accent/15 scale-105 z-20",
-                            isActive && "ring-2 sm:ring-3 ring-primary/80 shadow-lg shadow-primary/40 bg-gradient-to-br from-primary/25 to-primary/20 scale-105 sm:scale-110 z-30",
-                            isRunner &&
-                              "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-[0.5em]",
-                            !isHighlighted && !isActive && "hover:scale-105 hover:z-10"
+                            "rounded-md flex items-center justify-center relative overflow-hidden transition-all duration-200 border-2",
+                            (rank + file) % 2 === 0
+                              ? "bg-card border-border/30"
+                              : "bg-card/80 border-border/20",
+                            isExit && "bg-primary/10 border-primary/30 shadow-[0_0_15px_rgba(234,179,8,0.1)]",
+                            isHighlighted && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105 ring-2 ring-accent",
+                            isActive && "bg-primary border-primary shadow-[0_0_20px_rgba(234,179,8,0.4)] z-10 scale-110 ring-2 ring-background",
+                            isRunner && "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-[0.5em]",
+                            !isHighlighted && !isActive && "opacity-80"
                           )}
                           style={{
-                            fontSize: 'min(7vw, 7vh, 3rem)'
+                            width: tileSize,
+                            height: tileSize,
+                            fontSize: `calc(${tileSize} * 0.4)`
                           }}
                           onClick={() => {
                             if (isHighlighted) {
@@ -1390,7 +1395,12 @@ export default function ChessLabyrinth() {
                             }
                           }}
                         >
-                          {/* Softer Walls */}
+                           {/* Valid Move Indicator */}
+                          {isHighlighted && !isActive && (
+                            <div className="absolute top-1 left-1 w-1.5 h-1.5 bg-accent rounded-full animate-pulse z-50" />
+                          )}
+
+                          {/* Walls */}
                           {hasTopWall && (
                             <div
                               className="absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"

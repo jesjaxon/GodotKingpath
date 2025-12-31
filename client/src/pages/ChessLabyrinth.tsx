@@ -1266,25 +1266,25 @@ export default function ChessLabyrinth() {
         {/* Player Status Cards - Stacked on mobile */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3 sm:mb-4">
           {/* White Player */}
-          <Card className="p-3 bg-gradient-to-br from-blue-500/20 to-blue-600/10 backdrop-blur-sm border border-blue-400/30 shadow-xl">
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-sm font-bold text-blue-300 tracking-wide">
+          <Card className="p-2 sm:p-3 bg-gradient-to-br from-blue-500/15 to-blue-600/8 backdrop-blur-sm border border-blue-400/20 shadow-lg">
+            <div className="flex items-center justify-between mb-1 sm:mb-2">
+              <div className="text-xs sm:text-sm font-semibold text-blue-200 tracking-wide">
                 {isOnlineMode ? (myPlayerNumber === 'W' ? playerName : opponentName) : "WHITE"}
               </div>
               {gameState.turn === "W" && (
-                <div className="w-3 h-3 bg-primary rounded-full animate-pulse shadow-lg shadow-primary/50" />
+                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-primary rounded-full animate-pulse shadow-md shadow-primary/40" />
               )}
             </div>
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-1 sm:gap-2 flex-wrap">
               {gameState.moveOrderByPlayer.W.map((id, idx) => {
                 const p = gameState.pieces.find((piece) => piece.id === id);
                 return p ? (
                   <div
                     key={id}
                     className={cn(
-                      "text-2xl transition-all duration-200",
+                      "text-xl sm:text-2xl transition-all duration-200",
                       idx === gameState.activeIndexByPlayer.W &&
-                        "ring-3 ring-primary rounded-lg p-1 bg-primary/20 scale-110 shadow-lg shadow-primary/50",
+                        "ring-2 ring-primary rounded-md p-0.5 sm:p-1 bg-primary/15 scale-105 sm:scale-110 shadow-md shadow-primary/30",
                     )}
                   >
                     {getPieceSymbol(p.type)}
@@ -1295,45 +1295,45 @@ export default function ChessLabyrinth() {
           </Card>
 
           {/* Turn Indicator */}
-          <Card className="p-3 bg-gradient-to-br from-primary/30 to-primary/10 backdrop-blur-sm border-2 border-primary/50 shadow-2xl">
+          <Card className="p-2 sm:p-3 bg-gradient-to-br from-primary/20 to-primary/8 backdrop-blur-sm border border-primary/30 shadow-lg">
             <div className="text-center">
-              <div className="text-lg sm:text-xl font-display font-bold text-primary mb-1 drop-shadow-md">
+              <div className="text-base sm:text-xl font-display font-semibold text-primary mb-1">
                 {currentPlayer === "W" ? "⚪ White's Turn" : "⚫ Black's Turn"}
               </div>
-              <div className="text-sm text-accent font-semibold">
+              <div className="text-xs sm:text-sm text-accent font-medium">
                 Active: {activePiece ? getPieceSymbol(activePiece.type) : "?"}
               </div>
               {isBotThinking && (
-                <div className="mt-2 flex items-center justify-center gap-2 text-primary animate-pulse">
-                  <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                  <span className="text-xs font-semibold">Thinking...</span>
+                <div className="mt-1.5 sm:mt-2 flex items-center justify-center gap-1.5 sm:gap-2 text-primary/80">
+                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  <span className="text-xs font-medium">Thinking...</span>
                 </div>
               )}
             </div>
           </Card>
 
           {/* Black Player */}
-          <Card className="p-3 bg-gradient-to-br from-red-500/20 to-red-600/10 backdrop-blur-sm border border-red-400/30 shadow-xl">
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-sm font-bold text-red-300 tracking-wide">
+          <Card className="p-2 sm:p-3 bg-gradient-to-br from-red-500/15 to-red-600/8 backdrop-blur-sm border border-red-400/20 shadow-lg">
+            <div className="flex items-center justify-between mb-1 sm:mb-2">
+              <div className="text-xs sm:text-sm font-semibold text-red-200 tracking-wide">
                 {isOnlineMode ? (myPlayerNumber === 'B' ? playerName : opponentName) : "BLACK"}
               </div>
               {gameState.turn === "B" && (
-                <div className="w-3 h-3 bg-primary rounded-full animate-pulse shadow-lg shadow-primary/50" />
+                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-primary rounded-full animate-pulse shadow-md shadow-primary/40" />
               )}
             </div>
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-1 sm:gap-2 flex-wrap">
               {gameState.moveOrderByPlayer.B.map((id, idx) => {
                 const p = gameState.pieces.find((piece) => piece.id === id);
                 return p ? (
                   <div
                     key={id}
                     className={cn(
-                      "text-2xl transition-all duration-200",
+                      "text-xl sm:text-2xl transition-all duration-200",
                       idx === gameState.activeIndexByPlayer.B &&
-                        "ring-3 ring-primary rounded-lg p-1 bg-primary/20 scale-110 shadow-lg shadow-primary/50",
+                        "ring-2 ring-primary rounded-md p-0.5 sm:p-1 bg-primary/15 scale-105 sm:scale-110 shadow-md shadow-primary/30",
                     )}
                   >
                     {getPieceSymbol(p.type)}
@@ -1417,13 +1417,13 @@ export default function ChessLabyrinth() {
                         className={cn(
                           "w-11 h-11 sm:w-[60px] sm:h-[60px] flex items-center justify-center text-3xl sm:text-4xl transition-all duration-200 relative",
                           (rank + file) % 2 === 0 
-                            ? "bg-gradient-to-br from-slate-700 to-slate-800" 
-                            : "bg-gradient-to-br from-slate-800 to-slate-900",
-                          isExit && "bg-gradient-to-br from-green-600/40 to-green-700/30 shadow-[inset_0_0_20px_rgba(34,197,94,0.3)]",
-                          isHighlighted && "ring-4 ring-accent shadow-lg shadow-accent/50 bg-gradient-to-br from-accent/30 to-accent/20 scale-105 z-20",
-                          isActive && "ring-4 ring-primary shadow-2xl shadow-primary/60 bg-gradient-to-br from-primary/40 to-primary/30 scale-110 z-30",
+                            ? "bg-gradient-to-br from-slate-700/90 to-slate-800/90" 
+                            : "bg-gradient-to-br from-slate-800/90 to-slate-900/90",
+                          isExit && "bg-gradient-to-br from-green-600/30 to-green-700/20 shadow-[inset_0_0_15px_rgba(34,197,94,0.25)]",
+                          isHighlighted && "ring-2 sm:ring-3 ring-accent/80 shadow-md shadow-accent/30 bg-gradient-to-br from-accent/20 to-accent/15 scale-105 z-20",
+                          isActive && "ring-2 sm:ring-3 ring-primary/80 shadow-lg shadow-primary/40 bg-gradient-to-br from-primary/25 to-primary/20 scale-105 sm:scale-110 z-30",
                           isRunner &&
-                            "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-sm after:drop-shadow-lg",
+                            "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-xs sm:after:text-sm",
                           !isHighlighted && !isActive && "hover:scale-105 hover:z-10"
                         )}
                         onClick={() => {
@@ -1432,10 +1432,10 @@ export default function ChessLabyrinth() {
                           }
                         }}
                       >
-                        {/* Enhanced Walls - Much thicker on mobile, glowing */}
+                        {/* Softer Walls */}
                         {hasTopWall && (
                           <div
-                            className="absolute top-0 left-0 right-0 h-[4px] sm:h-[6px] bg-gradient-to-b from-amber-400 to-amber-600 z-10 cursor-pointer hover:from-amber-300 hover:to-amber-500 shadow-lg shadow-amber-600/50 transition-all hover:h-[5px] sm:hover:h-[8px]"
+                            className="absolute top-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1446,7 +1446,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasBottomWall && (
                           <div
-                            className="absolute bottom-0 left-0 right-0 h-[4px] sm:h-[6px] bg-gradient-to-t from-amber-400 to-amber-600 z-10 cursor-pointer hover:from-amber-300 hover:to-amber-500 shadow-lg shadow-amber-600/50 transition-all hover:h-[5px] sm:hover:h-[8px]"
+                            className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-[5px] bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:h-[4px] sm:hover:h-[6px]"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1457,7 +1457,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasLeftWall && (
                           <div
-                            className="absolute left-0 top-0 bottom-0 w-[4px] sm:w-[6px] bg-gradient-to-r from-amber-400 to-amber-600 z-10 cursor-pointer hover:from-amber-300 hover:to-amber-500 shadow-lg shadow-amber-600/50 transition-all hover:w-[5px] sm:hover:w-[8px]"
+                            className="absolute left-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1468,7 +1468,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasRightWall && (
                           <div
-                            className="absolute right-0 top-0 bottom-0 w-[4px] sm:w-[6px] bg-gradient-to-l from-amber-400 to-amber-600 z-10 cursor-pointer hover:from-amber-300 hover:to-amber-500 shadow-lg shadow-amber-600/50 transition-all hover:w-[5px] sm:hover:w-[8px]"
+                            className="absolute right-0 top-0 bottom-0 w-[3px] sm:w-[5px] bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all hover:w-[4px] sm:hover:w-[6px]"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {

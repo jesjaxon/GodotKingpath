@@ -35,36 +35,36 @@
   --radius-lg: 0.8rem;
 }
 
-/* Royal Dark Theme */
+/* Royal Dark Theme - Softer Palette */
 :root {
   /* Deep Slate/Charcoal Background */
   --background: 220 15% 10%;
-  --foreground: 45 100% 70%;
+  --foreground: 45 30% 75%;
 
-  /* Gold/Amber Primary */
-  --primary: 45 100% 50%;
-  --primary-foreground: 45 100% 95%;
+  /* Muted Gold Primary */
+  --primary: 45 60% 55%;
+  --primary-foreground: 220 15% 15%;
 
   /* Muted Purple/Slate Secondary */
-  --secondary: 260 20% 20%;
-  --secondary-foreground: 45 100% 70%;
+  --secondary: 260 15% 22%;
+  --secondary-foreground: 45 25% 70%;
 
-  /* Accent for highlights (Brighter Gold) */
-  --accent: 45 100% 60%;
-  --accent-foreground: 45 100% 95%;
+  /* Softer Accent (Warm Beige-Gold) */
+  --accent: 40 45% 65%;
+  --accent-foreground: 220 15% 15%;
 
   /* Card Backgrounds (Slightly lighter than bg) */
   --card: 220 15% 14%;
-  --card-foreground: 45 100% 70%;
+  --card-foreground: 45 25% 72%;
 
-  /* Muted text - Gold tinted */
+  /* Muted text - Softer gold tint */
   --muted: 220 10% 30%;
-  --muted-foreground: 45 100% 70%;
+  --muted-foreground: 45 20% 65%;
 
-  /* Borders */
-  --border: 220 15% 25%;
-  --input: 220 15% 25%;
-  --ring: 45 100% 50%;
+  /* Softer Borders */
+  --border: 220 12% 28%;
+  --input: 220 12% 28%;
+  --ring: 45 50% 60%;
 
   --radius: 0.5rem;
 }
@@ -78,6 +78,8 @@
     background-color: var(--background);
     color: var(--foreground);
     font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   /* Improve Select/Dropdown visibility */
   [role="listbox"] {
@@ -85,25 +87,33 @@
     border: 1px solid hsl(var(--border));
     color: hsl(var(--foreground));
   }
-  /* Ensure all text on dark backgrounds is gold */
+  /* Ensure all text is readable with softer colors */
   input, textarea, select, button {
     color: hsl(var(--foreground));
   }
   input::placeholder, textarea::placeholder {
     color: hsl(var(--muted-foreground));
+    opacity: 0.7;
   }
 }
 
 @layer utilities {
   .text-shadow {
-    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
   }
   .text-shadow-glow {
-    text-shadow: 0 0 10px hsl(var(--primary) / 0.5);
+    text-shadow: 0 0 8px hsl(var(--primary) / 0.3);
   }
   .glass-panel {
     background: linear-gradient(135deg, hsl(var(--card) / 0.8), hsl(var(--card) / 0.6));
     backdrop-filter: blur(12px);
     border: 1px solid hsl(var(--border) / 0.5);
+  }
+  
+  /* Ensure mobile responsiveness */
+  @media (max-width: 640px) {
+    .text-shadow-glow {
+      text-shadow: 0 0 6px hsl(var(--primary) / 0.25);
+    }
   }
 }

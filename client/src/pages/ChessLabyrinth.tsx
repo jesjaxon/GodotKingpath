@@ -847,16 +847,19 @@ export default function ChessLabyrinth() {
     };
 
     setGameState(newState);
-    setSelectedPiece(null);
-    setHighlightedMoves([]);
 
     // Mark that piece was moved this turn (for Runner mode White)
     if (isRunnerMode && gameState.turn === "W") {
       setPieceMoveThisTurn(true);
+      setSelectedPiece(null);
+      setHighlightedMoves([]);
       // Show dialog asking if they want to move a wall
       setShowWallMoveDialog(true);
       return; // Don't pass device yet
     }
+
+    setSelectedPiece(null);
+    setHighlightedMoves([]);
 
     // Sync to opponent in online mode
     if (isOnlineMode && roomId) {
@@ -1040,6 +1043,7 @@ export default function ChessLabyrinth() {
     // Don't show highlighted moves if we're in wall move mode (Runner mode White after piece move)
     if (isRunnerMode && gameState?.turn === "W" && pieceMoveThisTurn) {
       setHighlightedMoves([]);
+      setSelectedPiece(null); // Clear piece selection too
       return;
     }
 
@@ -1769,7 +1773,10 @@ export default function ChessLabyrinth() {
                           {/* Walls */}
                           {hasTopWall && (
                             <div
-                              className="absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              className={cn(
+                                "absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
+                                (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                              )}
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1785,7 +1792,10 @@ export default function ChessLabyrinth() {
                           )}
                           {hasBottomWall && (
                             <div
-                              className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              className={cn(
+                                "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
+                                (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                              )}
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1800,7 +1810,10 @@ export default function ChessLabyrinth() {
                           )}
                           {hasLeftWall && (
                             <div
-                              className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              className={cn(
+                                "absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
+                                (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                              )}
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1815,7 +1828,10 @@ export default function ChessLabyrinth() {
                           )}
                           {hasRightWall && (
                             <div
-                              className="absolute right-0 top-0 bottom-0 bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90 shadow-md shadow-amber-600/30 transition-all"
+                              className={cn(
+                                "absolute right-0 top-0 bottom-0 bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
+                                (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                              )}
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();

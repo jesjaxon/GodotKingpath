@@ -1014,57 +1014,151 @@ export default function ChessLabyrinth() {
               )}
 
               <div className="flex justify-center">
-                <div className="grid grid-cols-8 gap-1 border-2 border-primary/50 p-2">
-                  {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
-                    Array.from({ length: 8 }, (_, f) => f).map((file) => {
-                      const square = coordsToSquare(rank, file);
-                      const piece = setupPieces.find(
-                        (p) => p.square === square,
-                      );
-                      const isSelectableRunner =
-                        setupPhase.includes("runner") &&
-                        piece &&
-                        ((setupPhase === "white-runner" &&
-                          piece.owner === "W") ||
-                          (setupPhase === "black-runner" &&
-                            piece.owner === "B"));
+                <div className="inline-block bg-gradient-to-br from-background/50 to-background/30 p-2 sm:p-3 rounded-xl border border-primary/20 shadow-inner">
+                  <div
+                    className="grid border-4 border-primary/60 relative rounded-lg overflow-hidden shadow-2xl"
+                    style={{
+                      gridTemplateRows: "repeat(8, 1fr)",
+                      gridTemplateColumns: "repeat(8, 1fr)",
+                      gap: '2px'
+                    }}
+                  >
+                    {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
+                      Array.from({ length: 8 }, (_, f) => f).map((file) => {
+                        const square = coordsToSquare(rank, file);
+                        const piece = setupPieces.find(
+                          (p) => p.square === square,
+                        );
+                        const isSelectableRunner =
+                          setupPhase.includes("runner") &&
+                          piece &&
+                          ((setupPhase === "white-runner" &&
+                            piece.owner === "W") ||
+                            (setupPhase === "black-runner" &&
+                              piece.owner === "B"));
 
-                      return (
-                        <button
-                          key={square}
-                          className={cn(
-                            "w-12 h-12 border border-border/30 flex items-center justify-center text-2xl transition-all",
-                            (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
-                            square === "e8" && "bg-green-500/20",
-                            square === "e1" && "bg-green-500/20",
-                            isSelectableRunner &&
-                              "ring-2 ring-primary cursor-pointer hover:bg-primary/20",
-                            selectedRunner === piece?.id && "bg-primary/30",
-                          )}
-                          onClick={() => {
-                            if (
-                              setupPhase.includes("runner") &&
-                              isSelectableRunner
-                            ) {
-                              setSelectedRunner(piece.id);
-                            }
-                          }}
-                        >
-                          {piece && (
-                            <span
-                              className={
-                                piece.owner === "W"
-                                  ? "text-blue-400"
-                                  : "text-red-400"
+                        const isExit = square === "e8" || square === "e1";
+
+                        // Calculate walls for this square
+                        const blockedOrth = new Set(
+                          FIXED_LABYRINTH.blockedOrthEdges.map((e) =>
+                            canonicalEdgeKey(e.a, e.b),
+                          ),
+                        );
+                        const blockedDiag = new Set(
+                          FIXED_LABYRINTH.blockedDiagEdges.map((e) =>
+                            canonicalEdgeKey(e.a, e.b),
+                          ),
+                        );
+
+                        const hasTopWall =
+                          rank < 7 &&
+                          blockedOrth.has(
+                            canonicalEdgeKey(
+                              square,
+                              coordsToSquare(rank + 1, file),
+                            ),
+                          );
+                        const hasBottomWall =
+                          rank > 0 &&
+                          blockedOrth.has(
+                            canonicalEdgeKey(
+                              square,
+                              coordsToSquare(rank - 1, file),
+                            ),
+                          );
+                        const hasLeftWall =
+                          file > 0 &&
+                          blockedOrth.has(
+                            canonicalEdgeKey(
+                              square,
+                              coordsToSquare(rank, file - 1),
+                            ),
+                          );
+                        const hasRightWall =
+                          file < 7 &&
+                          blockedOrth.has(
+                            canonicalEdgeKey(
+                              square,
+                              coordsToSquare(rank, file + 1),
+                            ),
+                          );
+
+                        const tileSize = 56;
+
+                        return (
+                          <button
+                            key={square}
+                            className={cn(
+                              "rounded-md flex items-center justify-center relative overflow-hidden transition-all duration-200 border-2",
+                              (rank + file) % 2 === 0
+                                ? "bg-card border-border/30"
+                                : "bg-card/80 border-border/20",
+                              isExit && "bg-primary/10 border-primary/30",
+                              isSelectableRunner &&
+                                "ring-2 ring-primary cursor-pointer hover:bg-primary/20 hover:scale-105",
+                              selectedRunner === piece?.id && "bg-primary/30 scale-105",
+                            )}
+                            style={{
+                              width: `${tileSize}px`,
+                              height: `${tileSize}px`,
+                              fontSize: `${tileSize * 0.5}px`
+                            }}
+                            onClick={() => {
+                              if (
+                                setupPhase.includes("runner") &&
+                                isSelectableRunner
+                              ) {
+                                setSelectedRunner(piece.id);
                               }
-                            >
-                              {getPieceSymbol(piece.type)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    }),
-                  )}
+                            }}
+                          >
+                            {/* Walls */}
+                            {hasTopWall && (
+                              <div
+                                className="absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 shadow-md shadow-amber-600/30"
+                                style={{ height: '3px' }}
+                              />
+                            )}
+                            {hasBottomWall && (
+                              <div
+                                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-400/80 to-amber-600/80 shadow-md shadow-amber-600/30"
+                                style={{ height: '3px' }}
+                              />
+                            )}
+                            {hasLeftWall && (
+                              <div
+                                className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-400/80 to-amber-600/80 shadow-md shadow-amber-600/30"
+                                style={{ width: '3px' }}
+                              />
+                            )}
+                            {hasRightWall && (
+                              <div
+                                className="absolute right-0 top-0 bottom-0 bg-gradient-to-l from-amber-400/80 to-amber-600/80 shadow-md shadow-amber-600/30"
+                                style={{ width: '3px' }}
+                              />
+                            )}
+
+                            {piece && (
+                              <span
+                                className={cn(
+                                  "drop-shadow-2xl transition-all duration-200",
+                                  piece.owner === "W"
+                                    ? "text-blue-400"
+                                    : "text-red-400",
+                                )}
+                                style={{
+                                  fontSize: 'inherit'
+                                }}
+                              >
+                                {getPieceSymbol(piece.type)}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      }),
+                    )}
+                  </div>
                 </div>
               </div>
 

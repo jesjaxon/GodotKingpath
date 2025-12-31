@@ -365,10 +365,17 @@ export default function ChessLabyrinth() {
 
     const handleMatchFound = (data: any) => {
       console.log('Match found for Chess Labyrinth:', data);
+      
+      // Check if this is actually a Chess Labyrinth match
+      if (data.gameSettings?.gameType !== 'chess-labyrinth' && data.gameSettings?.gameMode !== 'labyrinth') {
+        console.log('Not a Chess Labyrinth match, ignoring');
+        return;
+      }
+      
       setIsSearchingMatch(false);
       setRoomId(data.roomId);
       setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
-      setOpponentName(data.opponentName || 'Opponent');
+      setOpponentName(data.opponent?.name || data.opponentName || 'Opponent');
 
       // Start the game automatically
       const initialPieces: Piece[] = [
@@ -445,7 +452,7 @@ export default function ChessLabyrinth() {
     };
   }, [isOnlineMode]);
 
-  const handleAutoMatch = () => {
+  const handleAutoMatch = async () => {
     console.log('Starting Chess Labyrinth auto-match');
     setIsSearchingMatch(true);
     setIsOnlineMode(true);
@@ -454,24 +461,26 @@ export default function ChessLabyrinth() {
       gameWebSocket.connect();
     }
 
-    setTimeout(() => {
-      const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
-      localStorage.setItem('deviceId', deviceId);
+    // Wait for connection
+    await new Promise(resolve => setTimeout(resolve, 500));
 
-      const storedName = localStorage.getItem('playerName');
-      const currentPlayerName = storedName || 'Player';
-      setPlayerName(currentPlayerName);
+    const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
+    localStorage.setItem('deviceId', deviceId);
 
-      gameWebSocket.send('find_match', {
-        deviceId,
-        playerName: currentPlayerName,
-        rating: 500,
-        gameSettings: {
-          gameType: 'chess-labyrinth',
-          boardSize: 8
-        }
-      });
-    }, 100);
+    const storedName = localStorage.getItem('playerName');
+    const currentPlayerName = storedName || 'Player';
+    setPlayerName(currentPlayerName);
+
+    gameWebSocket.send('find_match', {
+      deviceId,
+      playerName: currentPlayerName,
+      rating: 500,
+      gameSettings: {
+        gameType: 'chess-labyrinth',
+        boardSize: 8,
+        gameMode: 'labyrinth'
+      }
+    });
   };
 
   const handleCancelMatch = () => {

@@ -24,20 +24,27 @@ class MatchmakingQueue {
     console.log(`Player ${player.playerName} (${player.rating}) added to queue. Queue size: ${this.queue.length}`);
 
     // Try to find a real player match immediately
-    const matchFound = this.tryMatch(player);
+    const matchFound = this.tryMatch(player, gameSettings);
 
     if (!matchFound) {
       // Add to queue
       this.queue.push(player);
 
-      // Set timeout for bot match fallback (10 seconds)
-      setTimeout(() => {
-        // Check if still in queue (not matched with real player)
-        if (this.queue.find(p => p.playerId === player.playerId)) {
-          console.log(`No real player found for ${player.playerName} after 10s, matching with bot`);
-          this.matchWithBot(player, undefined, gameSettings);
-        }
-      }, 10000);
+      // For Chess Labyrinth, don't offer bot matches - only PvP
+      const isLabyrinth = gameSettings?.gameType === 'chess-labyrinth' || gameSettings?.gameMode === 'labyrinth';
+      
+      if (!isLabyrinth) {
+        // Set timeout for bot match fallback (10 seconds) - only for King's Path
+        setTimeout(() => {
+          // Check if still in queue (not matched with real player)
+          if (this.queue.find(p => p.playerId === player.playerId)) {
+            console.log(`No real player found for ${player.playerName} after 10s, matching with bot`);
+            this.matchWithBot(player, undefined, gameSettings);
+          }
+        }, 10000);
+      } else {
+        console.log(`${player.playerName} queued for Chess Labyrinth PvP match (bots not available)`);
+      }
     }
   }
 
@@ -49,13 +56,21 @@ class MatchmakingQueue {
     }
   }
 
-  private tryMatch(newPlayer: QueuedPlayer): boolean {
+  private tryMatch(newPlayer: QueuedPlayer, gameSettings?: any): boolean {
     // Find best match based on rating (within 500 points for faster matching)
     const ratingRange = 500;
-    const potentialMatches = this.queue.filter(p =>
-      p.playerId !== newPlayer.playerId &&
-      Math.abs(p.rating - newPlayer.rating) <= ratingRange
-    );
+    const newPlayerGameType = gameSettings?.gameType || gameSettings?.gameMode || 'conquest';
+    
+    const potentialMatches = this.queue.filter(p => {
+      // Don't match with self
+      if (p.playerId === newPlayer.playerId) return false;
+      
+      // Check rating range
+      if (Math.abs(p.rating - newPlayer.rating) > ratingRange) return false;
+      
+      // For now, match any players together (we'll filter by game type later if needed)
+      return true;
+    });
 
     if (potentialMatches.length > 0) {
       // Get closest rating match
@@ -151,6 +166,12 @@ class MatchmakingQueue {
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {
+    // Chess Labyrinth doesn't support bots yet, reject bot matches
+    if (gameSettings?.gameType === 'chess-labyrinth' || gameSettings?.gameMode === 'labyrinth') {
+      console.log('Chess Labyrinth bot matches not supported, keeping player in queue for PvP');
+      return;
+    }
+
     // Import db and schema
     const { db } = await import('./db');
     const { playerProfiles } = await import('../shared/schema');

@@ -418,13 +418,13 @@ export default function ChessLabyrinth() {
           gameState.activeIndexByPlayer[gameState.turn]
         ];
       setSelectedPiece(activeId);
-      
+
       // In Runner mode, clear highlighted moves when turn changes to force reselection
       if (isRunnerMode && gameState.turn === "B") {
         setHighlightedMoves([]);
       }
     }
-    
+
     // Reset piece move tracker when turn changes
     setPieceMoveThisTurn(false);
   }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode, showPassDevice]);
@@ -737,7 +737,7 @@ export default function ChessLabyrinth() {
 
     // In online mode, only allow moves when it's your turn
     if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
-    
+
     // In Runner mode, prevent multiple piece moves per turn for White
     if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) return;
 
@@ -851,7 +851,7 @@ export default function ChessLabyrinth() {
     setGameState(newState);
     setSelectedPiece(null);
     setHighlightedMoves([]);
-    
+
     // Mark that piece was moved this turn (for Runner mode White)
     if (isRunnerMode && gameState.turn === "W") {
       setPieceMoveThisTurn(true);
@@ -888,7 +888,7 @@ export default function ChessLabyrinth() {
       setSelectedWall(null);
       return;
     }
-    
+
     // In Runner mode, White must move piece before moving wall
     if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) {
       setSelectedWall(null);
@@ -1581,14 +1581,12 @@ export default function ChessLabyrinth() {
             >
               <span className="text-base sm:text-sm">?</span>
             </Button>
-            {activePiece &&
-              getLegalMoves(
-                activePiece,
-                gameState.pieces,
-                gameState.blockedOrthEdges,
-                gameState.blockedDiagEdges,
-              ).length === 0 && (
-                <Button onClick={handlePass} variant="outline" size="sm" className="border-accent/60 text-accent hover:bg-accent/20 shadow-lg">
+            {((activePiece && selectedPiece) || (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn)) && (
+                <Button
+                  onClick={handlePass}
+                  variant="outline"
+                  className="border-accent text-accent hover:bg-accent/10"
+                >
                   Pass
                 </Button>
               )}

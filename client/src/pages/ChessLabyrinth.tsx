@@ -1020,7 +1020,7 @@ export default function ChessLabyrinth() {
                     style={{
                       gridTemplateRows: "repeat(8, 1fr)",
                       gridTemplateColumns: "repeat(8, 1fr)",
-                      gap: '2px'
+                      gap: typeof window !== 'undefined' && window.innerWidth < 640 ? '1px' : '2px'
                     }}
                   >
                     {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
@@ -1084,7 +1084,15 @@ export default function ChessLabyrinth() {
                             ),
                           );
 
-                        const tileSize = 56;
+                        // Calculate responsive tile size for setup phase
+                        const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+                        const availableWidth = typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 32 : 96) : 600;
+                        const availableHeight = typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 240 : 320) : 600;
+                        const boardSpace = Math.min(availableWidth, availableHeight);
+                        const gap = isMobile ? 1 : 2;
+                        const totalGaps = gap * 7;
+                        const calculatedTileSize = Math.floor((boardSpace - totalGaps) / 8);
+                        const tileSize = Math.max(isMobile ? 32 : 48, Math.min(isMobile ? 48 : 72, calculatedTileSize));
 
                         return (
                           <button

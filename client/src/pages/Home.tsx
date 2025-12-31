@@ -480,27 +480,6 @@ export default function Home() {
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight text-foreground drop-shadow-xl">
             King's Path
           </h1>
-          <p className="text-xl md:text-2xl text-accent font-light max-w-2xl mx-auto">
-            A strategic chess conversion puzzle. Conquer the board, one tile at a time.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-4xl text-left">
-          <FeatureCard
-            icon={<MousePointerClick className="w-6 h-6 text-accent" />}
-            title="Move & Convert"
-            desc="Every tile you pass converts to a King. Fill the board to win."
-          />
-          <FeatureCard
-            icon={<Zap className="w-6 h-6 text-accent" />}
-            title="Adopt Abilities"
-            desc="Your movement changes based on the piece you land on."
-          />
-          <FeatureCard
-            icon={<Shield className="w-6 h-6 text-accent" />}
-            title="Strategic Reset"
-            desc="Landing on a King resets you to standard movement."
-          />
         </div>
 
         <div className="pt-8 space-y-4">

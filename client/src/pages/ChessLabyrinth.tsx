@@ -228,6 +228,7 @@ const computeVisibility = (
   pieces: Piece[],
   blockedOrth: Set<string>,
   blockedDiag: Set<string>,
+  isRunnerMode: boolean = false,
 ): { W: Set<string>; B: Set<string> } => {
   const visibility = { W: new Set<string>(), B: new Set<string>() };
 
@@ -240,6 +241,65 @@ const computeVisibility = (
       if (legalMoves.includes(enemyPiece.square)) {
         visibility[piece.owner].add(enemyPiece.id);
       }
+    }
+  }
+
+  // In Runner mode, apply stricter line-of-sight rules
+  // Only show pieces that are in direct line of movement from the runner
+  if (isRunnerMode) {
+    const whiteRunner = pieces.find((p) => p.owner === 'W' && !p.captured);
+    
+    if (whiteRunner) {
+      const newWhiteVisibility = new Set<string>();
+      
+      // Check each enemy piece to see if it's in line of sight
+      for (const enemyPiece of pieces.filter(
+        (p) => !p.captured && p.owner === 'B',
+      )) {
+        // Check if there's a clear path from runner to enemy piece
+        const [runnerRank, runnerFile] = squareToCoords(whiteRunner.square);
+        const [enemyRank, enemyFile] = squareToCoords(enemyPiece.square);
+        
+        const dr = enemyRank - runnerRank;
+        const df = enemyFile - runnerFile;
+        
+        // Check if it's in rook's line of sight (straight line)
+        const isStraightLine = (dr === 0 || df === 0);
+        
+        if (isStraightLine) {
+          // Check if path is clear
+          let blocked = false;
+          const steps = Math.max(Math.abs(dr), Math.abs(df));
+          
+          if (steps > 0) {
+            const rStep = dr / steps;
+            const fStep = df / steps;
+            
+            for (let i = 1; i < steps; i++) {
+              const currentSquare = coordsToSquare(
+                runnerRank + Math.round(rStep * i),
+                runnerFile + Math.round(fStep * i)
+              );
+              const nextSquare = coordsToSquare(
+                runnerRank + Math.round(rStep * (i + 1)),
+                runnerFile + Math.round(fStep * (i + 1))
+              );
+              
+              // Check for wall blocking the path
+              if (blockedOrth.has(canonicalEdgeKey(currentSquare, nextSquare))) {
+                blocked = true;
+                break;
+              }
+            }
+            
+            if (!blocked) {
+              newWhiteVisibility.add(enemyPiece.id);
+            }
+          }
+        }
+      }
+      
+      visibility.W = newWhiteVisibility;
     }
   }
 
@@ -424,6 +484,7 @@ export default function ChessLabyrinth() {
         initialPieces,
         blockedOrth,
         blockedDiag,
+        data.gameSettings?.gameMode === 'runner',
       );
       initialState.visibleEnemyPieceIds = visibility;
 
@@ -557,6 +618,7 @@ export default function ChessLabyrinth() {
         initialPieces,
         blockedOrth,
         blockedDiag,
+        true, // Runner mode
       );
       initialState.visibleEnemyPieceIds = visibility;
 
@@ -605,6 +667,7 @@ export default function ChessLabyrinth() {
           setupPieces,
           blockedOrth,
           blockedDiag,
+          false,
         );
         initialState.visibleEnemyPieceIds = visibility;
 
@@ -647,6 +710,7 @@ export default function ChessLabyrinth() {
         setupPieces,
         blockedOrth,
         blockedDiag,
+        false,
       );
       initialState.visibleEnemyPieceIds = visibility;
 
@@ -729,6 +793,7 @@ export default function ChessLabyrinth() {
       newPieces,
       gameState.blockedOrthEdges,
       gameState.blockedDiagEdges,
+      isRunnerMode,
     );
 
     const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
@@ -811,6 +876,7 @@ export default function ChessLabyrinth() {
       gameState.pieces,
       newOrth,
       gameState.blockedDiagEdges,
+      isRunnerMode,
     );
 
     const newTurn: Owner = gameState.turn === "W" ? "B" : "W";

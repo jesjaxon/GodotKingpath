@@ -581,6 +581,30 @@ export default function Home() {
         </Button>
       </div>
 
+      {/* Footer Links */}
+      <div className="fixed bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-4 text-xs">
+        <button
+          onClick={() => setLocation('/privacy')}
+          className="text-accent/70 hover:text-primary transition-colors"
+        >
+          Privacy Policy
+        </button>
+        <span className="text-accent/50">•</span>
+        <button
+          onClick={() => setLocation('/about')}
+          className="text-accent/70 hover:text-primary transition-colors"
+        >
+          About Us
+        </button>
+        <span className="text-accent/50">•</span>
+        <button
+          onClick={() => setLocation('/contact')}
+          className="text-accent/70 hover:text-primary transition-colors"
+        >
+          Contact
+        </button>
+      </div>
+
       {/* Rules Dialog */}
       <Dialog open={showRulesDialog} onOpenChange={setShowRulesDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">

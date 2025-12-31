@@ -503,6 +503,8 @@ export default function ChessLabyrinth() {
         { id: "B-B1", owner: "B", type: "B", square: "f8", captured: false },
         { id: "B-N1", owner: "B", type: "N", square: "h8", captured: false },
       ];
+      
+      setIsRunnerMode(true);
     } else {
       // Classic mode: 5 pieces each
       initialPieces = [
@@ -524,7 +526,42 @@ export default function ChessLabyrinth() {
     setSetupPhase(runnerMode ? "done" : "white-runner");
     setSelectedRunner(null);
     setWhiteRunner("");
-    setIsRunnerMode(runnerMode);
+    
+    if (runnerMode) {
+      // Start Runner mode game immediately
+      const blockedOrth = new Set(
+        FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+      const blockedDiag = new Set(
+        FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+
+      const whiteMoveOrder = ["W-R1"];
+      const blackMoveOrder = ["B-R1", "B-Q1", "B-B1", "B-N1"];
+
+      const initialState: GameState = {
+        pieces: initialPieces,
+        runnerIdByPlayer: { W: "W-R1", B: "" },
+        moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
+        activeIndexByPlayer: { W: 0, B: 0 },
+        blockedOrthEdges: blockedOrth,
+        blockedDiagEdges: blockedDiag,
+        turn: "W",
+        visibleEnemyPieceIds: { W: new Set(), B: new Set() },
+        winner: null,
+        winReason: "",
+        moveLog: [],
+      };
+
+      const visibility = computeVisibility(
+        initialPieces,
+        blockedOrth,
+        blockedDiag,
+      );
+      initialState.visibleEnemyPieceIds = visibility;
+
+      setGameState(initialState);
+    }
   };
 
   const advanceSetupPhase = () => {
@@ -619,40 +656,6 @@ export default function ChessLabyrinth() {
         setGameState(initialState);
         setSetupPhase("done");
       }, 2000);
-    } else if (setupPhase === "done" && isRunnerMode) {
-      // Initialize Runner mode game
-      const blockedOrth = new Set(
-        FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
-      );
-      const blockedDiag = new Set(
-        FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
-      );
-
-      const whiteMoveOrder = ["W-R1"];
-      const blackMoveOrder = ["B-R1", "B-Q1", "B-B1", "B-N1"];
-
-      const initialState: GameState = {
-        pieces: setupPieces,
-        runnerIdByPlayer: { W: "W-R1", B: "" },
-        moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
-        activeIndexByPlayer: { W: 0, B: 0 },
-        blockedOrthEdges: blockedOrth,
-        blockedDiagEdges: blockedDiag,
-        turn: "W",
-        visibleEnemyPieceIds: { W: new Set(), B: new Set() },
-        winner: null,
-        winReason: "",
-        moveLog: [],
-      };
-
-      const visibility = computeVisibility(
-        setupPieces,
-        blockedOrth,
-        blockedDiag,
-      );
-      initialState.visibleEnemyPieceIds = visibility;
-
-      setGameState(initialState);
     }
   };
 
@@ -692,20 +695,33 @@ export default function ChessLabyrinth() {
     }
 
     if (!newWinner) {
-      if (
-        gameState.turn === "W" &&
-        to === "e8" &&
-        movingPiece.id === gameState.runnerIdByPlayer.W
-      ) {
-        newWinner = "W";
-        newWinReason = "White's Runner reached the exit!";
-      } else if (
-        gameState.turn === "B" &&
-        to === "e1" &&
-        movingPiece.id === gameState.runnerIdByPlayer.B
-      ) {
-        newWinner = "B";
-        newWinReason = "Black's Runner reached the exit!";
+      // In Runner mode, only White (runner) needs to reach e8
+      if (isRunnerMode) {
+        if (
+          gameState.turn === "W" &&
+          to === "e8" &&
+          movingPiece.id === gameState.runnerIdByPlayer.W
+        ) {
+          newWinner = "W";
+          newWinReason = "White's Runner reached the exit!";
+        }
+      } else {
+        // Classic mode: both players have exits
+        if (
+          gameState.turn === "W" &&
+          to === "e8" &&
+          movingPiece.id === gameState.runnerIdByPlayer.W
+        ) {
+          newWinner = "W";
+          newWinReason = "White's Runner reached the exit!";
+        } else if (
+          gameState.turn === "B" &&
+          to === "e1" &&
+          movingPiece.id === gameState.runnerIdByPlayer.B
+        ) {
+          newWinner = "B";
+          newWinReason = "Black's Runner reached the exit!";
+        }
       }
     }
 
@@ -1499,9 +1515,10 @@ export default function ChessLabyrinth() {
                       const piece = gameState.pieces.find(
                         (p) => p.square === square && !p.captured,
                       );
-                      const isExit =
-                        (square === "e8" && currentPlayer === "W") ||
-                        (square === "e1" && currentPlayer === "B");
+                      const isExit = isRunnerMode 
+                        ? square === "e8"  // Only e8 exit in Runner mode
+                        : (square === "e8" && currentPlayer === "W") ||
+                          (square === "e1" && currentPlayer === "B");
                       const isHighlighted = highlightedMoves.includes(square);
                       const isActive = piece?.id === activePieceId;
                       const isMyPiece = piece?.owner === currentPlayer;

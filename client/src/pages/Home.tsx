@@ -531,12 +531,6 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Daily Challenges Section */}
-          <div>
-            <h2 className="text-2xl font-display font-bold text-primary mb-4 text-center">Daily Challenges</h2>
-            <DailyChallengesGrid />
-          </div>
-
           {/* Multiplayer and Chess Labyrinth Buttons */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Button

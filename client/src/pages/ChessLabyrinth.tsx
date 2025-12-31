@@ -411,7 +411,7 @@ export default function ChessLabyrinth() {
   const [isRunnerMode, setIsRunnerMode] = useState(false);
 
   useEffect(() => {
-    if (gameState && gameState.turn && !gameState.winner) {
+    if (gameState && gameState.turn && !gameState.winner && !showPassDevice) {
       const activeId =
         gameState.moveOrderByPlayer[gameState.turn][
           gameState.activeIndexByPlayer[gameState.turn]
@@ -423,7 +423,7 @@ export default function ChessLabyrinth() {
         setHighlightedMoves([]);
       }
     }
-  }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode]);
+  }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode, showPassDevice]);
 
   // WebSocket handlers for online mode
   useEffect(() => {
@@ -858,6 +858,7 @@ export default function ChessLabyrinth() {
     }
 
     if (!newWinner && !isBotMode && !isOnlineMode) {
+      setSelectedPiece(null); // Clear selection before showing pass device
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
@@ -1821,7 +1822,7 @@ export default function ChessLabyrinth() {
               🔄 Pass Device
             </DialogTitle>
             <DialogDescription className="text-center pt-4 text-lg">
-              Hand the device to the other player
+              Hand the device to {gameState?.turn === "W" ? "White" : "Black"} player
             </DialogDescription>
           </DialogHeader>
         </DialogContent>

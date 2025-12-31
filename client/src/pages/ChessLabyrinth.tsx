@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowLeft } from "lucide-react";
 import generatedBg from "@assets/generated_images/subtle_dark_royal_background_pattern.png";
-import { gameWebSocket } from '@/lib/websocket';
 
 type PieceType = "R" | "N" | "B" | "Q";
 type Owner = "W" | "B";
@@ -342,12 +342,6 @@ export default function ChessLabyrinth() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [isBotMode, setIsBotMode] = useState(false);
   const [isBotThinking, setIsBotThinking] = useState(false);
-  const [isOnlineMode, setIsOnlineMode] = useState(false);
-  const [isSearchingMatch, setIsSearchingMatch] = useState(false);
-  const [roomId, setRoomId] = useState<string | null>(null);
-  const [myPlayerNumber, setMyPlayerNumber] = useState<'W' | 'B'>('W');
-  const [opponentName, setOpponentName] = useState('Opponent');
-  const [playerName, setPlayerName] = useState('You');
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner) {
@@ -356,157 +350,8 @@ export default function ChessLabyrinth() {
           gameState.activeIndexByPlayer[gameState.turn]
         ];
       setSelectedPiece(activeId);
-
-      // Bot makes move if it's Black's turn and in bot mode
-      if (isBotMode && gameState.turn === "B" && !isOnlineMode) {
-        const timer = setTimeout(() => {
-          const activePieceId =
-            gameState.moveOrderByPlayer.B[gameState.activeIndexByPlayer.B];
-          const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
-
-          if (!activePiece || activePiece.captured) return;
-
-          const legalMoves = getLegalMoves(
-            activePiece,
-            gameState.pieces,
-            gameState.blockedOrthEdges,
-            gameState.blockedDiagEdges,
-          );
-
-          if (legalMoves.length === 0) {
-            handlePass();
-            return;
-          }
-
-          // Simple bot: pick a random legal move
-          const randomMove = legalMoves[Math.floor(Math.random() * legalMoves.length)];
-          handleMove(randomMove);
-        }, 800);
-        return () => clearTimeout(timer);
-      }
     }
-  }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode]);
-
-  // WebSocket handlers for online mode
-  useEffect(() => {
-    if (!isOnlineMode) return;
-
-    const handleMatchFound = (data: any) => {
-      console.log('Match found for Chess Labyrinth:', data);
-      setIsSearchingMatch(false);
-      setRoomId(data.roomId);
-      setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
-      setOpponentName(data.opponentName || 'Opponent');
-
-      // Start the game automatically
-      const initialPieces: Piece[] = [
-        { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
-        { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
-        { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
-        { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
-        { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
-        { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
-        { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
-        { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
-        { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
-        { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
-      ];
-
-      // Random runner selection for both players
-      const whiteRunner = initialPieces.filter(p => p.owner === 'W')[Math.floor(Math.random() * 5)].id;
-      const blackRunner = initialPieces.filter(p => p.owner === 'B')[Math.floor(Math.random() * 5)].id;
-
-      const blockedOrth = new Set(
-        FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
-      );
-      const blockedDiag = new Set(
-        FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
-      );
-
-      const whiteMoveOrder = ["W-R1", "W-N1", "W-B1", "W-Q1", "W-R2"];
-      const blackMoveOrder = ["B-R1", "B-N1", "B-B1", "B-Q1", "B-R2"];
-
-      const initialState: GameState = {
-        pieces: initialPieces,
-        runnerIdByPlayer: { W: whiteRunner, B: blackRunner },
-        moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
-        activeIndexByPlayer: { W: 0, B: 0 },
-        blockedOrthEdges: blockedOrth,
-        blockedDiagEdges: blockedDiag,
-        turn: "W",
-        visibleEnemyPieceIds: { W: new Set(), B: new Set() },
-        winner: null,
-        winReason: "",
-        moveLog: [],
-      };
-
-      const visibility = computeVisibility(
-        initialPieces,
-        blockedOrth,
-        blockedDiag,
-      );
-      initialState.visibleEnemyPieceIds = visibility;
-
-      setGameState(initialState);
-      setSetupPhase("done");
-      setSetupPieces([]);
-    };
-
-    const handleOpponentMove = (data: any) => {
-      if (data.state) {
-        setGameState(data.state);
-      }
-    };
-
-    const handleOpponentLeft = () => {
-      console.log('Opponent left the game');
-    };
-
-    gameWebSocket.on('match_found', handleMatchFound);
-    gameWebSocket.on('opponent_move', handleOpponentMove);
-    gameWebSocket.on('opponent_left_permanently', handleOpponentLeft);
-
-    return () => {
-      gameWebSocket.off('match_found', handleMatchFound);
-      gameWebSocket.off('opponent_move', handleOpponentMove);
-      gameWebSocket.off('opponent_left_permanently', handleOpponentLeft);
-    };
-  }, [isOnlineMode]);
-
-  const handleAutoMatch = () => {
-    console.log('Starting Chess Labyrinth auto-match');
-    setIsSearchingMatch(true);
-    setIsOnlineMode(true);
-
-    if (!gameWebSocket.isConnected()) {
-      gameWebSocket.connect();
-    }
-
-    setTimeout(() => {
-      const deviceId = localStorage.getItem('deviceId') || Math.random().toString(36).substring(7);
-      localStorage.setItem('deviceId', deviceId);
-
-      const storedName = localStorage.getItem('playerName');
-      const currentPlayerName = storedName || 'Player';
-      setPlayerName(currentPlayerName);
-
-      gameWebSocket.send('find_match', {
-        deviceId,
-        playerName: currentPlayerName,
-        rating: 500,
-        gameSettings: {
-          gameType: 'chess-labyrinth',
-          boardSize: 8
-        }
-      });
-    }, 100);
-  };
-
-  const handleCancelMatch = () => {
-    setIsSearchingMatch(false);
-    setIsOnlineMode(false);
-    gameWebSocket.send('cancel_match', {});
-  };
+  }, [gameState?.turn, gameState?.activeIndexByPlayer]);
 
   const startSetup = () => {
     const initialPieces: Piece[] = [
@@ -627,9 +472,6 @@ export default function ChessLabyrinth() {
   const handleMove = (to: string) => {
     if (!gameState || gameState.winner || !selectedPiece) return;
 
-    // In online mode, only allow moves when it's your turn
-    if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
-
     const piece = gameState.pieces.find((p) => p.id === selectedPiece);
     if (!piece || piece.captured || piece.owner !== gameState.turn) return;
 
@@ -706,19 +548,7 @@ export default function ChessLabyrinth() {
     setSelectedPiece(null);
     setHighlightedMoves([]);
 
-    // Sync to opponent in online mode
-    if (isOnlineMode && roomId) {
-      gameWebSocket.send('game_move', {
-        roomId,
-        state: {
-          ...newState,
-          player1Converted: Array.from(newState.visibleEnemyPieceIds.W),
-          player2Converted: Array.from(newState.visibleEnemyPieceIds.B),
-        }
-      });
-    }
-
-    if (!newWinner && !isBotMode && !isOnlineMode) {
+    if (!newWinner && !isBotMode) {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
@@ -728,9 +558,6 @@ export default function ChessLabyrinth() {
     if (!gameState || gameState.winner || !selectedPiece || !selectedWall)
       return;
 
-    // In online mode, only allow wall moves when it's your turn
-    if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
-
     // Prevent moving wall to same edge
     if (newEdge === selectedWall.edge) {
       return;
@@ -738,7 +565,7 @@ export default function ChessLabyrinth() {
 
     // Check if the new edge would be out of bounds
     const [rank, file] = squareToCoords(selectedWall.square);
-
+    
     // Prevent walls from going off the board edges
     if (newEdge === "top" && rank >= 7) return; // Can't place wall on top of rank 8
     if (newEdge === "bottom" && rank <= 0) return; // Can't place wall on bottom of rank 1
@@ -781,19 +608,7 @@ export default function ChessLabyrinth() {
     setHighlightedMoves([]);
     setSelectedWall(null);
 
-    // Sync to opponent in online mode
-    if (isOnlineMode && roomId) {
-      gameWebSocket.send('game_move', {
-        roomId,
-        state: {
-          ...newState,
-          player1Converted: Array.from(newState.visibleEnemyPieceIds.W),
-          player2Converted: Array.from(newState.visibleEnemyPieceIds.B),
-        }
-      });
-    }
-
-    if (!isBotMode && !isOnlineMode) {
+    if (!isBotMode) {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
@@ -854,7 +669,7 @@ export default function ChessLabyrinth() {
   if (!gameState || setupPhase !== "done") {
     return (
       <div
-        className="min-h-screen w-full flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4 bg-background relative overflow-hidden"
+        className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background relative overflow-hidden"
         style={{
           backgroundImage: `url(${generatedBg})`,
           backgroundSize: "cover",
@@ -864,50 +679,45 @@ export default function ChessLabyrinth() {
         <div className="absolute inset-0 bg-background/85 pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-4xl">
-          <div className="flex items-center justify-between mb-2 sm:mb-4 gap-2">
+          <div className="flex items-center justify-between mb-4">
             <Button
               onClick={() => setLocation("/home")}
               variant="outline"
-              size="sm"
-              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 flex-shrink-0"
+              className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
             >
-              <ArrowLeft className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Back</span>
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
             </Button>
-            <h1 className="text-base sm:text-2xl font-display font-bold text-primary text-center">
+            <h1 className="text-2xl font-display font-bold text-primary">
               🏰 Chess Labyrinth
             </h1>
-            <div className="flex gap-1 sm:gap-2 flex-shrink-0">
+            <div className="flex gap-2">
               <Button
                 onClick={() => setShowTutorial(true)}
                 variant="outline"
-                size="sm"
-                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 text-xs sm:text-sm"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
               >
-                <span className="hidden sm:inline">Tutorial</span>
-                <span className="sm:hidden">?</span>
+                Tutorial
               </Button>
               <Button
                 onClick={() => setShowRules(true)}
                 variant="outline"
-                size="sm"
-                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10 text-xs sm:text-sm"
+                className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
               >
-                <span className="hidden sm:inline">Rules</span>
-                <span className="sm:hidden">📖</span>
+                Rules
               </Button>
             </div>
           </div>
 
-          <Card className="p-3 sm:p-6 bg-card/50 backdrop-blur-sm border border-border/50">
-            <div className="text-center space-y-2 sm:space-y-4">
-              <h2 className="text-base sm:text-xl font-bold text-primary">
+          <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
+            <div className="text-center space-y-4">
+              <h2 className="text-xl font-bold text-primary">
                 {setupPhase === "initial" && "Chess Labyrinth - Setup"}
                 {setupPhase === "white-runner" && "White: Select Your Runner"}
                 {setupPhase === "black-runner" && "Black: Select Your Runner"}
               </h2>
 
-              <div className="text-accent text-xs sm:text-sm">
+              <div className="text-accent text-sm">
                 {setupPhase === "initial" && (
                   <p>Board is ready! Choose your game mode.</p>
                 )}
@@ -919,49 +729,26 @@ export default function ChessLabyrinth() {
                 )}
               </div>
 
-              {setupPhase === "initial" && !isSearchingMatch && (
-                <div className="flex flex-col gap-2 sm:gap-3 justify-center">
+              {setupPhase === "initial" && (
+                <div className="flex gap-4 justify-center">
                   <Button
-                    onClick={handleAutoMatch}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 text-sm sm:text-base h-10 sm:h-auto"
+                    onClick={() => {
+                      setIsBotMode(true);
+                      startSetup();
+                    }}
+                    className="bg-primary text-primary-foreground"
                   >
-                    🌐 Online Auto Match
+                    🤖 vs Computer
                   </Button>
-                  <div className="flex gap-2 sm:gap-4 justify-center">
-                    <Button
-                      onClick={() => {
-                        setIsBotMode(true);
-                        startSetup();
-                      }}
-                      variant="outline"
-                      className="border-primary text-primary flex-1 text-sm sm:text-base h-10 sm:h-auto"
-                    >
-                      🤖 vs Computer
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setIsBotMode(false);
-                        startSetup();
-                      }}
-                      variant="outline"
-                      className="border-primary text-primary flex-1 text-sm sm:text-base h-10 sm:h-auto"
-                    >
-                      👥 Local 2P
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {isSearchingMatch && (
-                <div className="flex flex-col items-center gap-4">
-                  <div className="text-primary text-lg">Searching for opponent...</div>
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                   <Button
-                    onClick={handleCancelMatch}
+                    onClick={() => {
+                      setIsBotMode(false);
+                      startSetup();
+                    }}
                     variant="outline"
                     className="border-primary text-primary"
                   >
-                    Cancel Search
+                    👥 Two Player
                   </Button>
                 </div>
               )}
@@ -1065,7 +852,7 @@ export default function ChessLabyrinth() {
 
               <div className="space-y-3">
                 <h3 className="font-bold text-primary text-base">📋 How to Play</h3>
-
+                
                 <div className="pl-4 space-y-3">
                   <div>
                     <p className="font-semibold text-primary">1. Setup Phase</p>
@@ -1218,7 +1005,7 @@ export default function ChessLabyrinth() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-4">
           <Card className="p-2 sm:p-3 bg-card/50">
             <div className="text-xs sm:text-sm font-bold text-blue-400 mb-1 sm:mb-2">
-              {isOnlineMode ? (myPlayerNumber === 'W' ? playerName : opponentName) : "White's Order"}
+              White's Order
             </div>
             <div className="flex gap-1 sm:gap-2">
               {gameState.moveOrderByPlayer.W.map((id, idx) => {
@@ -1250,7 +1037,7 @@ export default function ChessLabyrinth() {
 
           <Card className="p-2 sm:p-3 bg-card/50">
             <div className="text-xs sm:text-sm font-bold text-red-400 mb-1 sm:mb-2">
-              {isOnlineMode ? (myPlayerNumber === 'B' ? playerName : opponentName) : "Black's Order"}
+              Black's Order
             </div>
             <div className="flex gap-1 sm:gap-2">
               {gameState.moveOrderByPlayer.B.map((id, idx) => {
@@ -1276,9 +1063,9 @@ export default function ChessLabyrinth() {
           <div className="flex justify-center overflow-x-auto">
             <div className="inline-block bg-background/30 p-2 sm:p-4 rounded-lg">
               <div
-                className="grid grid-cols-8 gap-0 border-2 border-primary/50 relative w-fit"
+                className="grid grid-cols-8 gap-0 border-2 border-primary/50 relative"
                 style={{
-                  gridTemplateRows: "repeat(8, 1fr)",
+                  gridTemplateRows: "repeat(8, minmax(40px, 56px))",
                   gridTemplateColumns: "repeat(8, minmax(40px, 56px))",
                 }}
               >
@@ -1294,13 +1081,10 @@ export default function ChessLabyrinth() {
                     const isHighlighted = highlightedMoves.includes(square);
                     const isActive = piece?.id === activePieceId;
                     const isMyPiece = piece?.owner === currentPlayer;
-                    
-                    // In online mode, show pieces based on player number
-                    const viewingPlayer = isOnlineMode ? myPlayerNumber : currentPlayer;
                     const isVisibleEnemy =
                       piece &&
-                      piece.owner !== viewingPlayer &&
-                      gameState.visibleEnemyPieceIds[viewingPlayer].has(
+                      piece.owner !== currentPlayer &&
+                      gameState.visibleEnemyPieceIds[currentPlayer].has(
                         piece.id,
                       );
                     const isRunner =
@@ -1345,13 +1129,13 @@ export default function ChessLabyrinth() {
                       <button
                         key={square}
                         className={cn(
-                          "aspect-square border border-border/30 flex items-center justify-center text-lg sm:text-3xl transition-all relative",
+                          "w-10 h-10 sm:w-14 sm:h-14 border border-border/30 flex items-center justify-center text-2xl sm:text-3xl transition-all relative",
                           (rank + file) % 2 === 0 ? "bg-card" : "bg-card/50",
                           isExit && "bg-accent/20 border-accent",
-                          isHighlighted && "bg-primary/20 ring-1 sm:ring-2 ring-primary",
-                          isActive && "ring-2 sm:ring-4 ring-yellow-400",
+                          isHighlighted && "bg-primary/20 ring-2 ring-primary",
+                          isActive && "ring-4 ring-yellow-400",
                           isRunner &&
-                            "after:content-['⭐'] after:absolute after:top-0 after:right-0 after:text-[8px] sm:after:text-xs",
+                            "after:content-['⭐'] after:absolute after:top-0 after:right-0 after:text-xs",
                         )}
                         onClick={() => {
                           if (isHighlighted) {
@@ -1361,7 +1145,7 @@ export default function ChessLabyrinth() {
                       >
                         {hasTopWall && (
                           <div
-                            className="absolute top-0 left-0 right-0 h-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute top-0 left-0 right-0 h-1 sm:h-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1372,7 +1156,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasBottomWall && (
                           <div
-                            className="absolute bottom-0 left-0 right-0 h-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute bottom-0 left-0 right-0 h-1 sm:h-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1383,7 +1167,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasLeftWall && (
                           <div
-                            className="absolute left-0 top-0 bottom-0 w-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute left-0 top-0 bottom-0 w-1 sm:w-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1394,7 +1178,7 @@ export default function ChessLabyrinth() {
                         )}
                         {hasRightWall && (
                           <div
-                            className="absolute right-0 top-0 bottom-0 w-1 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
+                            className="absolute right-0 top-0 bottom-0 w-1 sm:w-2 bg-amber-600 z-10 cursor-pointer hover:bg-amber-500"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (!gameState.winner && activePiece) {
@@ -1404,10 +1188,7 @@ export default function ChessLabyrinth() {
                           />
                         )}
 
-                        {piece && (
-                          // Show piece if: it's our piece OR it's a visible enemy
-                          (piece.owner === (isOnlineMode ? myPlayerNumber : currentPlayer) || isVisibleEnemy)
-                        ) && (
+                        {piece && (isMyPiece || isVisibleEnemy) && (
                           <span
                             className={
                               piece.owner === "W"

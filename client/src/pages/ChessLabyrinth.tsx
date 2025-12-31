@@ -360,38 +360,32 @@ export default function ChessLabyrinth() {
       // Bot makes move if it's Black's turn and in bot mode
       if (isBotMode && gameState.turn === "B" && !isOnlineMode) {
         const timer = setTimeout(() => {
-          makeBotMove();
+          const activePieceId =
+            gameState.moveOrderByPlayer.B[gameState.activeIndexByPlayer.B];
+          const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
+
+          if (!activePiece || activePiece.captured) return;
+
+          const legalMoves = getLegalMoves(
+            activePiece,
+            gameState.pieces,
+            gameState.blockedOrthEdges,
+            gameState.blockedDiagEdges,
+          );
+
+          if (legalMoves.length === 0) {
+            handlePass();
+            return;
+          }
+
+          // Simple bot: pick a random legal move
+          const randomMove = legalMoves[Math.floor(Math.random() * legalMoves.length)];
+          handleMove(randomMove);
         }, 800);
         return () => clearTimeout(timer);
       }
     }
   }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode]);
-
-  const makeBotMove = () => {
-    if (!gameState || gameState.winner || gameState.turn !== "B") return;
-
-    const activePieceId =
-      gameState.moveOrderByPlayer.B[gameState.activeIndexByPlayer.B];
-    const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
-
-    if (!activePiece || activePiece.captured) return;
-
-    const legalMoves = getLegalMoves(
-      activePiece,
-      gameState.pieces,
-      gameState.blockedOrthEdges,
-      gameState.blockedDiagEdges,
-    );
-
-    if (legalMoves.length === 0) {
-      handlePass();
-      return;
-    }
-
-    // Simple bot: pick a random legal move
-    const randomMove = legalMoves[Math.floor(Math.random() * legalMoves.length)];
-    handleMove(randomMove);
-  };
 
   // WebSocket handlers for online mode
   useEffect(() => {

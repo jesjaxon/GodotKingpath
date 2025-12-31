@@ -1774,19 +1774,12 @@ export default function ChessLabyrinth() {
                           {hasTopWall && (
                             <div
                               className={cn(
-                                "absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
-                                (!isRunnerMode || (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn)) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                                "absolute top-0 left-0 right-0 bg-gradient-to-b from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90"
                               )}
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && !isBotThinking) {
-                                  // In Runner mode, only White can move walls and only after piece move
-                                  if (isRunnerMode) {
-                                    if (gameState.turn !== "W" || !pieceMoveThisTurn) {
-                                      return;
-                                    }
-                                  }
                                   setSelectedWall({ square, edge: "top" });
                                 }
                               }}
@@ -1795,18 +1788,12 @@ export default function ChessLabyrinth() {
                           {hasBottomWall && (
                             <div
                               className={cn(
-                                "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
-                                (!isRunnerMode || (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn)) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                                "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90"
                               )}
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && !isBotThinking) {
-                                  if (isRunnerMode) {
-                                    if (gameState.turn !== "W" || !pieceMoveThisTurn) {
-                                      return;
-                                    }
-                                  }
                                   setSelectedWall({ square, edge: "bottom" });
                                 }
                               }}
@@ -1815,18 +1802,12 @@ export default function ChessLabyrinth() {
                           {hasLeftWall && (
                             <div
                               className={cn(
-                                "absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
-                                (!isRunnerMode || (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn)) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                                "absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90"
                               )}
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && !isBotThinking) {
-                                  if (isRunnerMode) {
-                                    if (gameState.turn !== "W" || !pieceMoveThisTurn) {
-                                      return;
-                                    }
-                                  }
                                   setSelectedWall({ square, edge: "left" });
                                 }
                               }}
@@ -1835,18 +1816,12 @@ export default function ChessLabyrinth() {
                           {hasRightWall && (
                             <div
                               className={cn(
-                                "absolute right-0 top-0 bottom-0 bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all",
-                                (!isRunnerMode || (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn)) ? "cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90" : ""
+                                "absolute right-0 top-0 bottom-0 bg-gradient-to-l from-amber-400/80 to-amber-600/80 z-10 shadow-md shadow-amber-600/30 transition-all cursor-pointer hover:from-amber-300/90 hover:to-amber-500/90"
                               )}
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!gameState.winner && !isBotThinking) {
-                                  if (isRunnerMode) {
-                                    if (gameState.turn !== "W" || !pieceMoveThisTurn) {
-                                      return;
-                                    }
-                                  }
                                   setSelectedWall({ square, edge: "right" });
                                 }
                               }}

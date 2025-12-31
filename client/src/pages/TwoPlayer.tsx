@@ -457,43 +457,49 @@ export default function TwoPlayer() {
 
     // This is the modified handler for 'match_found'
     const handleMatchFound = (data: any) => {
-      console.log('🎯 Match found!', data);
+      console.log('Match found:', data);
       setIsSearchingMatch(false);
 
-      // Check if this is a bot match or real player match
+      // If it's a bot match, handle locally
       if (data.opponent?.isBot) {
-        console.log('🤖 Bot match detected, redirecting to /match-play');
+        console.log('Bot match - initializing locally');
+        setRoomId(null); // No room for bot matches
+        setMyPlayerNumber(1);
+        setOpponentName(data.opponent?.name || 'Bot');
+        setOpponentProfileId(data.opponentProfileId || null);
 
-        // Store match settings in sessionStorage
-        const matchSettings = {
-          ...data.gameSettings,
-          botName: data.opponent.name,
-          botRating: data.opponent.rating,
-          botProfileId: data.opponent.profileId
-        };
-        console.log('📦 Storing match settings:', matchSettings);
-        sessionStorage.setItem('matchSettings', JSON.stringify(matchSettings));
+        if (data.opponent?.rating) {
+          setPlayer2Rating(data.opponent.rating);
+        }
 
-        // Redirect to match-play
-        window.location.href = '/match-play';
+        const newGameState = initializeGame(data.gameSettings?.gameMode || gameMode);
+        setGameState(newGameState);
+        setGameStartTime(Date.now());
       } else {
-        console.log('👥 Real player match detected, redirecting to /pvp-match');
+        // PvP match - redirect to PvPMatch page with data
+        console.log('PvP match found - redirecting to PvPMatch page');
 
-        // Store match data in sessionStorage for PvPMatch to use
-        const pvpMatchData = {
+        const pvpData = {
           roomId: data.roomId,
-          isHost: data.isHost || false,
-          playerNumber: data.playerNumber || (data.isHost ? 1 : 2),
-          playerName: playerName,
-          opponentName: data.opponent?.name || 'Opponent',
-          opponentProfileId: data.opponentProfileId,
-          gameSettings: data.gameSettings
+          playerNumber: data.playerNumber,
+          playerName: data.playerName || playerName,
+          opponentName: data.opponentName || data.opponent?.name || 'Opponent',
+          playerProfileId: data.playerProfileId || playerProfileId,
+          opponentProfileId: data.opponentProfileId || null,
+          playerRating: data.playerRating || player1Rating,
+          opponentRating: data.opponentRating || data.opponent?.rating || 1000,
+          gameSettings: data.gameSettings || {
+            boardSize: 8,
+            gameMode: 'hardcore',
+            kingPosition: 'bottom-right'
+          }
         };
-        console.log('📦 Storing PvP match data for /pvp-match:', pvpMatchData);
-        sessionStorage.setItem('pvpMatchData', JSON.stringify(pvpMatchData));
 
-        // Hard redirect to pvp-match to ensure clean page load
-        window.location.href = '/pvp-match';
+        // Store in sessionStorage for PvPMatch to read
+        sessionStorage.setItem('pvpMatchData', JSON.stringify(pvpData));
+
+        // Navigate to PvPMatch page
+        setLocation('/pvp-match');
       }
     };
 

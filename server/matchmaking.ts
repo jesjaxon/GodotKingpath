@@ -121,11 +121,14 @@ class MatchmakingQueue {
         playerNumber: 1,
         playerName: player1.playerName,
         opponentName: player2.playerName,
+        playerRating: player1.rating,
+        opponentRating: player2.rating,
         opponent: {
           name: player2.playerName,
           rating: player2.rating,
           isBot: false
         },
+        playerProfileId: player1.playerId,
         opponentProfileId: player2.playerId,
         gameSettings: {
           boardSize: 8,
@@ -146,11 +149,14 @@ class MatchmakingQueue {
         playerNumber: 2,
         playerName: player2.playerName,
         opponentName: player1.playerName,
+        playerRating: player2.rating,
+        opponentRating: player1.rating,
         opponent: {
           name: player1.playerName,
           rating: player1.rating,
           isBot: false
         },
+        playerProfileId: player2.playerId,
         opponentProfileId: player1.playerId,
         gameSettings: {
           boardSize: 8,

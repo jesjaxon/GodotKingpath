@@ -248,10 +248,10 @@ const computeVisibility = (
   // Only show pieces that are in direct line of movement from the runner
   if (isRunnerMode) {
     const whiteRunner = pieces.find((p) => p.owner === 'W' && !p.captured);
-    
+
     if (whiteRunner) {
       const newWhiteVisibility = new Set<string>();
-      
+
       // Check each enemy piece to see if it's in line of sight
       for (const enemyPiece of pieces.filter(
         (p) => !p.captured && p.owner === 'B',
@@ -259,22 +259,22 @@ const computeVisibility = (
         // Check if there's a clear path from runner to enemy piece
         const [runnerRank, runnerFile] = squareToCoords(whiteRunner.square);
         const [enemyRank, enemyFile] = squareToCoords(enemyPiece.square);
-        
+
         const dr = enemyRank - runnerRank;
         const df = enemyFile - runnerFile;
-        
+
         // Check if it's in rook's line of sight (straight line)
         const isStraightLine = (dr === 0 || df === 0);
-        
+
         if (isStraightLine) {
           // Check if path is clear
           let blocked = false;
           const steps = Math.max(Math.abs(dr), Math.abs(df));
-          
+
           if (steps > 0) {
             const rStep = dr / steps;
             const fStep = df / steps;
-            
+
             for (let i = 1; i < steps; i++) {
               const currentSquare = coordsToSquare(
                 runnerRank + Math.round(rStep * i),
@@ -284,21 +284,21 @@ const computeVisibility = (
                 runnerRank + Math.round(rStep * (i + 1)),
                 runnerFile + Math.round(fStep * (i + 1))
               );
-              
+
               // Check for wall blocking the path
               if (blockedOrth.has(canonicalEdgeKey(currentSquare, nextSquare))) {
                 blocked = true;
                 break;
               }
             }
-            
+
             if (!blocked) {
               newWhiteVisibility.add(enemyPiece.id);
             }
           }
         }
       }
-      
+
       visibility.W = newWhiteVisibility;
     }
   }
@@ -426,13 +426,13 @@ export default function ChessLabyrinth() {
 
     const handleMatchFound = (data: any) => {
       console.log('Match found for Chess Labyrinth:', data);
-      
+
       // Check if this is actually a Chess Labyrinth match
       if (data.gameSettings?.gameType !== 'chess-labyrinth' && data.gameSettings?.gameMode !== 'labyrinth') {
         console.log('Not a Chess Labyrinth match, ignoring');
         return;
       }
-      
+
       setIsSearchingMatch(false);
       setRoomId(data.roomId);
       setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
@@ -553,18 +553,18 @@ export default function ChessLabyrinth() {
 
   const startSetup = (runnerMode: boolean = false) => {
     let initialPieces: Piece[];
-    
+
     if (runnerMode) {
       // Runner mode: White has 1 Rook (runner), Black has R, Q, B, N (chasers)
       initialPieces = [
         { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
-        
+
         { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
         { id: "B-Q1", owner: "B", type: "Q", square: "d8", captured: false },
         { id: "B-B1", owner: "B", type: "B", square: "f8", captured: false },
         { id: "B-N1", owner: "B", type: "N", square: "h8", captured: false },
       ];
-      
+
       setIsRunnerMode(true);
     } else {
       // Classic mode: 5 pieces each
@@ -587,7 +587,7 @@ export default function ChessLabyrinth() {
     setSetupPhase(runnerMode ? "done" : "white-runner");
     setSelectedRunner(null);
     setWhiteRunner("");
-    
+
     if (runnerMode) {
       // Start Runner mode game immediately
       const blockedOrth = new Set(
@@ -799,7 +799,7 @@ export default function ChessLabyrinth() {
     // In Runner mode, White stays on turn (to allow wall movement), Black cycles through pieces
     let newTurn: Owner;
     let newActiveIndex = { ...gameState.activeIndexByPlayer };
-    
+
     if (isRunnerMode) {
       if (gameState.turn === "W") {
         // Runner stays on White's turn (will move to Black after wall move or manual advance)
@@ -808,7 +808,7 @@ export default function ChessLabyrinth() {
         // Black cycles through all 4 chasers, then passes turn to White
         const blackPieceCount = 4;
         newActiveIndex.B = (gameState.activeIndexByPlayer.B + 1) % blackPieceCount;
-        
+
         // If we've cycled through all Black pieces, switch to White
         if (newActiveIndex.B === 0) {
           newTurn = "W";
@@ -902,7 +902,7 @@ export default function ChessLabyrinth() {
 
     // In Runner mode, after wall move, switch to Black's turn (first chaser)
     const newTurn: Owner = isRunnerMode ? "B" : (gameState.turn === "W" ? "B" : "W");
-    const newActiveIndex = isRunnerMode 
+    const newActiveIndex = isRunnerMode
       ? { W: 0, B: 0 } // Reset both to start of their turn cycles
       : {
           ...gameState.activeIndexByPlayer,
@@ -1290,6 +1290,7 @@ export default function ChessLabyrinth() {
                               isSelectableRunner &&
                                 "ring-2 ring-primary cursor-pointer hover:bg-primary/20 hover:scale-105",
                               selectedRunner === piece?.id && "bg-primary/30 scale-105",
+                              isBotThinking && "opacity-60 cursor-not-allowed"
                             )}
                             style={{
                               width: `${tileSize}px`,
@@ -1299,7 +1300,8 @@ export default function ChessLabyrinth() {
                             onClick={() => {
                               if (
                                 setupPhase.includes("runner") &&
-                                isSelectableRunner
+                                isSelectableRunner &&
+                                !isBotThinking
                               ) {
                                 setSelectedRunner(piece.id);
                               }
@@ -1605,7 +1607,7 @@ export default function ChessLabyrinth() {
                       const piece = gameState.pieces.find(
                         (p) => p.square === square && !p.captured,
                       );
-                      const isExit = isRunnerMode 
+                      const isExit = isRunnerMode
                         ? square === "e8"  // Only e8 exit in Runner mode
                         : (square === "e8" && currentPlayer === "W") ||
                           (square === "e1" && currentPlayer === "B");
@@ -1675,10 +1677,11 @@ export default function ChessLabyrinth() {
                               ? "bg-card border-border/30"
                               : "bg-card/80 border-border/20",
                             isExit && "bg-primary/10 border-primary/30 shadow-[0_0_15px_rgba(234,179,8,0.1)]",
-                            isHighlighted && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105 ring-2 ring-accent",
+                            isHighlighted && !isBotThinking && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105 ring-2 ring-accent",
                             isActive && "bg-primary border-primary shadow-[0_0_20px_rgba(234,179,8,0.4)] z-10 scale-110 ring-2 ring-background",
                             isRunner && "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-[0.5em]",
-                            !isHighlighted && !isActive && "opacity-80"
+                            !isHighlighted && !isActive && "opacity-80",
+                            isBotThinking && "opacity-60"
                           )}
                           style={{
                             width: `${tileSize}px`,
@@ -1686,13 +1689,13 @@ export default function ChessLabyrinth() {
                             fontSize: `${Math.max(16, tileSize * 0.5)}px`
                           }}
                           onClick={() => {
-                            if (isHighlighted) {
+                            if (isHighlighted && !isBotThinking) {
                               handleMove(square);
                             }
                           }}
                         >
                            {/* Valid Move Indicator */}
-                          {isHighlighted && !isActive && (
+                          {isHighlighted && !isActive && !isBotThinking && (
                             <div className="absolute top-1 left-1 w-1.5 h-1.5 bg-accent rounded-full animate-pulse z-50" />
                           )}
 
@@ -1703,7 +1706,7 @@ export default function ChessLabyrinth() {
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece) {
+                                if (!gameState.winner && activePiece && !isBotThinking) {
                                   setSelectedWall({ square, edge: "top" });
                                 }
                               }}
@@ -1715,7 +1718,7 @@ export default function ChessLabyrinth() {
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece) {
+                                if (!gameState.winner && activePiece && !isBotThinking) {
                                   setSelectedWall({ square, edge: "bottom" });
                                 }
                               }}
@@ -1727,7 +1730,7 @@ export default function ChessLabyrinth() {
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece) {
+                                if (!gameState.winner && activePiece && !isBotThinking) {
                                   setSelectedWall({ square, edge: "left" });
                                 }
                               }}
@@ -1739,7 +1742,7 @@ export default function ChessLabyrinth() {
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece) {
+                                if (!gameState.winner && activePiece && !isBotThinking) {
                                   setSelectedWall({ square, edge: "right" });
                                 }
                               }}
@@ -1824,8 +1827,8 @@ export default function ChessLabyrinth() {
               🧱 Move Wall
             </DialogTitle>
             <DialogDescription className="text-center pt-2 text-base text-accent">
-              {isRunnerMode && gameState?.turn === "B" 
-                ? "Chasers cannot move walls!" 
+              {isRunnerMode && gameState?.turn === "B"
+                ? "Chasers cannot move walls!"
                 : "Tap an arrow to move the wall"}
             </DialogDescription>
           </DialogHeader>
@@ -1835,7 +1838,8 @@ export default function ChessLabyrinth() {
               className="w-20 h-20 text-4xl font-bold shadow-xl transition-all hover:scale-110"
               disabled={
                 selectedWall?.edge === "top" ||
-                (selectedWall && squareToCoords(selectedWall.square)[0] >= 7)
+                (selectedWall && squareToCoords(selectedWall.square)[0] >= 7) ||
+                isBotThinking
               }
               variant={selectedWall?.edge === "top" ? "secondary" : "default"}
             >
@@ -1847,7 +1851,8 @@ export default function ChessLabyrinth() {
                 className="w-20 h-20 text-4xl font-bold shadow-xl transition-all hover:scale-110"
                 disabled={
                   selectedWall?.edge === "left" ||
-                  (selectedWall && squareToCoords(selectedWall.square)[1] <= 0)
+                  (selectedWall && squareToCoords(selectedWall.square)[1] <= 0) ||
+                  isBotThinking
                 }
                 variant={
                   selectedWall?.edge === "left" ? "secondary" : "default"
@@ -1864,7 +1869,8 @@ export default function ChessLabyrinth() {
                 className="w-20 h-20 text-4xl font-bold shadow-xl transition-all hover:scale-110"
                 disabled={
                   selectedWall?.edge === "right" ||
-                  (selectedWall && squareToCoords(selectedWall.square)[1] >= 7)
+                  (selectedWall && squareToCoords(selectedWall.square)[1] >= 7) ||
+                  isBotThinking
                 }
                 variant={
                   selectedWall?.edge === "right" ? "secondary" : "default"
@@ -1878,7 +1884,8 @@ export default function ChessLabyrinth() {
               className="w-20 h-20 text-4xl font-bold shadow-xl transition-all hover:scale-110"
               disabled={
                 selectedWall?.edge === "bottom" ||
-                (selectedWall && squareToCoords(selectedWall.square)[0] <= 0)
+                (selectedWall && squareToCoords(selectedWall.square)[0] <= 0) ||
+                isBotThinking
               }
               variant={
                 selectedWall?.edge === "bottom" ? "secondary" : "default"

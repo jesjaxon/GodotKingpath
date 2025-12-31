@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -370,7 +369,7 @@ export default function ChessLabyrinth() {
       setRoomId(data.roomId);
       setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
       setOpponentName(data.opponentName || 'Opponent');
-      
+
       // Start the game automatically
       const initialPieces: Piece[] = [
         { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
@@ -711,7 +710,7 @@ export default function ChessLabyrinth() {
 
     // Check if the new edge would be out of bounds
     const [rank, file] = squareToCoords(selectedWall.square);
-    
+
     // Prevent walls from going off the board edges
     if (newEdge === "top" && rank >= 7) return; // Can't place wall on top of rank 8
     if (newEdge === "bottom" && rank <= 0) return; // Can't place wall on bottom of rank 1
@@ -823,6 +822,77 @@ export default function ChessLabyrinth() {
       setHighlightedMoves([]);
     }
   }, [selectedPiece, gameState, selectedWall]);
+
+  useEffect(() => {
+    // Bot makes move if it's Black's turn and in bot mode
+    if (isBotMode && gameState?.turn === "B" && !isOnlineMode) {
+      setIsBotThinking(true);
+      const timer = setTimeout(() => {
+        const activePieceId =
+          gameState.moveOrderByPlayer.B[gameState.activeIndexByPlayer.B];
+        const activePiece = gameState.pieces.find((p) => p.id === activePieceId);
+
+        if (!activePiece || activePiece.captured) {
+          setIsBotThinking(false);
+          return;
+        }
+
+        const legalMoves = getLegalMoves(
+          activePiece,
+          gameState.pieces,
+          gameState.blockedOrthEdges,
+          gameState.blockedDiagEdges,
+        );
+
+        if (legalMoves.length === 0) {
+          handlePass();
+          setIsBotThinking(false);
+          return;
+        }
+
+        // Strategic bot: prioritize capturing enemy pieces and moving toward exit
+        const scoredMoves = legalMoves.map(square => {
+          let score = 0;
+          const piece = gameState.pieces.find(p => p.square === square && !p.captured);
+
+          // Prioritize capturing enemy pieces
+          if (piece && piece.owner !== "B") {
+            score += 100;
+            // Extra priority for capturing the runner
+            if (piece.id === gameState.runnerIdByPlayer.W) {
+              score += 500;
+            }
+          }
+
+          // Prioritize moving toward exit (e1 for Black)
+          const [rank, file] = squareToCoords(square);
+          const distanceToExit = Math.abs(rank - 0) + Math.abs(file - 4); // e1 is row 0, col 4
+          score += (14 - distanceToExit) * 5;
+
+          // If this is the runner, extra priority for moving toward exit
+          if (activePiece.id === gameState.runnerIdByPlayer.B) {
+            score += (14 - distanceToExit) * 10;
+          }
+
+          return { square, score };
+        });
+
+        scoredMoves.sort((a, b) => b.score - a.score);
+
+        // Pick from top 3 moves for some variety
+        const topMoves = scoredMoves.slice(0, Math.min(3, scoredMoves.length));
+        const chosenMove = topMoves[Math.floor(Math.random() * topMoves.length)];
+
+        handleMove(chosenMove.square);
+        setIsBotThinking(false);
+      }, 1000);
+      return () => {
+        clearTimeout(timer);
+        setIsBotThinking(false);
+      };
+    }
+  }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode]);
+
 
   if (!gameState || setupPhase !== "done") {
     return (
@@ -1033,7 +1103,7 @@ export default function ChessLabyrinth() {
 
               <div className="space-y-3">
                 <h3 className="font-bold text-primary text-base">📋 How to Play</h3>
-                
+
                 <div className="pl-4 space-y-3">
                   <div>
                     <p className="font-semibold text-primary">1. Setup Phase</p>
@@ -1214,6 +1284,9 @@ export default function ChessLabyrinth() {
             <div className="text-xs sm:text-sm text-accent">
               Active: {activePiece ? getPieceSymbol(activePiece.type) : "?"}
             </div>
+            {isBotThinking && (
+              <div className="text-xs text-primary/70">Bot is thinking...</div>
+            )}
           </Card>
 
           <Card className="p-2 sm:p-3 bg-card/50">

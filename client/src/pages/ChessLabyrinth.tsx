@@ -825,7 +825,7 @@ export default function ChessLabyrinth() {
 
   useEffect(() => {
     // Bot makes move if it's Black's turn and in bot mode
-    if (isBotMode && gameState?.turn === "B" && !isOnlineMode) {
+    if (isBotMode && gameState?.turn === "B" && !isOnlineMode && !gameState.winner) {
       setIsBotThinking(true);
       const timer = setTimeout(() => {
         const activePieceId =
@@ -891,7 +891,7 @@ export default function ChessLabyrinth() {
         setIsBotThinking(false);
       };
     }
-  }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode]);
+  }, [gameState?.turn, gameState?.activeIndexByPlayer, isBotMode, isOnlineMode, gameState?.winner]);
 
 
   if (!gameState || setupPhase !== "done") {
@@ -940,19 +940,26 @@ export default function ChessLabyrinth() {
           <Card className="p-6 bg-card/50 backdrop-blur-sm border border-border/50">
             <div className="text-center space-y-4">
               <h2 className="text-xl font-bold text-primary">
-                {setupPhase === "initial" && "Chess Labyrinth - Setup"}
-                {setupPhase === "white-runner" && "White: Select Your Runner"}
-                {setupPhase === "black-runner" && "Black: Select Your Runner"}
+                {setupPhase === "initial" && "🏰 Chess Labyrinth - Choose Mode"}
+                {setupPhase === "white-runner" && "⚪ White: Select Your Runner"}
+                {setupPhase === "black-runner" && "⚫ Black: Select Your Runner"}
               </h2>
 
               <div className="text-accent text-sm">
                 {setupPhase === "initial" && (
-                  <p>Board is ready! Choose your game mode.</p>
+                  <div className="space-y-2">
+                    <p className="font-semibold">Navigate the maze and reach the exit!</p>
+                    <p className="text-xs text-muted-foreground">
+                      • Online: Compete against real players<br/>
+                      • Computer: Practice against AI<br/>
+                      • 2 Player: Pass-and-play locally
+                    </p>
+                  </div>
                 )}
                 {setupPhase.includes("runner") && (
                   <p>
-                    Choose which piece will be your secret Runner (goal: reach
-                    opponent's exit)
+                    Choose which piece will be your secret Runner<br/>
+                    <span className="text-xs text-muted-foreground">Goal: Reach opponent's exit (green square) with your Runner</span>
                   </p>
                 )}
               </div>
@@ -961,18 +968,26 @@ export default function ChessLabyrinth() {
                 <div className="flex flex-col gap-3 justify-center">
                   <Button
                     onClick={handleAutoMatch}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90"
+                    className="bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white font-semibold py-3"
                   >
-                    🌐 Online Auto Match
+                    🌐 Play Online (Auto Match)
                   </Button>
-                  <div className="flex gap-4 justify-center">
+                  <div className="relative my-2">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-border/50" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
+                  </div>
+                  <div className="flex gap-3 justify-center">
                     <Button
                       onClick={() => {
                         setIsBotMode(true);
                         startSetup();
                       }}
                       variant="outline"
-                      className="border-primary text-primary flex-1"
+                      className="border-green-500/50 text-green-400 hover:bg-green-500/10 flex-1 py-3"
                     >
                       🤖 vs Computer
                     </Button>
@@ -982,9 +997,9 @@ export default function ChessLabyrinth() {
                         startSetup();
                       }}
                       variant="outline"
-                      className="border-primary text-primary flex-1"
+                      className="border-orange-500/50 text-orange-400 hover:bg-orange-500/10 flex-1 py-3"
                     >
-                      👥 Local 2P
+                      👥 Local 2 Player
                     </Button>
                   </div>
                 </div>
@@ -1279,13 +1294,16 @@ export default function ChessLabyrinth() {
 
           <Card className="p-2 sm:p-3 bg-card/50 text-center">
             <div className="text-base sm:text-lg font-bold text-primary">
-              {currentPlayer === "W" ? "White's Turn" : "Black's Turn"}
+              {currentPlayer === "W" ? "⚪ White's Turn" : "⚫ Black's Turn"}
             </div>
             <div className="text-xs sm:text-sm text-accent">
-              Active: {activePiece ? getPieceSymbol(activePiece.type) : "?"}
+              Active: {activePiece ? getPieceSymbol(activePiece.type) : "?"} {activePiece ? `(${activePiece.id.split('-')[1]})` : ""}
             </div>
             {isBotThinking && (
-              <div className="text-xs text-primary/70">Bot is thinking...</div>
+              <div className="text-xs text-yellow-400 animate-pulse mt-1">🤖 Bot is thinking...</div>
+            )}
+            {!isBotThinking && isBotMode && currentPlayer === "W" && (
+              <div className="text-xs text-blue-400 mt-1">Your turn to move</div>
             )}
           </Card>
 

@@ -417,8 +417,13 @@ export default function ChessLabyrinth() {
           gameState.activeIndexByPlayer[gameState.turn]
         ];
       setSelectedPiece(activeId);
+      
+      // In Runner mode, clear highlighted moves when turn changes to force reselection
+      if (isRunnerMode && gameState.turn === "B") {
+        setHighlightedMoves([]);
+      }
     }
-  }, [gameState?.turn, gameState?.activeIndexByPlayer]);
+  }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode]);
 
   // WebSocket handlers for online mode
   useEffect(() => {
@@ -979,9 +984,9 @@ export default function ChessLabyrinth() {
   }, [gameState, selectedPiece]);
 
   useEffect(() => {
-    if (gameState && selectedPiece && !selectedWall) {
+    if (gameState && selectedPiece && !selectedWall && !gameState.winner) {
       const piece = gameState.pieces.find((p) => p.id === selectedPiece);
-      if (piece) {
+      if (piece && !piece.captured) {
         const moves = getLegalMoves(
           piece,
           gameState.pieces,
@@ -989,6 +994,8 @@ export default function ChessLabyrinth() {
           gameState.blockedDiagEdges,
         );
         setHighlightedMoves(moves);
+      } else {
+        setHighlightedMoves([]);
       }
     } else {
       setHighlightedMoves([]);

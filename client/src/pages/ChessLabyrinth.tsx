@@ -409,6 +409,7 @@ export default function ChessLabyrinth() {
   const [opponentName, setOpponentName] = useState('Opponent');
   const [playerName, setPlayerName] = useState('You');
   const [isRunnerMode, setIsRunnerMode] = useState(false);
+  const [pieceMoveThisTurn, setPieceMoveThisTurn] = useState(false);
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner && !showPassDevice) {
@@ -423,6 +424,9 @@ export default function ChessLabyrinth() {
         setHighlightedMoves([]);
       }
     }
+    
+    // Reset piece move tracker when turn changes
+    setPieceMoveThisTurn(false);
   }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode, showPassDevice]);
 
   // WebSocket handlers for online mode
@@ -733,6 +737,9 @@ export default function ChessLabyrinth() {
 
     // In online mode, only allow moves when it's your turn
     if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
+    
+    // In Runner mode, prevent multiple piece moves per turn for White
+    if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn) return;
 
     const piece = gameState.pieces.find((p) => p.id === selectedPiece);
     if (!piece || piece.captured || piece.owner !== gameState.turn) return;
@@ -844,6 +851,11 @@ export default function ChessLabyrinth() {
     setGameState(newState);
     setSelectedPiece(null);
     setHighlightedMoves([]);
+    
+    // Mark that piece was moved this turn (for Runner mode White)
+    if (isRunnerMode && gameState.turn === "W") {
+      setPieceMoveThisTurn(true);
+    }
 
     // Sync to opponent in online mode
     if (isOnlineMode && roomId) {
@@ -873,6 +885,12 @@ export default function ChessLabyrinth() {
 
     // In Runner mode, only White (runner) can move walls
     if (isRunnerMode && gameState.turn !== "W") {
+      setSelectedWall(null);
+      return;
+    }
+    
+    // In Runner mode, White must move piece before moving wall
+    if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) {
       setSelectedWall(null);
       return;
     }
@@ -930,6 +948,7 @@ export default function ChessLabyrinth() {
     setSelectedPiece(null);
     setHighlightedMoves([]);
     setSelectedWall(null);
+    setPieceMoveThisTurn(false); // Reset for next turn
 
     // Sync to opponent in online mode
     if (isOnlineMode && roomId) {

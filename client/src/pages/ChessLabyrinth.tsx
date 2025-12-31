@@ -596,7 +596,7 @@ export default function ChessLabyrinth() {
     }
   };
 
-  const handleMove = (to: string) => {
+  const handleMove = React.useCallback((to: string) => {
     if (!gameState || gameState.winner || !selectedPiece) return;
 
     // In online mode, only allow moves when it's your turn
@@ -694,7 +694,7 @@ export default function ChessLabyrinth() {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
-  };
+  }, [gameState, selectedPiece, isOnlineMode, myPlayerNumber, roomId, isBotMode]);
 
   const handleWallMove = (newEdge: "top" | "bottom" | "left" | "right") => {
     if (!gameState || gameState.winner || !selectedPiece || !selectedWall)
@@ -771,7 +771,7 @@ export default function ChessLabyrinth() {
     }
   };
 
-  const handlePass = () => {
+  const handlePass = React.useCallback(() => {
     if (!gameState || gameState.winner || !selectedPiece) return;
 
     const piece = gameState.pieces.find((p) => p.id === selectedPiece);
@@ -804,7 +804,7 @@ export default function ChessLabyrinth() {
     setSelectedPiece(null);
     setShowPassDevice(true);
     setTimeout(() => setShowPassDevice(false), 1500);
-  };
+  }, [gameState, selectedPiece]);
 
   useEffect(() => {
     if (gameState && selectedPiece && !selectedWall) {

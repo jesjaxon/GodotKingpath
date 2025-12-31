@@ -796,11 +796,32 @@ export default function ChessLabyrinth() {
       isRunnerMode,
     );
 
-    const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
-    const newActiveIndex = {
-      ...gameState.activeIndexByPlayer,
-      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
-    };
+    // In Runner mode, White stays on turn (to allow wall movement), Black cycles through pieces
+    let newTurn: Owner;
+    let newActiveIndex = { ...gameState.activeIndexByPlayer };
+    
+    if (isRunnerMode) {
+      if (gameState.turn === "W") {
+        // Runner stays on White's turn (will move to Black after wall move or manual advance)
+        newTurn = "W";
+      } else {
+        // Black cycles through all 4 chasers, then passes turn to White
+        const blackPieceCount = 4;
+        newActiveIndex.B = (gameState.activeIndexByPlayer.B + 1) % blackPieceCount;
+        
+        // If we've cycled through all Black pieces, switch to White
+        if (newActiveIndex.B === 0) {
+          newTurn = "W";
+          newActiveIndex.W = 0; // Reset White's index
+        } else {
+          newTurn = "B"; // Stay on Black's turn for next chaser
+        }
+      }
+    } else {
+      // Classic mode
+      newTurn = gameState.turn === "W" ? "B" : "W";
+      newActiveIndex[gameState.turn] = (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5;
+    }
 
     const logEntry = `${gameState.turn} ${piece.type} ${piece.square}→${to}${capturedPiece ? " (capture)" : ""}`;
 
@@ -835,7 +856,7 @@ export default function ChessLabyrinth() {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
-  }, [gameState, selectedPiece, isOnlineMode, myPlayerNumber, roomId, isBotMode]);
+  }, [gameState, selectedPiece, isOnlineMode, myPlayerNumber, roomId, isBotMode, isRunnerMode]);
 
   const handleWallMove = (newEdge: "top" | "bottom" | "left" | "right") => {
     if (!gameState || gameState.winner || !selectedPiece || !selectedWall)
@@ -879,11 +900,14 @@ export default function ChessLabyrinth() {
       isRunnerMode,
     );
 
-    const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
-    const newActiveIndex = {
-      ...gameState.activeIndexByPlayer,
-      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
-    };
+    // In Runner mode, after wall move, switch to Black's turn (first chaser)
+    const newTurn: Owner = isRunnerMode ? "B" : (gameState.turn === "W" ? "B" : "W");
+    const newActiveIndex = isRunnerMode 
+      ? { W: 0, B: 0 } // Reset both to start of their turn cycles
+      : {
+          ...gameState.activeIndexByPlayer,
+          [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
+        };
 
     const logEntry = `${gameState.turn} moved wall from ${selectedWall.edge} to ${newEdge}`;
 

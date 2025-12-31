@@ -1297,17 +1297,15 @@ export default function ChessLabyrinth() {
           </div>
 
           {/* Game Board */}
-          <Card className="p-3 sm:p-6 bg-card/60 backdrop-blur-md border-2 border-primary/40 shadow-2xl flex-1 flex items-center justify-center">
+          <Card className="p-2 sm:p-4 bg-card/60 backdrop-blur-md border-2 border-primary/40 shadow-2xl flex-1 flex items-center justify-center">
             <div className="flex justify-center w-full h-full items-center">
               <div className="inline-block bg-gradient-to-br from-background/50 to-background/30 p-2 sm:p-3 rounded-xl border border-primary/20 shadow-inner">
                 <div
-                  className="grid grid-cols-8 gap-0 border-4 border-primary/60 relative rounded-lg overflow-hidden shadow-2xl"
+                  className="grid border-4 border-primary/60 relative rounded-lg overflow-hidden shadow-2xl"
                   style={{
-                    width: 'min(85vw, 85vh, 600px)',
-                    height: 'min(85vw, 85vh, 600px)',
-                    aspectRatio: '1/1',
                     gridTemplateRows: "repeat(8, 1fr)",
                     gridTemplateColumns: "repeat(8, 1fr)",
+                    gap: typeof window !== 'undefined' && window.innerWidth < 640 ? '1px' : '2px'
                   }}
                 >
                   {Array.from({ length: 8 }, (_, r) => 7 - r).map((rank) =>
@@ -1366,9 +1364,15 @@ export default function ChessLabyrinth() {
                           ),
                         );
 
-                      const tileSize = typeof window !== 'undefined' && window.innerWidth < 640
-                        ? 'min(10vw, 10vh, 48px)'
-                        : 'min(8vw, 8vh, 72px)';
+                      // Calculate responsive tile size
+                      const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+                      const availableWidth = typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 24 : 96) : 600;
+                      const availableHeight = typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 200 : 280) : 600;
+                      const boardSpace = Math.min(availableWidth, availableHeight);
+                      const gap = isMobile ? 1 : 2;
+                      const totalGaps = gap * 7; // 7 gaps for 8 tiles
+                      const calculatedTileSize = Math.floor((boardSpace - totalGaps) / 8);
+                      const tileSize = Math.max(isMobile ? 32 : 48, Math.min(isMobile ? 48 : 72, calculatedTileSize));
 
                       return (
                         <button
@@ -1385,9 +1389,9 @@ export default function ChessLabyrinth() {
                             !isHighlighted && !isActive && "opacity-80"
                           )}
                           style={{
-                            width: tileSize,
-                            height: tileSize,
-                            fontSize: `calc(${tileSize} * 0.4)`
+                            width: `${tileSize}px`,
+                            height: `${tileSize}px`,
+                            fontSize: `${Math.max(16, tileSize * 0.5)}px`
                           }}
                           onClick={() => {
                             if (isHighlighted) {

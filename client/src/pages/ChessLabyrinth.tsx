@@ -1010,6 +1010,7 @@ export default function ChessLabyrinth() {
 
     setShowWallMoveDialog(false);
     setPieceMoveThisTurn(false);
+    setSelectedWall(null);
 
     // Switch to Black's turn
     const newTurn: Owner = "B";
@@ -1027,6 +1028,12 @@ export default function ChessLabyrinth() {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
+  };
+
+  const handleWallMoveYes = () => {
+    // Close the dialog and allow wall selection
+    setShowWallMoveDialog(false);
+    // Don't reset pieceMoveThisTurn - keep it true so walls can be moved
   };
 
   useEffect(() => {
@@ -1766,7 +1773,11 @@ export default function ChessLabyrinth() {
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece && !isBotThinking) {
+                                if (!gameState.winner && !isBotThinking) {
+                                  // In Runner mode, only allow wall moves after piece move
+                                  if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) {
+                                    return;
+                                  }
                                   setSelectedWall({ square, edge: "top" });
                                 }
                               }}
@@ -1778,7 +1789,10 @@ export default function ChessLabyrinth() {
                               style={{ height: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece && !isBotThinking) {
+                                if (!gameState.winner && !isBotThinking) {
+                                  if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) {
+                                    return;
+                                  }
                                   setSelectedWall({ square, edge: "bottom" });
                                 }
                               }}
@@ -1790,7 +1804,10 @@ export default function ChessLabyrinth() {
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece && !isBotThinking) {
+                                if (!gameState.winner && !isBotThinking) {
+                                  if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) {
+                                    return;
+                                  }
                                   setSelectedWall({ square, edge: "left" });
                                 }
                               }}
@@ -1802,7 +1819,10 @@ export default function ChessLabyrinth() {
                               style={{ width: 'max(3px, 0.6vh)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!gameState.winner && activePiece && !isBotThinking) {
+                                if (!gameState.winner && !isBotThinking) {
+                                  if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) {
+                                    return;
+                                  }
                                   setSelectedWall({ square, edge: "right" });
                                 }
                               }}
@@ -1991,7 +2011,7 @@ export default function ChessLabyrinth() {
           </DialogHeader>
           <div className="flex gap-3 pt-4">
             <Button
-              onClick={() => setShowWallMoveDialog(false)}
+              onClick={handleWallMoveYes}
               className="flex-1 bg-primary text-primary-foreground"
             >
               Yes, Move Wall

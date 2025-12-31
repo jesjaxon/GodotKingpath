@@ -348,6 +348,7 @@ export default function ChessLabyrinth() {
   const [myPlayerNumber, setMyPlayerNumber] = useState<'W' | 'B'>('W');
   const [opponentName, setOpponentName] = useState('Opponent');
   const [playerName, setPlayerName] = useState('You');
+  const [isRunnerMode, setIsRunnerMode] = useState(false);
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner) {
@@ -489,25 +490,41 @@ export default function ChessLabyrinth() {
     gameWebSocket.send('cancel_match', {});
   };
 
-  const startSetup = () => {
-    const initialPieces: Piece[] = [
-      { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
-      { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
-      { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
-      { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
-      { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
+  const startSetup = (runnerMode: boolean = false) => {
+    let initialPieces: Piece[];
+    
+    if (runnerMode) {
+      // Runner mode: White has 1 Rook (runner), Black has R, Q, B, N (chasers)
+      initialPieces = [
+        { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
+        
+        { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
+        { id: "B-Q1", owner: "B", type: "Q", square: "d8", captured: false },
+        { id: "B-B1", owner: "B", type: "B", square: "f8", captured: false },
+        { id: "B-N1", owner: "B", type: "N", square: "h8", captured: false },
+      ];
+    } else {
+      // Classic mode: 5 pieces each
+      initialPieces = [
+        { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
+        { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
+        { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
+        { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
+        { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
 
-      { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
-      { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
-      { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
-      { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
-      { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
-    ];
+        { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
+        { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
+        { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
+        { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
+        { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
+      ];
+    }
 
     setSetupPieces(initialPieces);
-    setSetupPhase("white-runner");
+    setSetupPhase(runnerMode ? "done" : "white-runner");
     setSelectedRunner(null);
     setWhiteRunner("");
+    setIsRunnerMode(runnerMode);
   };
 
   const advanceSetupPhase = () => {
@@ -602,6 +619,40 @@ export default function ChessLabyrinth() {
         setGameState(initialState);
         setSetupPhase("done");
       }, 2000);
+    } else if (setupPhase === "done" && isRunnerMode) {
+      // Initialize Runner mode game
+      const blockedOrth = new Set(
+        FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+      const blockedDiag = new Set(
+        FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
+      );
+
+      const whiteMoveOrder = ["W-R1"];
+      const blackMoveOrder = ["B-R1", "B-Q1", "B-B1", "B-N1"];
+
+      const initialState: GameState = {
+        pieces: setupPieces,
+        runnerIdByPlayer: { W: "W-R1", B: "" },
+        moveOrderByPlayer: { W: whiteMoveOrder, B: blackMoveOrder },
+        activeIndexByPlayer: { W: 0, B: 0 },
+        blockedOrthEdges: blockedOrth,
+        blockedDiagEdges: blockedDiag,
+        turn: "W",
+        visibleEnemyPieceIds: { W: new Set(), B: new Set() },
+        winner: null,
+        winReason: "",
+        moveLog: [],
+      };
+
+      const visibility = computeVisibility(
+        setupPieces,
+        blockedOrth,
+        blockedDiag,
+      );
+      initialState.visibleEnemyPieceIds = visibility;
+
+      setGameState(initialState);
     }
   };
 
@@ -711,6 +762,12 @@ export default function ChessLabyrinth() {
 
     // In online mode, only allow wall moves when it's your turn
     if (isOnlineMode && gameState.turn !== myPlayerNumber) return;
+
+    // In Runner mode, only White (runner) can move walls
+    if (isRunnerMode && gameState.turn !== "W") {
+      setSelectedWall(null);
+      return;
+    }
 
     // Prevent moving wall to same edge
     if (newEdge === selectedWall.edge) {
@@ -977,12 +1034,24 @@ export default function ChessLabyrinth() {
 
               {setupPhase === "initial" && !isSearchingMatch && (
                 <div className="flex flex-col gap-3 justify-center">
-                  <Button
-                    onClick={handleAutoMatch}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
-                    🌐 Online Auto Match
-                  </Button>
+                  <div className="flex gap-3 justify-center">
+                    <Button
+                      onClick={handleAutoMatch}
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 flex-1"
+                    >
+                      🌐 Online Auto Match
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setIsBotMode(false);
+                        startSetup(true);
+                        advanceSetupPhase();
+                      }}
+                      className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white flex-1"
+                    >
+                      🏃 Runner Mode
+                    </Button>
+                  </div>
                   <div className="flex gap-4 justify-center">
                     <Button
                       onClick={() => {
@@ -1218,6 +1287,11 @@ export default function ChessLabyrinth() {
                   Chess Labyrinth is a strategic chess variant where you navigate a maze-like board
                   with walls blocking movement. Your goal is to reach the opponent's exit square
                   with your secret Runner piece before they capture it or reach your exit!
+                </p>
+                <p className="text-primary/90 mt-2">
+                  <strong>Runner Mode:</strong> White controls a single Rook (the runner) and can move walls.
+                  Black controls 4 pieces (Rook, Queen, Bishop, Knight) to catch the runner but cannot move walls.
+                  White wins by reaching e8!
                 </p>
               </div>
 
@@ -1643,7 +1717,9 @@ export default function ChessLabyrinth() {
               🧱 Move Wall
             </DialogTitle>
             <DialogDescription className="text-center pt-2 text-base text-accent">
-              Tap an arrow to move the wall
+              {isRunnerMode && gameState?.turn === "B" 
+                ? "Chasers cannot move walls!" 
+                : "Tap an arrow to move the wall"}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-3 pt-6 pb-6">

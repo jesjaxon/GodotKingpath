@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -412,6 +412,9 @@ export default function ChessLabyrinth() {
   const [pieceMoveThisTurn, setPieceMoveThisTurn] = useState(false);
   const [canEndTurn, setCanEndTurn] = useState(false);
 
+  // Track previous turn to detect actual turn changes
+  const prevTurnRef = useRef<'W' | 'B' | null>(null);
+
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner && !showPassDevice) {
       const activeId =
@@ -426,9 +429,12 @@ export default function ChessLabyrinth() {
       }
     }
 
-    // Reset piece move tracker when turn changes
-    setPieceMoveThisTurn(false);
-    setCanEndTurn(false);
+    // Only reset piece move tracker when the turn ACTUALLY changes (not on other state updates)
+    if (prevTurnRef.current !== null && prevTurnRef.current !== gameState?.turn) {
+      setPieceMoveThisTurn(false);
+      setCanEndTurn(false);
+    }
+    prevTurnRef.current = gameState?.turn ?? null;
   }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode, showPassDevice]);
 
   // WebSocket handlers for online mode

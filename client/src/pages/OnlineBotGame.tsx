@@ -26,7 +26,7 @@ import generatedBg from '@assets/generated_images/subtle_dark_royal_background_p
 import { ChessPiece } from '@/components/game/ChessPiece';
 
 type Player = 1 | 2;
-type GameMode = 'conquest' | 'hardcore' | 'casual';
+type GameMode = 'conquest' | 'hardcore' | 'casual' | 'maze';
 
 interface GameState {
   board: BoardState;
@@ -48,6 +48,8 @@ interface GameState {
     rating: number;
     isBot?: boolean;
   };
+  mazePhase?: 'piece' | 'wall';
+  player2MovesThisTurn?: number;
 }
 
 // ELO calculation constants
@@ -285,6 +287,7 @@ export default function OnlineBotGame() {
   const [validMoves, setValidMoves] = useState<string[]>([]);
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
   const [messageContent, setMessageContent] = useState('');
+  const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
 
   // Load player name on mount
@@ -519,12 +522,20 @@ export default function OnlineBotGame() {
       return;
     }
 
+    // Normal Bot move logic
     const botPos = gameState.player2Pos;
     const botAbility = gameState.player2Ability;
     const opponentPos = gameState.player1Pos;
-    const opponentAbility = gameState.player1Ability;
+    
+    // Check for win condition before moving
+    const winBefore = await checkWinCondition(gameState);
+    if (winBefore) {
+      setWinner(winBefore);
+      setShowWinDialog(true);
+      setIsBotThinking(false);
+      return;
+    }
 
-    // Get valid moves - in casual mode, tile capture is NOT allowed
     const validMovesArray = getValidMovesForPlayer(
       gameState.board,
       botPos,
@@ -720,6 +731,28 @@ export default function OnlineBotGame() {
       player2Moves: gameState.player2Moves + 1,
     };
 
+    // Maze Runner bot logic
+    if (gameState.gameMode === 'maze' && gameState.currentPlayer === 2) {
+      const movesThisTurn = (gameState.player2MovesThisTurn || 0) + 1;
+      const nextPlayer = movesThisTurn >= 4 ? 1 : 2;
+      
+      const newState: GameState = {
+        ...gameState,
+        board: newBoard,
+        currentPlayer: nextPlayer,
+        player2Converted,
+        player1Converted,
+        player2Pos: to,
+        player2Ability: newAbility,
+        player2Moves: gameState.player2Moves + 1,
+        player2MovesThisTurn: nextPlayer === 2 ? movesThisTurn : 0,
+        mazePhase: nextPlayer === 1 ? 'piece' : 'piece'
+      };
+      setGameState(newState);
+      setIsBotThinking(false);
+      return;
+    }
+
     // Standard win condition: all tiles converted
     const totalTiles = gridSize * gridSize;
     const p1Score = newState.player1Converted.size;
@@ -843,6 +876,68 @@ export default function OnlineBotGame() {
       newAbility = 'K';
     }
 
+    // Maze Runner logic
+    if (gameState.gameMode === 'maze') {
+      if (gameState.currentPlayer === 1) {
+        if (gameState.mazePhase === 'piece') {
+          // Player 1 just moved a piece, now move a wall
+          const newState: GameState = {
+            ...gameState,
+            board: newBoard,
+            player1Pos: to,
+            player1Ability: newAbility,
+            player1Converted,
+            player2Converted,
+            mazePhase: 'wall'
+          };
+          setGameState(newState);
+          return;
+        } else {
+          // Player 1 just moved a wall, now it's Player 2's turn
+          const newState: GameState = {
+            ...gameState,
+            board: newBoard, // Wall move would update board
+            currentPlayer: 2,
+            player2MovesThisTurn: 0,
+            mazePhase: 'piece'
+          };
+          setGameState(newState);
+          return;
+        }
+      }
+    }
+
+    // Maze Runner logic
+    if (gameState.gameMode === 'maze') {
+      if (gameState.currentPlayer === 1) {
+        if (gameState.mazePhase === 'piece') {
+          // Player 1 just moved a piece, now move a wall
+          const newState: GameState = {
+            ...gameState,
+            board: newBoard,
+            player1Pos: to,
+            player1Ability: newAbility,
+            player1Converted,
+            player2Converted,
+            mazePhase: 'wall'
+          };
+          setGameState(newState);
+          return;
+        } else {
+          // Player 1 just moved a wall, now it's Player 2's turn
+          const newState: GameState = {
+            ...gameState,
+            board: newBoard, // Wall move would update board
+            currentPlayer: 2,
+            player2MovesThisTurn: 0,
+            mazePhase: 'piece'
+          };
+          setGameState(newState);
+          return;
+        }
+      }
+    }
+
     // Update state
     const newState: GameState = {
       ...gameState,
@@ -854,6 +949,28 @@ export default function OnlineBotGame() {
       player1Ability: newAbility,
       player1Moves: gameState.player1Moves + 1,
     };
+
+    // Maze Runner bot logic
+    if (gameState.gameMode === 'maze' && gameState.currentPlayer === 2) {
+      const movesThisTurn = (gameState.player2MovesThisTurn || 0) + 1;
+      const nextPlayer = movesThisTurn >= 4 ? 1 : 2;
+      
+      const newState: GameState = {
+        ...gameState,
+        board: newBoard,
+        currentPlayer: nextPlayer,
+        player2Converted,
+        player1Converted,
+        player2Pos: to,
+        player2Ability: newAbility,
+        player2Moves: gameState.player2Moves + 1,
+        player2MovesThisTurn: nextPlayer === 2 ? movesThisTurn : 0,
+        mazePhase: nextPlayer === 1 ? 'piece' : 'piece'
+      };
+      setGameState(newState);
+      setIsBotThinking(false);
+      return;
+    }
 
     // Standard win condition: all tiles converted
     const totalTiles = gridSize * gridSize;

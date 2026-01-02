@@ -109,7 +109,9 @@ async function recordMatchResult(winner: Player, state?: GameState): Promise<any
     }
 
     if (state && botProfileId) {
-      const duration = Math.floor((Date.now() - gameStartTime) / 1000);
+      const storedStartTime = localStorage.getItem('gameStartTime');
+      const startTime = storedStartTime ? parseInt(storedStartTime, 10) : Date.now();
+      const duration = Math.floor((Date.now() - startTime) / 1000);
 
       console.log("📊 Recording bot match result to backend...");
       console.log("   Player ID:", playerProfileId);
@@ -287,8 +289,12 @@ export default function OnlineBotGame() {
   const [validMoves, setValidMoves] = useState<string[]>([]);
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
   const [messageContent, setMessageContent] = useState('');
-  const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [playerName, setPlayerName] = useState('You');
+  
+  // Store game start time in localStorage for recordMatchResult
+  useEffect(() => {
+    localStorage.setItem('gameStartTime', Date.now().toString());
+  }, []);
 
   // Load player name on mount
   useEffect(() => {
@@ -526,6 +532,7 @@ export default function OnlineBotGame() {
     const botPos = gameState.player2Pos;
     const botAbility = gameState.player2Ability;
     const opponentPos = gameState.player1Pos;
+    const opponentAbility = gameState.player1Ability;
     
     // Check for win condition before moving
     const winBefore = await checkWinCondition(gameState);
@@ -949,28 +956,6 @@ export default function OnlineBotGame() {
       player1Ability: newAbility,
       player1Moves: gameState.player1Moves + 1,
     };
-
-    // Maze Runner bot logic
-    if (gameState.gameMode === 'maze' && gameState.currentPlayer === 2) {
-      const movesThisTurn = (gameState.player2MovesThisTurn || 0) + 1;
-      const nextPlayer = movesThisTurn >= 4 ? 1 : 2;
-      
-      const newState: GameState = {
-        ...gameState,
-        board: newBoard,
-        currentPlayer: nextPlayer,
-        player2Converted,
-        player1Converted,
-        player2Pos: to,
-        player2Ability: newAbility,
-        player2Moves: gameState.player2Moves + 1,
-        player2MovesThisTurn: nextPlayer === 2 ? movesThisTurn : 0,
-        mazePhase: nextPlayer === 1 ? 'piece' : 'piece'
-      };
-      setGameState(newState);
-      setIsBotThinking(false);
-      return;
-    }
 
     // Standard win condition: all tiles converted
     const totalTiles = gridSize * gridSize;

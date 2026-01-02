@@ -7,6 +7,7 @@ interface QueuedPlayer {
   rating: number;
   socket: WebSocket;
   queuedAt: Date;
+  gameSettings?: any;
 }
 
 class MatchmakingQueue {
@@ -27,8 +28,9 @@ class MatchmakingQueue {
     const matchFound = this.tryMatch(player, gameSettings);
 
     if (!matchFound) {
-      // Add to queue
-      this.queue.push(player);
+      // Add to queue with gameSettings stored on player for later matching
+      const playerWithSettings = { ...player, gameSettings };
+      this.queue.push(playerWithSettings);
 
       // For Chess Labyrinth, don't offer bot matches - only PvP
       const isLabyrinth = gameSettings?.gameType === 'chess-labyrinth' || gameSettings?.gameMode === 'labyrinth';
@@ -68,7 +70,10 @@ class MatchmakingQueue {
       // Check rating range
       if (Math.abs(p.rating - newPlayer.rating) > ratingRange) return false;
       
-      // For now, match any players together (we'll filter by game type later if needed)
+      // Filter by game type - only match players searching for the same game
+      const playerGameType = p.gameSettings?.gameType || p.gameSettings?.gameMode || 'conquest';
+      if (playerGameType !== newPlayerGameType) return false;
+      
       return true;
     });
 

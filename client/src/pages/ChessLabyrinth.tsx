@@ -573,12 +573,13 @@ export default function ChessLabyrinth() {
 
     if (runnerMode) {
       // Runner mode: White has 1 Rook (runner), Black has R, Q, B, N (chasers)
+      // Bishop moved to e6 so it has diagonal movement options
       initialPieces = [
         { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
 
         { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
         { id: "B-Q1", owner: "B", type: "Q", square: "d8", captured: false },
-        { id: "B-B1", owner: "B", type: "B", square: "f8", captured: false },
+        { id: "B-B1", owner: "B", type: "B", square: "e6", captured: false },
         { id: "B-N1", owner: "B", type: "N", square: "h8", captured: false },
       ];
 
@@ -879,7 +880,8 @@ export default function ChessLabyrinth() {
       });
     }
 
-    if (!newWinner && !isBotMode && !isOnlineMode) {
+    // In Runner mode, don't show pass device popup for Black's multiple moves
+    if (!newWinner && !isBotMode && !isOnlineMode && !isRunnerMode) {
       setSelectedPiece(null); // Clear selection before showing pass device
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
@@ -972,6 +974,34 @@ export default function ChessLabyrinth() {
       setTimeout(() => setShowPassDevice(false), 1500);
     }
   };
+
+  // Voluntary pass - allows skipping turn even when moves are available
+  const handleVoluntaryPass = React.useCallback(() => {
+    if (!gameState || gameState.winner) return;
+    
+    // In Runner mode, handle the current player's pass
+    const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
+    const newActiveIndex = {
+      ...gameState.activeIndexByPlayer,
+      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 
+        gameState.moveOrderByPlayer[gameState.turn].length,
+    };
+
+    const logEntry = `${gameState.turn} passed (voluntary)`;
+
+    const newState: GameState = {
+      ...gameState,
+      turn: newTurn,
+      activeIndexByPlayer: newActiveIndex,
+      moveLog: [...gameState.moveLog, logEntry],
+    };
+
+    setGameState(newState);
+    setSelectedPiece(null);
+    setHighlightedMoves([]);
+    setPieceMoveThisTurn(false);
+    setCanEndTurn(false);
+  }, [gameState]);
 
   const handlePass = React.useCallback(() => {
     if (!gameState || gameState.winner || !selectedPiece) return;
@@ -1633,6 +1663,16 @@ export default function ChessLabyrinth() {
             )}
           </div>
           <div className="flex gap-2">
+            {!gameState.winner && (
+              <Button
+                onClick={handleVoluntaryPass}
+                variant="outline"
+                size="sm"
+                className="border-orange-500/60 text-orange-400 hover:bg-orange-500/20 shadow-lg"
+              >
+                Pass
+              </Button>
+            )}
             <Button
               onClick={() => setShowTutorial(true)}
               variant="outline"

@@ -410,7 +410,7 @@ export default function ChessLabyrinth() {
   const [playerName, setPlayerName] = useState('You');
   const [isRunnerMode, setIsRunnerMode] = useState(false);
   const [pieceMoveThisTurn, setPieceMoveThisTurn] = useState(false);
-  const [showWallMoveDialog, setShowWallMoveDialog] = useState(false);
+  const [canEndTurn, setCanEndTurn] = useState(false);
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner && !showPassDevice) {
@@ -428,6 +428,7 @@ export default function ChessLabyrinth() {
 
     // Reset piece move tracker when turn changes
     setPieceMoveThisTurn(false);
+    setCanEndTurn(false);
   }, [gameState?.turn, gameState?.activeIndexByPlayer, isRunnerMode, showPassDevice]);
 
   // WebSocket handlers for online mode
@@ -851,11 +852,10 @@ export default function ChessLabyrinth() {
     // Mark that piece was moved this turn (for Runner mode White)
     if (isRunnerMode && gameState.turn === "W") {
       setPieceMoveThisTurn(true);
+      setCanEndTurn(true);
       setSelectedPiece(null);
       setHighlightedMoves([]);
-      // Show dialog asking if they want to move a wall
-      setShowWallMoveDialog(true);
-      return; // Don't pass device yet
+      return; // Don't pass device yet - wait for end turn button
     }
 
     setSelectedPiece(null);
@@ -947,7 +947,7 @@ export default function ChessLabyrinth() {
     setHighlightedMoves([]);
     setSelectedWall(null);
     setPieceMoveThisTurn(false); // Reset for next turn
-    setShowWallMoveDialog(false); // Close the dialog
+    setCanEndTurn(false); // Reset end turn button
 
     // Sync to opponent in online mode
     if (isOnlineMode && roomId) {
@@ -1002,11 +1002,11 @@ export default function ChessLabyrinth() {
     setTimeout(() => setShowPassDevice(false), 1500);
   }, [gameState, selectedPiece]);
 
-  const handleSkipWallMove = () => {
-    if (!gameState) return;
+  const handleEndTurn = () => {
+    if (!gameState || !canEndTurn) return;
 
-    setShowWallMoveDialog(false);
     setPieceMoveThisTurn(false);
+    setCanEndTurn(false);
     setSelectedWall(null);
 
     // Switch to Black's turn
@@ -1021,16 +1021,22 @@ export default function ChessLabyrinth() {
 
     setGameState(newState);
 
+    // Sync to opponent in online mode
+    if (isOnlineMode && roomId) {
+      gameWebSocket.send('game_move', {
+        roomId,
+        state: {
+          ...newState,
+          player1Converted: Array.from(newState.visibleEnemyPieceIds.W),
+          player2Converted: Array.from(newState.visibleEnemyPieceIds.B),
+        }
+      });
+    }
+
     if (!isBotMode && !isOnlineMode) {
       setShowPassDevice(true);
       setTimeout(() => setShowPassDevice(false), 1500);
     }
-  };
-
-  const handleWallMoveYes = () => {
-    // Close the dialog and allow wall selection
-    setShowWallMoveDialog(false);
-    // Don't reset pieceMoveThisTurn - keep it true so walls can be moved
   };
 
   useEffect(() => {
@@ -1606,9 +1612,20 @@ export default function ChessLabyrinth() {
             <ArrowLeft className="w-4 h-4 sm:mr-2" />
             <span className="hidden sm:inline">Exit</span>
           </Button>
-          <h1 className="text-xl sm:text-3xl font-display font-bold text-primary text-center drop-shadow-lg">
-            🏰 Chess Labyrinth
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-3xl font-display font-bold text-primary text-center drop-shadow-lg">
+              🏰 Chess Labyrinth
+            </h1>
+            {isRunnerMode && canEndTurn && gameState.turn === "W" && !gameState.winner && (
+              <Button
+                onClick={handleEndTurn}
+                className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg animate-pulse"
+                size="sm"
+              >
+                End Turn
+              </Button>
+            )}
+          </div>
           <div className="flex gap-2">
             <Button
               onClick={() => setShowTutorial(true)}
@@ -2000,33 +2017,6 @@ export default function ChessLabyrinth() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showWallMoveDialog} onOpenChange={() => {}}>
-        <DialogContent className="sm:max-w-md bg-card border-primary/20">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl font-display text-primary">
-              🧱 Move a Wall?
-            </DialogTitle>
-            <DialogDescription className="text-center pt-4 text-base">
-              Your runner has moved. Would you like to move a wall?
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex gap-3 pt-4">
-            <Button
-              onClick={handleWallMoveYes}
-              className="flex-1 bg-primary text-primary-foreground"
-            >
-              Yes, Move Wall
-            </Button>
-            <Button
-              onClick={handleSkipWallMove}
-              variant="outline"
-              className="flex-1 border-primary text-primary"
-            >
-              No, End Turn
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+      </div>
   );
 }

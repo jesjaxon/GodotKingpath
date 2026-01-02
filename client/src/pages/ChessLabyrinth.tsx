@@ -205,8 +205,10 @@ const getLegalMoves = (
         const intermediateR = coordsToSquare(r, nextF);
         const intermediateF = coordsToSquare(nextR, f);
 
-        if (blockedOrth.has(canonicalEdgeKey(currentSq, intermediateR))) break;
-        if (blockedOrth.has(canonicalEdgeKey(currentSq, intermediateF))) break;
+        const blockedR = blockedOrth.has(canonicalEdgeKey(currentSq, intermediateR));
+        const blockedF = blockedOrth.has(canonicalEdgeKey(currentSq, intermediateF));
+
+        if (blockedR && blockedF) break;
 
         const occ = occupancy.get(nextSq);
         if (occ) {

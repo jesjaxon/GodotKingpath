@@ -217,6 +217,11 @@ export async function registerRoutes(
   app.post("/api/player/profile", async (req, res) => {
     const { deviceId, playerName } = req.body;
 
+    // Validate deviceId is provided
+    if (!deviceId) {
+      return res.status(400).json({ error: "deviceId is required" });
+    }
+
     let profile = await db.select().from(playerProfiles)
       .where(eq(playerProfiles.deviceId, deviceId))
       .limit(1);

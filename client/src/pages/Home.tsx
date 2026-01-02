@@ -1034,16 +1034,12 @@ export default function Home() {
               I wanted something fresh that truly challenged my ability to think. Not memorization. Not opening theory. Just pure strategic problem-solving.
             </p>
 
-            <p className="text-xl font-bold text-primary text-center py-4">
-              Enter King's Path.
+            <p>
+              Every move is a new puzzle. Your movement changes with each piece you land on. Touch a knight? Move like a knight. Land on a queen? Command the board. Hit a king? Reset to standard movement.
             </p>
 
             <p>
-              Every move is a puzzle. Your movement changes with each piece you land on. Touch a knight? Move like a knight. Land on a queen? Command the board. Hit a king? Reset to standard movement.
-            </p>
-
-            <p>
-              No databases. No engines. No memorization. Just you, the board, and your ability to <span className="text-primary font-semibold">think</span>.
+              No Lines. No engines.  Just you, the board, and your ability to <span className="text-primary font-semibold">think</span>.
             </p>
 
             <p className="text-lg font-semibold text-primary text-center">

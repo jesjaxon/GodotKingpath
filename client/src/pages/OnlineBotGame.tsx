@@ -50,6 +50,57 @@ interface GameState {
   };
   mazePhase?: 'piece' | 'wall';
   player2MovesThisTurn?: number;
+  walls?: Set<string>;
+  selectedWallTile?: Position | null;
+}
+
+function createWallKey(pos1: Position, pos2: Position): string {
+  const key1 = `${pos1.row},${pos1.col}`;
+  const key2 = `${pos2.row},${pos2.col}`;
+  return key1 < key2 ? `${key1}|${key2}` : `${key2}|${key1}`;
+}
+
+function isWallBlocking(walls: Set<string>, from: Position, to: Position): boolean {
+  const wallKey = createWallKey(from, to);
+  return walls.has(wallKey);
+}
+
+function getPathWithWalls(from: Position, to: Position, ability: PieceType, walls: Set<string>): Position[] | null {
+  const path = getPath(from, to, ability);
+  
+  for (let i = 0; i < path.length - 1; i++) {
+    if (isWallBlocking(walls, path[i], path[i + 1])) {
+      return null;
+    }
+  }
+  
+  if (path.length > 0 && isWallBlocking(walls, from, path[0])) {
+    return null;
+  }
+  
+  return path;
+}
+
+function getValidWallPlacements(pos: Position, gridSize: number, existingWalls: Set<string>): Position[] {
+  const placements: Position[] = [];
+  const directions = [
+    { row: -1, col: 0 },
+    { row: 1, col: 0 },
+    { row: 0, col: -1 },
+    { row: 0, col: 1 },
+  ];
+  
+  for (const dir of directions) {
+    const adjacent: Position = { row: pos.row + dir.row, col: pos.col + dir.col };
+    if (adjacent.row >= 0 && adjacent.row < gridSize && adjacent.col >= 0 && adjacent.col < gridSize) {
+      const wallKey = createWallKey(pos, adjacent);
+      if (!existingWalls.has(wallKey)) {
+        placements.push(adjacent);
+      }
+    }
+  }
+  
+  return placements;
 }
 
 // ELO calculation constants
@@ -434,13 +485,17 @@ export default function OnlineBotGame() {
       player2Moves: 0,
       player1Converted: new Set([`${gridSize - 1},${gridSize - 1}`]),
       player2Converted: new Set(['0,0']),
-      gameMode: currentGameMode
+      gameMode: currentGameMode,
+      mazePhase: currentGameMode === 'maze' ? 'piece' : undefined,
+      player2MovesThisTurn: 0,
+      walls: currentGameMode === 'maze' ? new Set<string>() : undefined,
+      selectedWallTile: null
     };
 
     setGameState(newState);
     setWinner(null);
     setShowWinDialog(false);
-    setShowGameEnd(false); // Hide the game end dialog
+    setShowGameEnd(false);
   };
 
   useEffect(() => {

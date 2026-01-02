@@ -28,7 +28,8 @@ import { ChessPiece } from '@/components/game/ChessPiece';
 import { gameWebSocket } from '@/lib/websocket';
 
 type Player = 1 | 2;
-type GameMode = 'casual' | 'conquest' | 'hardcore';
+type GameMode = 'casual' | 'conquest' | 'hardcore' | 'maze';
+type MazePhase = 'piece' | 'wall';
 
 interface TwoPlayerState {
   board: BoardState;
@@ -42,6 +43,59 @@ interface TwoPlayerState {
   player1Converted: Set<string>;
   player2Converted: Set<string>;
   gameMode: GameMode;
+  mazePhase?: MazePhase;
+  player2MovesThisTurn?: number;
+  walls?: Set<string>;
+  selectedWallTile?: Position | null;
+}
+
+function createWallKey(pos1: Position, pos2: Position): string {
+  const key1 = `${pos1.row},${pos1.col}`;
+  const key2 = `${pos2.row},${pos2.col}`;
+  return key1 < key2 ? `${key1}|${key2}` : `${key2}|${key1}`;
+}
+
+function isWallBlocking(walls: Set<string>, from: Position, to: Position): boolean {
+  const wallKey = createWallKey(from, to);
+  return walls.has(wallKey);
+}
+
+function getPathWithWalls(from: Position, to: Position, ability: PieceType, walls: Set<string>): Position[] | null {
+  const path = getPath(from, to, ability);
+  
+  for (let i = 0; i < path.length - 1; i++) {
+    if (isWallBlocking(walls, path[i], path[i + 1])) {
+      return null;
+    }
+  }
+  
+  if (path.length > 0 && isWallBlocking(walls, from, path[0])) {
+    return null;
+  }
+  
+  return path;
+}
+
+function getValidWallPlacements(pos: Position, gridSize: number, existingWalls: Set<string>): Position[] {
+  const placements: Position[] = [];
+  const directions = [
+    { row: -1, col: 0 },
+    { row: 1, col: 0 },
+    { row: 0, col: -1 },
+    { row: 0, col: 1 },
+  ];
+  
+  for (const dir of directions) {
+    const adjacent: Position = { row: pos.row + dir.row, col: pos.col + dir.col };
+    if (adjacent.row >= 0 && adjacent.row < gridSize && adjacent.col >= 0 && adjacent.col < gridSize) {
+      const wallKey = createWallKey(pos, adjacent);
+      if (!existingWalls.has(wallKey)) {
+        placements.push(adjacent);
+      }
+    }
+  }
+  
+  return placements;
 }
 
 // Generate truly symmetrical board - mirrored diagonally from top-left to bottom-right
@@ -165,7 +219,7 @@ function getValidMovesForPlayer(
 // Helper to initialize a new game state
 function initializeGame(mode: GameMode, gridSize: number = 8): TwoPlayerState {
   const board = generateSymmetricalBoard(gridSize);
-  return {
+  const baseState: TwoPlayerState = {
     board,
     player1Pos: { row: gridSize - 1, col: gridSize - 1 }, // Blue starts bottom-right
     player2Pos: { row: 0, col: 0 }, // Red starts top-left
@@ -178,6 +232,16 @@ function initializeGame(mode: GameMode, gridSize: number = 8): TwoPlayerState {
     player2Converted: new Set(['0,0']), // Red top-left
     gameMode: mode
   };
+  
+  // Initialize maze mode specific fields
+  if (mode === 'maze') {
+    baseState.mazePhase = 'piece';
+    baseState.player2MovesThisTurn = 0;
+    baseState.walls = new Set<string>();
+    baseState.selectedWallTile = null;
+  }
+  
+  return baseState;
 }
 
 export default function TwoPlayer() {
@@ -986,6 +1050,72 @@ export default function TwoPlayer() {
       newAbility = 'K';
     }
 
+    // MAZE MODE: Special turn sequence
+    if (gameState.gameMode === 'maze') {
+      if (currentPlayer === 1) {
+        if (gameState.mazePhase === 'piece') {
+          // Player 1 just moved piece, now enters wall placement phase
+          const newState: TwoPlayerState = {
+            ...gameState,
+            board: newBoard,
+            player1Pos: to,
+            player1Ability: newAbility,
+            player1Converted,
+            player2Converted,
+            player1Moves: gameState.player1Moves + 1,
+            mazePhase: 'wall',
+            selectedWallTile: null
+          };
+          setGameState(newState);
+          
+          if (isOnline && roomId) {
+            gameWebSocket.send('move', {
+              roomId,
+              newState: {
+                ...newState,
+                player1Converted: Array.from(newState.player1Converted),
+                player2Converted: Array.from(newState.player2Converted),
+                walls: newState.walls ? Array.from(newState.walls) : []
+              }
+            });
+          }
+          return;
+        }
+        // Wall phase is handled by handleWallClick
+      } else {
+        // Player 2's turn in maze mode - gets 4 moves
+        const movesThisTurn = (gameState.player2MovesThisTurn || 0) + 1;
+        const switchToPlayer1 = movesThisTurn >= 4;
+        
+        const mazeState: TwoPlayerState = {
+          ...gameState,
+          board: newBoard,
+          player2Pos: to,
+          player2Ability: newAbility,
+          player2Converted,
+          player1Converted,
+          player2Moves: gameState.player2Moves + 1,
+          currentPlayer: switchToPlayer1 ? 1 : 2,
+          player2MovesThisTurn: switchToPlayer1 ? 0 : movesThisTurn,
+          mazePhase: switchToPlayer1 ? 'piece' : undefined
+        };
+        setGameState(mazeState);
+        
+        if (isOnline && roomId) {
+          gameWebSocket.send('move', {
+            roomId,
+            newState: {
+              ...mazeState,
+              player1Converted: Array.from(mazeState.player1Converted),
+              player2Converted: Array.from(mazeState.player2Converted),
+              walls: mazeState.walls ? Array.from(mazeState.walls) : []
+            }
+          });
+        }
+        return;
+      }
+    }
+
     // Update state
     const newState: TwoPlayerState = {
       ...gameState,
@@ -1066,6 +1196,82 @@ export default function TwoPlayer() {
     }
   };
 
+  // Handle wall placement click for Maze Runner mode
+  const handleWallClick = (clickedPos: Position) => {
+    if (!gameState || winner) return;
+    if (gameState.gameMode !== 'maze') return;
+    if (gameState.currentPlayer !== 1) return;
+    if (gameState.mazePhase !== 'wall') return;
+    
+    const walls = gameState.walls || new Set<string>();
+    const selectedTile = gameState.selectedWallTile;
+    
+    if (!selectedTile) {
+      // First click: select the tile to place wall from
+      // Valid tiles are any adjacent to the board (we'll use player's current position as anchor)
+      setGameState({
+        ...gameState,
+        selectedWallTile: clickedPos
+      });
+    } else {
+      // Second click: place wall between selectedTile and clickedPos
+      // Check if clickedPos is adjacent to selectedTile
+      const dr = Math.abs(clickedPos.row - selectedTile.row);
+      const dc = Math.abs(clickedPos.col - selectedTile.col);
+      const isAdjacent = (dr === 1 && dc === 0) || (dr === 0 && dc === 1);
+      
+      if (!isAdjacent) {
+        // Not adjacent, reset selection
+        setGameState({
+          ...gameState,
+          selectedWallTile: null
+        });
+        return;
+      }
+      
+      // Create wall between the two tiles
+      const wallKey = createWallKey(selectedTile, clickedPos);
+      
+      if (walls.has(wallKey)) {
+        // Wall already exists, reset selection
+        setGameState({
+          ...gameState,
+          selectedWallTile: null
+        });
+        return;
+      }
+      
+      // Add the wall
+      const newWalls = new Set(walls);
+      newWalls.add(wallKey);
+      
+      // Switch to Player 2's turn
+      const newState: TwoPlayerState = {
+        ...gameState,
+        walls: newWalls,
+        selectedWallTile: null,
+        currentPlayer: 2,
+        player2MovesThisTurn: 0,
+        mazePhase: undefined
+      };
+      
+      setGameState(newState);
+      
+      // Sync online if needed
+      if (isOnline && roomId) {
+        gameWebSocket.send('move', {
+          roomId,
+          newState: {
+            ...newState,
+            player1Converted: Array.from(newState.player1Converted),
+            player2Converted: Array.from(newState.player2Converted),
+            walls: Array.from(newState.walls || [])
+          }
+        });
+      }
+    }
+  };
+
   const handleRematch = () => {
     setShowWinDialog(false);
     setWinner(null);
@@ -1118,7 +1324,7 @@ export default function TwoPlayer() {
     }
 
     // If online and host, sync to guest
-    if (isOnline && isHost && roomId && opponentConnected) {
+    if (isOnline && isHost && roomId && opponentConnected && gameState) {
       syncGameState(gameState, winnerPlayer);
     }
   };
@@ -1394,10 +1600,31 @@ export default function TwoPlayer() {
           </Card>
 
           {/* Board */}
-          <div className="flex items-center justify-center">
+          <div className="flex flex-col items-center justify-center gap-2">
+            {/* Maze Mode Phase Indicator */}
+            {gameState.gameMode === 'maze' && gameState.currentPlayer === 1 && (
+              <div className={cn(
+                "px-4 py-2 rounded-lg text-sm font-bold text-center",
+                gameState.mazePhase === 'piece' 
+                  ? "bg-blue-500/20 border border-blue-500/50 text-blue-400"
+                  : "bg-yellow-500/20 border border-yellow-500/50 text-yellow-400"
+              )}>
+                {gameState.mazePhase === 'piece' 
+                  ? "Move your piece" 
+                  : gameState.selectedWallTile 
+                    ? "Click adjacent tile to place wall" 
+                    : "Click a tile to start wall placement"}
+              </div>
+            )}
+            {gameState.gameMode === 'maze' && gameState.currentPlayer === 2 && (
+              <div className="px-4 py-2 rounded-lg text-sm font-bold text-center bg-red-500/20 border border-red-500/50 text-red-400">
+                Player 2 moves: {(gameState.player2MovesThisTurn || 0) + 1}/4
+              </div>
+            )}
+            
             <Card className="p-4 bg-card/50 backdrop-blur-sm border border-border/50">
               <div
-                className="grid w-fit bg-background/30 p-2 rounded-lg"
+                className="grid w-fit bg-background/30 p-2 rounded-lg relative"
                 style={{
                   gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                   gap: `${gap}px`
@@ -1414,11 +1641,27 @@ export default function TwoPlayer() {
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);
 
+                    // Check if in wall placement phase
+                    const isWallPhase = gameState.gameMode === 'maze' && gameState.mazePhase === 'wall' && gameState.currentPlayer === 1;
+                    const isWallSelected = gameState.selectedWallTile?.row === r && gameState.selectedWallTile?.col === c;
+                    
+                    // In wall phase, check if this tile is adjacent to selected tile
+                    const canPlaceWallHere = isWallPhase && gameState.selectedWallTile && (
+                      (Math.abs(r - gameState.selectedWallTile.row) === 1 && c === gameState.selectedWallTile.col) ||
+                      (Math.abs(c - gameState.selectedWallTile.col) === 1 && r === gameState.selectedWallTile.row)
+                    );
+
                     return (
                       <button
                         key={`${r}-${c}`}
-                        onClick={() => isValid && handleMove({ row: r, col: c })}
-                        disabled={!isValid}
+                        onClick={() => {
+                          if (isWallPhase) {
+                            handleWallClick({ row: r, col: c });
+                          } else if (isValid) {
+                            handleMove({ row: r, col: c });
+                          }
+                        }}
+                        disabled={!isValid && !isWallPhase}
                         className={cn(
                           "rounded-md flex items-center justify-center relative overflow-hidden",
                           "transition-all duration-200 border-2",
@@ -1431,7 +1674,12 @@ export default function TwoPlayer() {
                           isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
 
                           isValid && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
-                          !isValid && !isP1 && !isP2 && "opacity-80"
+                          !isValid && !isP1 && !isP2 && !isWallPhase && "opacity-80",
+                          
+                          // Wall placement phase styling
+                          isWallPhase && !isWallSelected && "cursor-pointer hover:border-yellow-500/50",
+                          isWallSelected && "bg-yellow-500/30 border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.5)]",
+                          canPlaceWallHere && "bg-orange-500/20 border-orange-500/50 animate-pulse cursor-pointer"
                         )}
                         style={{
                           width: tileSize,

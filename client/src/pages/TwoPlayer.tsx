@@ -63,14 +63,22 @@ function isWallBlocking(walls: Set<string>, from: Position, to: Position): boole
 function getPathWithWalls(from: Position, to: Position, ability: PieceType, walls: Set<string>): Position[] | null {
   const path = getPath(from, to, ability);
   
+  // Knights jump over walls - they don't step through adjacent tiles
+  if (ability === 'N') {
+    return path;
+  }
+  
+  // For all other pieces, check each step of the path for walls
+  // First check from starting position to first step
+  if (path.length > 0 && isWallBlocking(walls, from, path[0])) {
+    return null;
+  }
+  
+  // Then check between each consecutive position in the path
   for (let i = 0; i < path.length - 1; i++) {
     if (isWallBlocking(walls, path[i], path[i + 1])) {
       return null;
     }
-  }
-  
-  if (path.length > 0 && isWallBlocking(walls, from, path[0])) {
-    return null;
   }
   
   return path;
@@ -205,11 +213,21 @@ function getValidMovesForPlayer(
 ): Position[] {
   const moves: Position[] = [];
   const size = board.length;
+  const walls = gameState.walls || new Set<string>();
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (isValidMoveForPlayer(pos, { row: r, col: c }, ability, player, gridSize, gameState, opponentPos)) {
-        moves.push({ row: r, col: c });
+      const target = { row: r, col: c };
+      if (isValidMoveForPlayer(pos, target, ability, player, gridSize, gameState, opponentPos)) {
+        // In maze mode, check if walls block this path
+        if (gameState.gameMode === 'maze' && walls.size > 0) {
+          const pathWithWalls = getPathWithWalls(pos, target, ability, walls);
+          if (pathWithWalls !== null) {
+            moves.push(target);
+          }
+        } else {
+          moves.push(target);
+        }
       }
     }
   }
@@ -983,7 +1001,20 @@ export default function TwoPlayer() {
       }
     }
 
-    const path = isDirectKingCapture ? [to] : getPath(currentPos, to, currentAbility);
+    // Get path - use wall-aware path for maze mode
+    let path: Position[];
+    if (isDirectKingCapture) {
+      path = [to];
+    } else if (gameState.gameMode === 'maze' && gameState.walls && gameState.walls.size > 0) {
+      const wallPath = getPathWithWalls(currentPos, to, currentAbility, gameState.walls);
+      if (wallPath === null) {
+        console.log('Move blocked by wall');
+        return;
+      }
+      path = wallPath;
+    } else {
+      path = getPath(currentPos, to, currentAbility);
+    }
 
     // Check if opponent king is in the path (for non-direct hardcore captures)
     let capturedOpponentKingInPath = false;

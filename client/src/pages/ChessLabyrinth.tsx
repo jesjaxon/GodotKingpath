@@ -1774,7 +1774,7 @@ export default function ChessLabyrinth() {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 // In Runner mode, only allow wall selection after piece move for White
-                                if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) return;
+                                if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn === false) return;
                                 if (!gameState.winner && !isBotThinking) {
                                   setSelectedWall({ square, edge: "top" });
                                 }
@@ -1790,7 +1790,7 @@ export default function ChessLabyrinth() {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 // In Runner mode, only allow wall selection after piece move for White
-                                if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) return;
+                                if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn === false) return;
                                 if (!gameState.winner && !isBotThinking) {
                                   setSelectedWall({ square, edge: "bottom" });
                                 }
@@ -1806,7 +1806,7 @@ export default function ChessLabyrinth() {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 // In Runner mode, only allow wall selection after piece move for White
-                                if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) return;
+                                if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn === false) return;
                                 if (!gameState.winner && !isBotThinking) {
                                   setSelectedWall({ square, edge: "left" });
                                 }
@@ -1822,7 +1822,7 @@ export default function ChessLabyrinth() {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 // In Runner mode, only allow wall selection after piece move for White
-                                if (isRunnerMode && gameState.turn === "W" && !pieceMoveThisTurn) return;
+                                if (isRunnerMode && gameState.turn === "W" && pieceMoveThisTurn === false) return;
                                 if (!gameState.winner && !isBotThinking) {
                                   setSelectedWall({ square, edge: "right" });
                                 }

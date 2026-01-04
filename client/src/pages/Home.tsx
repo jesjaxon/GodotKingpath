@@ -528,7 +528,7 @@ export default function Home() {
           className="bg-card/90 backdrop-blur-sm border-primary/30 text-primary hover:bg-card/100"
         >
           <Crown className="w-5 h-5 mr-2" />
-          Origin Story
+          Origin
         </Button>
         <Button
           onClick={() => setShowRulesDialog(true)}

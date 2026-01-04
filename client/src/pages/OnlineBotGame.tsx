@@ -341,11 +341,65 @@ export default function OnlineBotGame() {
   const [messagingPlayerId, setMessagingPlayerId] = useState<string | null>(null);
   const [messageContent, setMessageContent] = useState('');
   const [playerName, setPlayerName] = useState('You');
+  const [gameInProgress, setGameInProgress] = useState(false);
+  const [gameResultRecorded, setGameResultRecorded] = useState(false);
   
   // Store game start time in localStorage for recordMatchResult
   useEffect(() => {
     localStorage.setItem('gameStartTime', Date.now().toString());
   }, []);
+
+  // Mark game as in progress once it starts and record loss if player leaves
+  useEffect(() => {
+    if (gameState && !winner && !gameResultRecorded) {
+      setGameInProgress(true);
+      localStorage.setItem('gameInProgress', 'true');
+    }
+  }, [gameState, winner, gameResultRecorded]);
+
+  // Handle beforeunload - warn player and record loss if they leave
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (gameInProgress && !gameResultRecorded) {
+        e.preventDefault();
+        e.returnValue = 'You have a game in progress. Leaving will count as a loss.';
+        return e.returnValue;
+      }
+    };
+
+    const handleUnload = async () => {
+      if (gameInProgress && !gameResultRecorded && gameState) {
+        // Use sendBeacon for reliable async request during unload
+        const deviceId = localStorage.getItem('deviceId');
+        const matchGameSettings = localStorage.getItem('matchGameSettings');
+        const settings = matchGameSettings ? JSON.parse(matchGameSettings) : {};
+        
+        const data = {
+          deviceId,
+          player1Id: null, // Will be resolved server-side
+          player2Id: settings.botProfileId,
+          isBot: true,
+          botRating: settings.botRating || 500,
+          winnerId: settings.botProfileId, // Bot wins by forfeit
+          gameMode: gameState.gameMode,
+          movesPlayed: gameState.player1Moves + gameState.player2Moves,
+          durationSeconds: Math.floor((Date.now() - parseInt(localStorage.getItem('gameStartTime') || '0', 10)) / 1000),
+          forfeit: true
+        };
+        
+        navigator.sendBeacon('/api/match/forfeit', JSON.stringify(data));
+        localStorage.removeItem('gameInProgress');
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('unload', handleUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('unload', handleUnload);
+    };
+  }, [gameInProgress, gameResultRecorded, gameState]);
 
   // Load player name on mount
   useEffect(() => {
@@ -374,14 +428,22 @@ export default function OnlineBotGame() {
     const player2Controlled = state.player2Converted.size;
     const totalSquares = state.board.length * state.board.length;
 
+    const markGameCompleted = () => {
+      setGameResultRecorded(true);
+      setGameInProgress(false);
+      localStorage.removeItem('gameInProgress');
+    };
+
     // Check conquest mode win (control over 50% of board)
     if (state.gameMode === 'conquest') {
       if (player1Controlled > totalSquares / 2) {
         await recordMatchResult(1, state);
+        markGameCompleted();
         return 1;
       }
       if (player2Controlled > totalSquares / 2) {
         await recordMatchResult(2, state);
+        markGameCompleted();
         return 2;
       }
     }
@@ -393,12 +455,14 @@ export default function OnlineBotGame() {
     if (state.player2Converted.has(`${player1KingPos.row},${player1KingPos.col}`)) {
       console.log('💀 HARDCORE MODE: Player landed on bot king - INSTANT WIN!');
       await recordMatchResult(2, state);
+      markGameCompleted();
       return 2;
     }
 
     if (state.player1Converted.has(`${player2KingPos.row},${player2KingPos.col}`)) {
       console.log('💀 HARDCORE MODE: Bot landed on player king - INSTANT LOSS!');
       await recordMatchResult(1, state);
+      markGameCompleted();
       return 1;
     }
 
@@ -743,6 +807,11 @@ export default function OnlineBotGame() {
           setOpponentRating(ratingUpdate.player2NewRating);
         }
 
+        // Mark game as completed so forfeit won't trigger
+        setGameResultRecorded(true);
+        setGameInProgress(false);
+        localStorage.removeItem('gameInProgress');
+
         setWinner(2);
         setShowWinDialog(true);
 
@@ -903,6 +972,11 @@ export default function OnlineBotGame() {
           setPlayer2Rating(ratingUpdate.player2NewRating);
           setOpponentRating(ratingUpdate.player2NewRating);
         }
+
+        // Mark game as completed so forfeit won't trigger
+        setGameResultRecorded(true);
+        setGameInProgress(false);
+        localStorage.removeItem('gameInProgress');
 
         setWinner(1);
         setShowWinDialog(true);
@@ -1177,6 +1251,10 @@ export default function OnlineBotGame() {
                     const isP1Converted = gameState.player1Converted.has(`${r},${c}`);
                     const isP2Converted = gameState.player2Converted.has(`${r},${c}`);
 
+                    // Exit squares - Player 1 needs to reach top-left (0,0), Player 2 needs bottom-right
+                    const isPlayer1Exit = r === 0 && c === 0; // Where player 1 needs to capture (opponent's start)
+                    const isPlayer2Exit = r === gridSize - 1 && c === gridSize - 1; // Where player 2 needs to capture
+
                     return (
                       <button
                         key={`${r}-${c}`}
@@ -1193,8 +1271,12 @@ export default function OnlineBotGame() {
                           isP1 && "bg-blue-500 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-10 scale-110",
                           isP2 && "bg-red-500 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)] z-10 scale-110",
 
+                          // Highlight exit squares with pulsing border - blue exit for player, red exit for opponent
+                          !isP1 && !isP2 && isPlayer1Exit && "ring-2 ring-red-500 ring-offset-1 ring-offset-background animate-pulse",
+                          !isP1 && !isP2 && isPlayer2Exit && "ring-2 ring-blue-500 ring-offset-1 ring-offset-background animate-pulse",
+
                           isValid && gameState.currentPlayer === 1 && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105",
-                          !isValid && !isP1 && !isP2 && "opacity-80"
+                          !isValid && !isP1 && !isP2 && !isPlayer1Exit && !isPlayer2Exit && "opacity-80"
                         )}
                         style={{
                           width: tileSize,
@@ -1202,6 +1284,17 @@ export default function OnlineBotGame() {
                           fontSize: '16px'
                         }}
                       >
+                        {/* Exit square indicator */}
+                        {!isP1 && !isP2 && isPlayer1Exit && (
+                          <div className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-bl-md flex items-center justify-center z-20">
+                            <span className="text-[8px] text-white font-bold">★</span>
+                          </div>
+                        )}
+                        {!isP1 && !isP2 && isPlayer2Exit && (
+                          <div className="absolute top-0 right-0 w-3 h-3 bg-blue-500 rounded-bl-md flex items-center justify-center z-20">
+                            <span className="text-[8px] text-white font-bold">★</span>
+                          </div>
+                        )}
                         {isValid && gameState.currentPlayer === 1 && (
                           <div className="absolute w-2 h-2 rounded-full bg-accent animate-pulse z-50 top-1 left-1" />
                         )}

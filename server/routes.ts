@@ -837,6 +837,94 @@ export async function registerRoutes(
     }
   });
 
+  // Record forfeit (when player leaves game early)
+  app.post("/api/match/forfeit", async (req, res) => {
+    try {
+      const {
+        deviceId,
+        player2Id, // Bot ID
+        isBot,
+        botRating,
+        gameMode,
+        movesPlayed,
+        durationSeconds
+      } = req.body;
+
+      console.log('🏳️ FORFEIT RECORDED:');
+      console.log('   Device ID:', deviceId);
+      console.log('   Bot ID:', player2Id);
+
+      // Get player profile from device ID
+      const player1Profile = await db.select().from(playerProfiles)
+        .where(eq(playerProfiles.deviceId, deviceId))
+        .limit(1);
+
+      if (player1Profile.length === 0) {
+        console.error('❌ Player profile not found for forfeit');
+        return res.status(404).json({ error: 'Player profile not found' });
+      }
+
+      const player1Id = player1Profile[0].id;
+      const player1Rating = player1Profile[0].rating;
+      const player2Rating = botRating || 500;
+
+      // Calculate ELO changes (player loses)
+      const K = 32;
+      const expected1 = 1 / (1 + Math.pow(10, (player2Rating - player1Rating) / 400));
+      const ratingChange1 = Math.round(K * (0 - expected1)); // Player loses
+
+      // Save match history as a loss
+      await db.insert(matchHistory).values({
+        player1Id,
+        player2Id: player2Id || null,
+        isBot: isBot || true,
+        winnerId: player2Id, // Bot wins
+        player1Rating,
+        player2Rating,
+        player1RatingChange: ratingChange1,
+        player2RatingChange: -ratingChange1, // Bot "wins"
+        gameMode: gameMode || 'hardcore',
+        movesPlayed: movesPlayed || 0,
+        durationSeconds: durationSeconds || 0
+      });
+
+      // Update player rating and stats (loss)
+      const newRating = Math.max(100, player1Rating + ratingChange1);
+      await db.update(playerProfiles)
+        .set({
+          rating: newRating,
+          gamesPlayed: player1Profile[0].gamesPlayed + 1,
+          // gamesWon stays the same (it's a loss)
+          updatedAt: sql`now()`
+        })
+        .where(eq(playerProfiles.id, player1Id));
+
+      // Update bot stats if bot profile exists
+      if (player2Id) {
+        const botProfile = await db.select().from(playerProfiles)
+          .where(eq(playerProfiles.id, player2Id))
+          .limit(1);
+
+        if (botProfile.length > 0) {
+          await db.update(playerProfiles)
+            .set({
+              gamesPlayed: botProfile[0].gamesPlayed + 1,
+              gamesWon: botProfile[0].gamesWon + 1, // Bot wins
+              updatedAt: sql`now()`
+            })
+            .where(eq(playerProfiles.id, player2Id));
+        }
+      }
+
+      console.log(`✅ FORFEIT RECORDED - Player ${player1Id} loses (${ratingChange1})`);
+
+      res.json({ success: true, ratingChange: ratingChange1, newRating });
+    } catch (error) {
+      console.error('Error recording forfeit:', error);
+      res.status(500).json({ error: 'Failed to record forfeit' });
+    }
+  });
+
   // Get player stats
   app.get("/api/player/stats/:deviceId", async (req, res) => {
     const { deviceId } = req.params;

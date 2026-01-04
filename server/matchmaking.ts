@@ -32,21 +32,18 @@ class MatchmakingQueue {
       const playerWithSettings = { ...player, gameSettings };
       this.queue.push(playerWithSettings);
 
-      // For Chess Labyrinth, don't offer bot matches - only PvP
-      const isLabyrinth = gameSettings?.gameType === 'chess-labyrinth' || gameSettings?.gameMode === 'labyrinth';
+      const isLabyrinth = gameSettings?.gameType === 'chess-labyrinth';
       
-      if (!isLabyrinth) {
-        // Set timeout for bot match fallback (10 seconds) - only for King's Path
-        setTimeout(() => {
-          // Check if still in queue (not matched with real player)
-          if (this.queue.find(p => p.playerId === player.playerId)) {
-            console.log(`No real player found for ${player.playerName} after 10s, matching with bot`);
-            this.matchWithBot(player, undefined, gameSettings);
-          }
-        }, 10000);
-      } else {
-        console.log(`${player.playerName} queued for Chess Labyrinth PvP match (bots not available)`);
-      }
+      // Set timeout for bot match fallback (10 seconds for King's Path, 15 seconds for Labyrinth)
+      const timeoutMs = isLabyrinth ? 15000 : 10000;
+      
+      setTimeout(() => {
+        // Check if still in queue (not matched with real player)
+        if (this.queue.find(p => p.playerId === player.playerId)) {
+          console.log(`No real player found for ${player.playerName} after ${timeoutMs / 1000}s, matching with bot`);
+          this.matchWithBot(player, undefined, gameSettings);
+        }
+      }, timeoutMs);
     }
   }
 
@@ -61,7 +58,8 @@ class MatchmakingQueue {
   private tryMatch(newPlayer: QueuedPlayer, gameSettings?: any): boolean {
     // Find best match based on rating (within 500 points for faster matching)
     const ratingRange = 500;
-    const newPlayerGameType = gameSettings?.gameType || gameSettings?.gameMode || 'conquest';
+    const newPlayerGameType = gameSettings?.gameType || 'conquest';
+    const newPlayerGameMode = gameSettings?.gameMode || 'conquest';
     
     const potentialMatches = this.queue.filter(p => {
       // Don't match with self
@@ -71,8 +69,16 @@ class MatchmakingQueue {
       if (Math.abs(p.rating - newPlayer.rating) > ratingRange) return false;
       
       // Filter by game type - only match players searching for the same game
-      const playerGameType = p.gameSettings?.gameType || p.gameSettings?.gameMode || 'conquest';
+      const playerGameType = p.gameSettings?.gameType || 'conquest';
+      const playerGameMode = p.gameSettings?.gameMode || 'conquest';
+      
+      // Must match exact game type
       if (playerGameType !== newPlayerGameType) return false;
+      
+      // For Chess Labyrinth, must also match exact game mode (runner vs classic)
+      if (newPlayerGameType === 'chess-labyrinth') {
+        if (playerGameMode !== newPlayerGameMode) return false;
+      }
       
       return true;
     });
@@ -117,7 +123,14 @@ class MatchmakingQueue {
     // Small delay to ensure both sockets are ready
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    // Notify Player 1 (always goes first - Blue)
+    // Use player1's game settings (both players should have matching settings)
+    const matchGameSettings = player1.gameSettings || {
+      boardSize: 8,
+      gameMode: 'hardcore',
+      kingPosition: 'bottom-right'
+    };
+
+    // Notify Player 1 (always goes first - Blue/White)
     if (player1.socket.readyState === WebSocket.OPEN) {
       const player1Message = {
         type: 'match_found',
@@ -135,17 +148,13 @@ class MatchmakingQueue {
         },
         playerProfileId: player1.playerId,
         opponentProfileId: player2.playerId,
-        gameSettings: {
-          boardSize: 8,
-          gameMode: 'hardcore',
-          kingPosition: 'bottom-right'
-        }
+        gameSettings: matchGameSettings
       };
       player1.socket.send(JSON.stringify(player1Message));
-      console.log(`✓ Sent match_found to Player 1 (${player1.playerName})`);
+      console.log(`✓ Sent match_found to Player 1 (${player1.playerName}) with mode: ${matchGameSettings.gameMode}`);
     }
 
-    // Notify Player 2 (always goes second - Red)
+    // Notify Player 2 (always goes second - Red/Black)
     if (player2.socket.readyState === WebSocket.OPEN) {
       const player2Message = {
         type: 'match_found',
@@ -163,25 +172,20 @@ class MatchmakingQueue {
         },
         playerProfileId: player2.playerId,
         opponentProfileId: player1.playerId,
-        gameSettings: {
-          boardSize: 8,
-          gameMode: 'hardcore',
-          kingPosition: 'bottom-right'
-        }
+        gameSettings: matchGameSettings
       };
       player2.socket.send(JSON.stringify(player2Message));
-      console.log(`✓ Sent match_found to Player 2 (${player2.playerName})`);
+      console.log(`✓ Sent match_found to Player 2 (${player2.playerName}) with mode: ${matchGameSettings.gameMode}`);
     }
 
     console.log(`✅ Match setup complete: Player 1 (${player1.playerName}) vs Player 2 (${player2.playerName})`);
   }
 
   private async matchWithBot(player: QueuedPlayer, customDifficulty?: string, gameSettings?: any) {
-    // Chess Labyrinth doesn't support bots yet, reject bot matches
-    if (gameSettings?.gameType === 'chess-labyrinth' || gameSettings?.gameMode === 'labyrinth') {
-      console.log('Chess Labyrinth bot matches not supported, keeping player in queue for PvP');
-      return;
-    }
+    const isLabyrinth = gameSettings?.gameType === 'chess-labyrinth';
+    
+    // Remove player from queue first
+    this.removeFromQueue(player.playerId);
 
     // Import db and schema
     const { db } = await import('./db');

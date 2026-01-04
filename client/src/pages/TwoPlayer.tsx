@@ -13,7 +13,7 @@ import {
   getPath
 } from '@/lib/chess-logic';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, WifiOff, Copy, CheckCircle, X, UserPlus } from 'lucide-react';
+import { RotateCcw, Trophy, ArrowLeft, Users, Wifi, WifiOff, Copy, CheckCircle, X, UserPlus, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -542,21 +542,33 @@ export default function TwoPlayer() {
       console.log('Match found:', data);
       setIsSearchingMatch(false);
 
-      // If it's a bot match, handle locally
+      // If it's a bot match, redirect to match-play page
       if (data.opponent?.isBot) {
-        console.log('Bot match - initializing locally');
-        setRoomId(null); // No room for bot matches
-        setMyPlayerNumber(1);
-        setOpponentName(data.opponent?.name || 'Bot');
-        setOpponentProfileId(data.opponentProfileId || null);
+        console.log('Bot match - redirecting to match-play');
+        
+        const matchData = {
+          roomId: null,
+          playerNumber: 1,
+          playerName: playerName,
+          opponentName: data.opponent?.name || 'Bot',
+          playerProfileId: playerProfileId,
+          opponentProfileId: data.opponentProfileId || data.gameSettings?.botProfileId || null,
+          playerRating: player1Rating,
+          opponentRating: data.opponent?.rating || data.gameSettings?.botRating || 500,
+          isBot: true,
+          botLevel: data.gameSettings?.botLevel || 5,
+          gameSettings: data.gameSettings || {
+            boardSize: 8,
+            gameMode: 'hardcore',
+            kingPosition: 'bottom-right'
+          }
+        };
 
-        if (data.opponent?.rating) {
-          setPlayer2Rating(data.opponent.rating);
-        }
+        // Store in sessionStorage for OnlineBotGame/match-play to read
+        sessionStorage.setItem('pvpMatchData', JSON.stringify(matchData));
 
-        const newGameState = initializeGame(data.gameSettings?.gameMode || gameMode);
-        setGameState(newGameState);
-        setGameStartTime(Date.now());
+        // Navigate to match-play page
+        setLocation('/match-play');
       } else {
         // PvP match - redirect to PvPMatch page with data
         console.log('PvP match found - redirecting to PvPMatch page');
@@ -1857,6 +1869,49 @@ export default function TwoPlayer() {
               onClick={() => setShowRoomCreatedDialog(false)}
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-8 text-sm"
             >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Player Profile Dialog */}
+      <Dialog open={showPlayerProfile} onOpenChange={setShowPlayerProfile}>
+        <DialogContent className="sm:max-w-md bg-card border-primary/20 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-primary flex items-center gap-2">
+              <User className="w-5 h-5" />
+              {selectedPlayer?.playerName || 'Player Profile'}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedPlayer && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 bg-background/50 rounded-lg border border-primary/30">
+                  <div className="text-sm text-accent">Rating</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.rating}</div>
+                </div>
+                <div className="p-3 bg-background/50 rounded-lg border border-primary/30">
+                  <div className="text-sm text-accent">Games</div>
+                  <div className="text-2xl font-bold text-primary">{selectedPlayer.gamesPlayed}</div>
+                </div>
+                <div className="p-3 bg-background/50 rounded-lg border border-primary/30">
+                  <div className="text-sm text-accent">Wins</div>
+                  <div className="text-2xl font-bold text-green-500">{selectedPlayer.gamesWon}</div>
+                </div>
+                <div className="p-3 bg-background/50 rounded-lg border border-primary/30">
+                  <div className="text-sm text-accent">Win Rate</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {selectedPlayer.gamesPlayed > 0 
+                      ? Math.round((selectedPlayer.gamesWon / selectedPlayer.gamesPlayed) * 100)
+                      : 0}%
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setShowPlayerProfile(false)} className="w-full">
               Close
             </Button>
           </DialogFooter>

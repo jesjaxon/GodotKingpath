@@ -450,33 +450,81 @@ export default function ChessLabyrinth() {
       console.log('Match found for Chess Labyrinth:', data);
 
       // Check if this is actually a Chess Labyrinth match
-      if (data.gameSettings?.gameType !== 'chess-labyrinth' && data.gameSettings?.gameMode !== 'labyrinth') {
+      const isLabyrinthMatch = data.gameSettings?.gameType === 'chess-labyrinth' || 
+                               data.gameSettings?.gameMode?.startsWith('labyrinth');
+      if (!isLabyrinthMatch) {
         console.log('Not a Chess Labyrinth match, ignoring');
         return;
       }
 
       setIsSearchingMatch(false);
-      setRoomId(data.roomId);
-      setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
       setOpponentName(data.opponent?.name || data.opponentName || 'Opponent');
 
-      // Start the game automatically
-      const initialPieces: Piece[] = [
-        { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
-        { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
-        { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
-        { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
-        { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
-        { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
-        { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
-        { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
-        { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
-        { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
-      ];
+      // Determine if this is a runner mode match
+      const matchIsRunnerMode = data.gameSettings?.gameMode === 'labyrinth-runner' || 
+                                 data.gameSettings?.gameMode === 'runner';
 
-      // Random runner selection for both players
-      const whiteRunner = initialPieces.filter(p => p.owner === 'W')[Math.floor(Math.random() * 5)].id;
-      const blackRunner = initialPieces.filter(p => p.owner === 'B')[Math.floor(Math.random() * 5)].id;
+      // Handle bot match - start local game with bot
+      if (data.opponent?.isBot) {
+        console.log('Bot match for Chess Labyrinth - starting local bot game');
+        setIsBotMode(true);
+        setIsOnlineMode(false);
+        setRoomId(null);
+        setIsRunnerMode(matchIsRunnerMode);
+        
+        // Start appropriate game mode
+        if (matchIsRunnerMode) {
+          startSetup(true); // Runner mode
+        } else {
+          startSetup(false); // Classic mode - will go through runner selection
+        }
+        return;
+      }
+
+      // PvP match
+      setRoomId(data.roomId);
+      setMyPlayerNumber(data.playerNumber === 1 ? 'W' : 'B');
+      setIsRunnerMode(matchIsRunnerMode);
+
+      // Start the game automatically based on mode
+      let initialPieces: Piece[];
+      let whiteMoveOrder: string[];
+      let blackMoveOrder: string[];
+
+      if (matchIsRunnerMode) {
+        // Runner mode pieces
+        initialPieces = [
+          { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
+          { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
+          { id: "B-Q1", owner: "B", type: "Q", square: "d8", captured: false },
+          { id: "B-B1", owner: "B", type: "B", square: "f8", captured: false },
+          { id: "B-N1", owner: "B", type: "N", square: "h8", captured: false },
+        ];
+        whiteMoveOrder = ["W-R1"];
+        blackMoveOrder = ["B-R1", "B-Q1", "B-B1", "B-N1"];
+      } else {
+        // Classic mode pieces
+        initialPieces = [
+          { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
+          { id: "W-N1", owner: "W", type: "N", square: "c2", captured: false },
+          { id: "W-B1", owner: "W", type: "B", square: "d1", captured: false },
+          { id: "W-Q1", owner: "W", type: "Q", square: "g2", captured: false },
+          { id: "W-R2", owner: "W", type: "R", square: "h1", captured: false },
+          { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
+          { id: "B-N1", owner: "B", type: "N", square: "c7", captured: false },
+          { id: "B-B1", owner: "B", type: "B", square: "d8", captured: false },
+          { id: "B-Q1", owner: "B", type: "Q", square: "g7", captured: false },
+          { id: "B-R2", owner: "B", type: "R", square: "h8", captured: false },
+        ];
+        whiteMoveOrder = ["W-R1", "W-N1", "W-B1", "W-Q1", "W-R2"];
+        blackMoveOrder = ["B-R1", "B-N1", "B-B1", "B-Q1", "B-R2"];
+      }
+
+      // Random runner selection for both players (for classic mode)
+      const whitePieces = initialPieces.filter(p => p.owner === 'W');
+      const blackPieces = initialPieces.filter(p => p.owner === 'B');
+      const whiteRunner = matchIsRunnerMode ? "W-R1" : whitePieces[Math.floor(Math.random() * whitePieces.length)].id;
+      const blackRunner = matchIsRunnerMode ? "" : blackPieces[Math.floor(Math.random() * blackPieces.length)].id;
 
       const blockedOrth = new Set(
         FIXED_LABYRINTH.blockedOrthEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
@@ -484,9 +532,6 @@ export default function ChessLabyrinth() {
       const blockedDiag = new Set(
         FIXED_LABYRINTH.blockedDiagEdges.map((e) => canonicalEdgeKey(e.a, e.b)),
       );
-
-      const whiteMoveOrder = ["W-R1", "W-N1", "W-B1", "W-Q1", "W-R2"];
-      const blackMoveOrder = ["B-R1", "B-N1", "B-B1", "B-Q1", "B-R2"];
 
       const initialState: GameState = {
         pieces: initialPieces,
@@ -506,7 +551,7 @@ export default function ChessLabyrinth() {
         initialPieces,
         blockedOrth,
         blockedDiag,
-        data.gameSettings?.gameMode === 'runner',
+        matchIsRunnerMode,
       );
       initialState.visibleEnemyPieceIds = visibility;
 

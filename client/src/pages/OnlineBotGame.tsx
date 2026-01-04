@@ -407,7 +407,8 @@ export default function OnlineBotGame() {
 
   // Get game settings from sessionStorage (set by TwoPlayer auto-match)
   useEffect(() => {
-    const settingsStr = sessionStorage.getItem('matchSettings');
+    // Check both possible keys - pvpMatchData (new) and matchSettings (legacy)
+    const settingsStr = sessionStorage.getItem('pvpMatchData') || sessionStorage.getItem('matchSettings');
 
     // Default to hardcore mode for match play
     let initialMode: GameMode = 'hardcore';
@@ -424,19 +425,28 @@ export default function OnlineBotGame() {
         initialMode = 'hardcore';
         setCurrentGameMode('hardcore');
 
-        // Load bot profile data
-        if (settings.botName) {
-          setOpponentName(settings.botName);
+        // Load bot profile data - support both naming conventions
+        if (settings.botName || settings.opponentName) {
+          setOpponentName(settings.botName || settings.opponentName);
         }
-        if (settings.botRating) {
-          setOpponentRating(settings.botRating);
-          setPlayer2Rating(settings.botRating);
+        if (settings.botRating || settings.opponentRating) {
+          const rating = settings.botRating || settings.opponentRating;
+          setOpponentRating(rating);
+          setPlayer2Rating(rating);
         }
-        if (settings.botProfileId) {
-          setBotProfileId(settings.botProfileId);
+        if (settings.botProfileId || settings.opponentProfileId) {
+          setBotProfileId(settings.botProfileId || settings.opponentProfileId);
         }
+        
+        // Store match game settings for recording results later
+        localStorage.setItem('matchGameSettings', JSON.stringify({
+          botProfileId: settings.botProfileId || settings.opponentProfileId,
+          botRating: settings.botRating || settings.opponentRating || 500,
+          botLevel: settings.botLevel || 5
+        }));
 
         // Clear from sessionStorage after reading
+        sessionStorage.removeItem('pvpMatchData');
         sessionStorage.removeItem('matchSettings');
       } catch (e) {
         console.error('Failed to parse game settings:', e);

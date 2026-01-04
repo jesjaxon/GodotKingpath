@@ -536,10 +536,13 @@ export default function ChessLabyrinth() {
     };
   }, [isOnlineMode]);
 
-  const handleAutoMatch = async () => {
-    console.log('Starting Chess Labyrinth auto-match');
+  const handleAutoMatch = async (mode: 'runner' | 'classic') => {
+    console.log(`Starting Chess Labyrinth auto-match (${mode})`);
     setIsSearchingMatch(true);
     setIsOnlineMode(true);
+    if (mode === 'runner') {
+      setIsRunnerMode(true);
+    }
 
     if (!gameWebSocket.isConnected()) {
       gameWebSocket.connect();
@@ -562,7 +565,7 @@ export default function ChessLabyrinth() {
       gameSettings: {
         gameType: 'chess-labyrinth',
         boardSize: 8,
-        gameMode: 'labyrinth'
+        gameMode: mode === 'runner' ? 'labyrinth-runner' : 'labyrinth-classic'
       }
     });
   };
@@ -578,13 +581,13 @@ export default function ChessLabyrinth() {
 
     if (runnerMode) {
       // Runner mode: White has 1 Rook (runner), Black has R, Q, B, N (chasers)
-      // Bishop moved to e6 so it has diagonal movement options
+      // Bishop on back rank (f8) for symmetry
       initialPieces = [
         { id: "W-R1", owner: "W", type: "R", square: "a1", captured: false },
 
         { id: "B-R1", owner: "B", type: "R", square: "a8", captured: false },
         { id: "B-Q1", owner: "B", type: "Q", square: "d8", captured: false },
-        { id: "B-B1", owner: "B", type: "B", square: "e6", captured: false },
+        { id: "B-B1", owner: "B", type: "B", square: "f8", captured: false },
         { id: "B-N1", owner: "B", type: "N", square: "h8", captured: false },
       ];
 
@@ -1137,7 +1140,8 @@ export default function ChessLabyrinth() {
         );
 
         if (legalMoves.length === 0) {
-          handlePass();
+          // No legal moves - use voluntary pass to end turn
+          handleVoluntaryPass();
           setIsBotThinking(false);
           return;
         }
@@ -1251,13 +1255,23 @@ export default function ChessLabyrinth() {
 
               {setupPhase === "initial" && !isSearchingMatch && (
                 <div className="flex flex-col gap-3 justify-center">
+                  <h3 className="text-lg font-semibold text-primary">Online Matchmaking</h3>
                   <div className="flex gap-3 justify-center">
                     <Button
-                      onClick={handleAutoMatch}
+                      onClick={() => handleAutoMatch('runner')}
+                      className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white flex-1"
+                    >
+                      🌐 Auto Match Runner
+                    </Button>
+                    <Button
+                      onClick={() => handleAutoMatch('classic')}
                       className="bg-primary text-primary-foreground hover:bg-primary/90 flex-1"
                     >
-                      🌐 Online Auto Match
+                      🌐 Auto Match Classic
                     </Button>
+                  </div>
+                  <h3 className="text-lg font-semibold text-primary mt-2">Local Play</h3>
+                  <div className="flex gap-3 justify-center">
                     <Button
                       onClick={() => {
                         setIsBotMode(false);
@@ -1267,8 +1281,6 @@ export default function ChessLabyrinth() {
                     >
                       🏃 Runner Mode (2P)
                     </Button>
-                  </div>
-                  <div className="flex gap-3 justify-center">
                     <Button
                       onClick={() => {
                         setIsBotMode(true);
@@ -1284,16 +1296,6 @@ export default function ChessLabyrinth() {
                   <div className="flex gap-3 justify-center">
                     <Button
                       onClick={() => {
-                        setIsBotMode(true);
-                        startSetup();
-                      }}
-                      variant="outline"
-                      className="border-primary text-primary flex-1"
-                    >
-                      🤖 Classic vs Bot
-                    </Button>
-                    <Button
-                      onClick={() => {
                         setIsBotMode(false);
                         startSetup();
                       }}
@@ -1301,6 +1303,16 @@ export default function ChessLabyrinth() {
                       className="border-primary text-primary flex-1"
                     >
                       👥 Classic 2P
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setIsBotMode(true);
+                        startSetup();
+                      }}
+                      variant="outline"
+                      className="border-primary text-primary flex-1"
+                    >
+                      🤖 Classic vs Bot
                     </Button>
                   </div>
                 </div>

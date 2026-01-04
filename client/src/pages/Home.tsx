@@ -486,68 +486,35 @@ export default function Home() {
           {/* Game Mode Selection */}
           <div>
             <h2 className="text-2xl font-display font-bold text-primary mb-4 text-center">Choose Your Challenge</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card 
-                className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
-                onClick={() => setLocation('/game-mode-4x4')}
-              >
-                <div className="text-center space-y-3">
-                  <div className="text-4xl font-bold text-primary">4x4</div>
-                  <h3 className="text-lg font-bold text-primary">Quick Game</h3>
-                  <p className="text-sm text-accent">Perfect for beginners</p>
-                  <Button className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white">
-                    Play Now
-                  </Button>
-                </div>
-              </Card>
-
-              <Card 
-                className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
-                onClick={() => setLocation('/game-mode-6x6')}
-              >
-                <div className="text-center space-y-3">
-                  <div className="text-4xl font-bold text-primary">6x6</div>
-                  <h3 className="text-lg font-bold text-primary">Medium Game</h3>
-                  <p className="text-sm text-accent">Balanced challenge</p>
-                  <Button className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white">
-                    Play Now
-                  </Button>
-                </div>
-              </Card>
-
-              <Card 
-                className="p-6 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
+                className="p-8 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
                 onClick={() => setLocation('/puzzle')}
               >
-                <div className="text-center space-y-3">
-                  <div className="text-4xl font-bold text-primary">8x8</div>
-                  <h3 className="text-lg font-bold text-primary">Full Board</h3>
-                  <p className="text-sm text-accent">Ultimate challenge</p>
-                  <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white">
+                <div className="text-center space-y-4">
+                  <Crown className="w-16 h-16 text-primary mx-auto" />
+                  <h3 className="text-2xl font-bold text-primary">King's Path</h3>
+                  <p className="text-sm text-accent">Navigate the board, convert tiles, and master chess piece movements in this strategic puzzle game.</p>
+                  <Button className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white text-lg py-6">
+                    Play Now
+                  </Button>
+                </div>
+              </Card>
+
+              <Card 
+                className="p-8 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"
+                onClick={() => setLocation('/chess-labyrinth')}
+              >
+                <div className="text-center space-y-4">
+                  <span className="text-6xl">🏰</span>
+                  <h3 className="text-2xl font-bold text-primary">King's Labyrinth</h3>
+                  <p className="text-sm text-accent">Navigate maze-like walls, outsmart your opponent, and reach the exit in this strategic chess variant.</p>
+                  <Button className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white text-lg py-6">
                     Play Now
                   </Button>
                 </div>
               </Card>
             </div>
-          </div>
-
-          {/* Multiplayer and Chess Labyrinth Buttons */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Button
-              onClick={() => setLocation('/two-player')}
-              className="h-16 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white"
-            >
-              <Users className="w-6 h-6 mr-3" />
-              <span className="text-lg font-semibold">Multiplayer</span>
-            </Button>
-
-            <Button
-              onClick={() => setLocation('/chess-labyrinth')}
-              className="h-16 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
-            >
-              <span className="text-2xl mr-3">🏰</span>
-              <span className="text-lg font-semibold">Chess Labyrinth</span>
-            </Button>
           </div>
         </div>
 

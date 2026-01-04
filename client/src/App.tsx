@@ -28,9 +28,10 @@ function Router() {
 
   switch (location) {
     case '/':
-      return <Puzzle />;
     case '/home':
       return <Home />;
+    case '/puzzle':
+      return <Puzzle />;
     case '/two-player':
       return <TwoPlayer />;
     case '/bot-game':

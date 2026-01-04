@@ -416,65 +416,9 @@ export default function ChessLabyrinth() {
   const [isRunnerMode, setIsRunnerMode] = useState(false);
   const [pieceMoveThisTurn, setPieceMoveThisTurn] = useState(false);
   const [canEndTurn, setCanEndTurn] = useState(false);
-  const [showShareDialog, setShowShareDialog] = useState(false);
-  const [shareUrl, setShareUrl] = useState("");
 
   // Track previous turn to detect actual turn changes
   const prevTurnRef = useRef<'W' | 'B' | null>(null);
-
-  // Load shared puzzle from URL
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const sharedData = params.get('shared');
-    if (sharedData) {
-      try {
-        const decoded = JSON.parse(atob(sharedData));
-        if (decoded.pieces && decoded.blockedOrthEdges) {
-          const initialState: GameState = {
-            ...decoded,
-            blockedOrthEdges: new Set(decoded.blockedOrthEdges),
-            blockedDiagEdges: new Set(decoded.blockedDiagEdges || []),
-            visibleEnemyPieceIds: { W: new Set(), B: new Set() }
-          };
-
-          const visibility = computeVisibility(
-            initialState.pieces,
-            initialState.blockedOrthEdges,
-            initialState.blockedDiagEdges,
-            decoded.isRunnerMode
-          );
-          initialState.visibleEnemyPieceIds = visibility;
-
-          setGameState(initialState);
-          setSetupPhase("done");
-          setIsRunnerMode(decoded.isRunnerMode || false);
-          // Clear the URL parameter without refreshing
-          window.history.replaceState({}, '', window.location.pathname);
-        }
-      } catch (e) {
-        console.error("Failed to decode shared puzzle", e);
-      }
-    }
-  }, []);
-
-  const handleShare = () => {
-    if (!gameState) return;
-    const dataToShare = {
-      pieces: gameState.pieces,
-      runnerIdByPlayer: gameState.runnerIdByPlayer,
-      moveOrderByPlayer: gameState.moveOrderByPlayer,
-      activeIndexByPlayer: gameState.activeIndexByPlayer,
-      blockedOrthEdges: Array.from(gameState.blockedOrthEdges),
-      blockedDiagEdges: Array.from(gameState.blockedDiagEdges),
-      isRunnerMode,
-      turn: gameState.turn
-    };
-    const encoded = btoa(JSON.stringify(dataToShare));
-    const url = `${window.location.origin}${window.location.pathname}?shared=${encoded}`;
-    setShareUrl(url);
-    setShowShareDialog(true);
-    navigator.clipboard.writeText(url);
-  };
 
   useEffect(() => {
     if (gameState && gameState.turn && !gameState.winner && !showPassDevice) {
@@ -1273,14 +1217,6 @@ export default function ChessLabyrinth() {
             </h1>
             <div className="flex gap-2">
               <Button
-                onClick={handleShare}
-                variant="outline"
-                className="border-primary/60 text-primary hover:bg-primary/20 shadow-lg"
-                disabled={!gameState}
-              >
-                Share
-              </Button>
-              <Button
                 onClick={() => setShowTutorial(true)}
                 variant="outline"
                 className="border-[#ffbf00]/50 text-[#ffbf00] hover:bg-[#ffbf00]/10"
@@ -1566,25 +1502,6 @@ export default function ChessLabyrinth() {
             </div>
           </Card>
         </div>
-
-        <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
-          <DialogContent className="sm:max-w-md bg-card border-primary/20">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-display text-primary">
-                🔗 Share Puzzle
-              </DialogTitle>
-              <DialogDescription className="text-primary/70 pt-2">
-                Challenge link copied to clipboard! Send it to a friend to let them play this exact board setup.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="mt-4 p-3 bg-background/50 border border-primary/20 rounded-md break-all text-xs text-primary/60">
-              {shareUrl}
-            </div>
-            <Button onClick={() => setShowShareDialog(false)} className="mt-4">
-              Close
-            </Button>
-          </DialogContent>
-        </Dialog>
 
         <Dialog open={showPassDevice} onOpenChange={setShowPassDevice}>
           <DialogContent className="sm:max-w-md bg-card border-primary/20">

@@ -311,6 +311,33 @@ const computeVisibility = (
   return visibility;
 };
 
+// Helper function to find the next non-captured piece index
+// Returns the next valid index, or -1 if all pieces are captured
+const findNextActivePieceIndex = (
+  pieces: Piece[],
+  moveOrder: string[],
+  currentIndex: number,
+  maxPieces: number
+): number => {
+  // Try each index starting from the next one
+  for (let i = 1; i <= maxPieces; i++) {
+    const nextIndex = (currentIndex + i) % maxPieces;
+    const pieceId = moveOrder[nextIndex];
+    const piece = pieces.find(p => p.id === pieceId);
+    // If piece exists and is not captured, return this index
+    if (piece && !piece.captured) {
+      return nextIndex;
+    }
+  }
+  // All pieces are captured
+  return -1;
+};
+
+// Check if a player has any non-captured pieces left
+const hasActivePieces = (pieces: Piece[], owner: Owner): boolean => {
+  return pieces.some(p => p.owner === owner && !p.captured);
+};
+
 const moveWall = (
   oldSquare: string,
   oldEdge: "top" | "bottom" | "left" | "right",
@@ -876,22 +903,50 @@ export default function ChessLabyrinth() {
         // Runner stays on White's turn (will move to Black after wall move or manual advance)
         newTurn = "W";
       } else {
-        // Black cycles through all 4 chasers, then passes turn to White
+        // Black cycles through all 4 chasers, skipping captured ones
         const blackPieceCount = 4;
-        newActiveIndex.B = (gameState.activeIndexByPlayer.B + 1) % blackPieceCount;
+        const nextBlackIndex = findNextActivePieceIndex(
+          newPieces,
+          gameState.moveOrderByPlayer.B,
+          gameState.activeIndexByPlayer.B,
+          blackPieceCount
+        );
 
-        // If we've cycled through all Black pieces, switch to White
-        if (newActiveIndex.B === 0) {
-          newTurn = "W";
-          newActiveIndex.W = 0; // Reset White's index
+        // If no active Black pieces left, White wins (all chasers captured)
+        if (nextBlackIndex === -1) {
+          newWinner = "W";
+          newWinReason = "All chasers captured!";
+          newTurn = "B"; // Keep turn but game is over
         } else {
-          newTurn = "B"; // Stay on Black's turn for next chaser
+          newActiveIndex.B = nextBlackIndex;
+          // If we've cycled back to or past the start, switch to White
+          if (nextBlackIndex <= gameState.activeIndexByPlayer.B && gameState.activeIndexByPlayer.B !== 0) {
+            newTurn = "W";
+            newActiveIndex.W = 0; // Reset White's index
+          } else {
+            newTurn = "B"; // Stay on Black's turn for next chaser
+          }
         }
       }
     } else {
-      // Classic mode
+      // Classic mode - skip captured pieces
+      const pieceCount = gameState.moveOrderByPlayer[gameState.turn].length;
+      const nextIndex = findNextActivePieceIndex(
+        newPieces,
+        gameState.moveOrderByPlayer[gameState.turn],
+        gameState.activeIndexByPlayer[gameState.turn],
+        pieceCount
+      );
+      
+      // Check if opponent has any pieces left
+      const opponent: Owner = gameState.turn === "W" ? "B" : "W";
+      if (!hasActivePieces(newPieces, opponent)) {
+        newWinner = gameState.turn;
+        newWinReason = "All opponent pieces captured!";
+      }
+      
       newTurn = gameState.turn === "W" ? "B" : "W";
-      newActiveIndex[gameState.turn] = (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5;
+      newActiveIndex[gameState.turn] = nextIndex === -1 ? 0 : nextIndex;
     }
 
     const logEntry = `${gameState.turn} ${piece.type} ${piece.square}→${to}${capturedPiece ? " (capture)" : ""}`;
@@ -983,14 +1038,34 @@ export default function ChessLabyrinth() {
       isRunnerMode,
     );
 
-    // In Runner mode, after wall move, switch to Black's turn (first chaser)
-    const newTurn: Owner = isRunnerMode ? "B" : (gameState.turn === "W" ? "B" : "W");
-    const newActiveIndex = isRunnerMode
-      ? { W: 0, B: 0 } // Reset both to start of their turn cycles
-      : {
-          ...gameState.activeIndexByPlayer,
-          [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
-        };
+    // In Runner mode, after wall move, switch to Black's turn (first active chaser)
+    let newTurn: Owner;
+    let newActiveIndex: { W: number; B: number };
+    
+    if (isRunnerMode) {
+      newTurn = "B";
+      // Find first active Black piece
+      const firstActiveBlack = findNextActivePieceIndex(
+        gameState.pieces,
+        gameState.moveOrderByPlayer.B,
+        -1, // Start from before index 0
+        4
+      );
+      newActiveIndex = { W: 0, B: firstActiveBlack === -1 ? 0 : firstActiveBlack };
+    } else {
+      newTurn = gameState.turn === "W" ? "B" : "W";
+      const pieceCount = gameState.moveOrderByPlayer[gameState.turn].length;
+      const nextIndex = findNextActivePieceIndex(
+        gameState.pieces,
+        gameState.moveOrderByPlayer[gameState.turn],
+        gameState.activeIndexByPlayer[gameState.turn],
+        pieceCount
+      );
+      newActiveIndex = {
+        ...gameState.activeIndexByPlayer,
+        [gameState.turn]: nextIndex === -1 ? 0 : nextIndex,
+      };
+    }
 
     const logEntry = `${gameState.turn} moved wall from ${selectedWall.edge} to ${newEdge}`;
 
@@ -1032,12 +1107,19 @@ export default function ChessLabyrinth() {
   const handleVoluntaryPass = React.useCallback(() => {
     if (!gameState || gameState.winner) return;
     
-    // In Runner mode, handle the current player's pass
+    // In Runner mode, handle the current player's pass - skip captured pieces
+    const pieceCount = gameState.moveOrderByPlayer[gameState.turn].length;
+    const nextIndex = findNextActivePieceIndex(
+      gameState.pieces,
+      gameState.moveOrderByPlayer[gameState.turn],
+      gameState.activeIndexByPlayer[gameState.turn],
+      pieceCount
+    );
+    
     const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
     const newActiveIndex = {
       ...gameState.activeIndexByPlayer,
-      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 
-        gameState.moveOrderByPlayer[gameState.turn].length,
+      [gameState.turn]: nextIndex === -1 ? 0 : nextIndex,
     };
 
     const logEntry = `${gameState.turn} passed (voluntary)`;
@@ -1070,10 +1152,19 @@ export default function ChessLabyrinth() {
     );
     if (legalMoves.length > 0) return;
 
+    // Skip to next active (non-captured) piece
+    const pieceCount = gameState.moveOrderByPlayer[gameState.turn].length;
+    const nextIndex = findNextActivePieceIndex(
+      gameState.pieces,
+      gameState.moveOrderByPlayer[gameState.turn],
+      gameState.activeIndexByPlayer[gameState.turn],
+      pieceCount
+    );
+    
     const newTurn: Owner = gameState.turn === "W" ? "B" : "W";
     const newActiveIndex = {
       ...gameState.activeIndexByPlayer,
-      [gameState.turn]: (gameState.activeIndexByPlayer[gameState.turn] + 1) % 5,
+      [gameState.turn]: nextIndex === -1 ? 0 : nextIndex,
     };
 
     const logEntry = `${gameState.turn} passed (no legal moves)`;
@@ -1466,7 +1557,7 @@ export default function ChessLabyrinth() {
                               (rank + file) % 2 === 0
                                 ? "bg-card border-border/30"
                                 : "bg-card/80 border-border/20",
-                              isExit && "bg-primary/10 border-primary/30",
+                              isExit && "bg-green-500/20 border-green-500/50 shadow-[0_0_15px_rgba(34,197,94,0.2)]",
                               isSelectableRunner &&
                                 "ring-2 ring-primary cursor-pointer hover:bg-primary/20 hover:scale-105",
                               selectedRunner === piece?.id && "bg-primary/30 scale-105",
@@ -1797,10 +1888,12 @@ export default function ChessLabyrinth() {
                       const piece = gameState.pieces.find(
                         (p) => p.square === square && !p.captured,
                       );
-                      const isExit = isRunnerMode
-                        ? square === "e8"  // Only e8 exit in Runner mode
-                        : (square === "e8" && currentPlayer === "W") ||
-                          (square === "e1" && currentPlayer === "B");
+                      // Show exits: In Runner mode only e8, in Classic mode both e1 and e8
+                      const isWhiteExit = square === "e8"; // White's goal
+                      const isBlackExit = square === "e1"; // Black's goal
+                      const isExit = isRunnerMode 
+                        ? isWhiteExit  // Only e8 exit in Runner mode (White's goal)
+                        : (isWhiteExit || isBlackExit); // Both exits visible in Classic
                       const isHighlighted = highlightedMoves.includes(square);
                       const isActive = piece?.id === activePieceId;
                       const isMyPiece = piece?.owner === currentPlayer;
@@ -1866,7 +1959,9 @@ export default function ChessLabyrinth() {
                             (rank + file) % 2 === 0
                               ? "bg-card border-border/30"
                               : "bg-card/80 border-border/20",
-                            isExit && "bg-primary/10 border-primary/30 shadow-[0_0_15px_rgba(234,179,8,0.1)]",
+                            isExit && "bg-green-500/20 border-green-500/50 shadow-[0_0_20px_rgba(34,197,94,0.3)]",
+                            isWhiteExit && isExit && "after:content-['🏁'] after:absolute after:bottom-0.5 after:right-0.5 after:text-[0.4em] after:opacity-60",
+                            isBlackExit && isExit && !isRunnerMode && "after:content-['🏁'] after:absolute after:bottom-0.5 after:right-0.5 after:text-[0.4em] after:opacity-60",
                             isHighlighted && !isBotThinking && "hover:bg-accent/20 hover:border-accent/50 cursor-pointer hover:scale-105 ring-2 ring-accent",
                             isActive && "bg-primary border-primary shadow-[0_0_20px_rgba(234,179,8,0.4)] z-10 scale-110 ring-2 ring-background",
                             isRunner && "after:content-['⭐'] after:absolute after:top-0.5 after:right-0.5 after:text-[0.5em]",

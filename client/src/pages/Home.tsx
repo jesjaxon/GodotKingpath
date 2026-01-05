@@ -484,7 +484,6 @@ export default function Home() {
         <div className="pt-8 space-y-4">
           {/* Game Mode Selection */}
           <div>
-            <h2 className="text-2xl font-display font-bold text-primary mb-4 text-center">Choose Your Challenge</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card 
                 className="p-8 bg-card/30 border-border/30 backdrop-blur-sm hover:bg-card/50 transition-colors cursor-pointer"

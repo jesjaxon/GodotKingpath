@@ -507,7 +507,7 @@ export default function Home() {
                 <div className="text-center space-y-4">
                   <span className="text-6xl">🏰</span>
                   <h3 className="text-2xl font-bold text-primary">King's Labyrinth</h3>
-                  <p className="text-sm text-accent">Navigate maze-like walls, outsmart your opponent, and reach the exit in this strategic chess variant.</p>
+                  <p className="text-sm text-accent">Outsmart your opponent, and reach the exit.</p>
                   <Button className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white text-lg py-6">
                     Play Now
                   </Button>

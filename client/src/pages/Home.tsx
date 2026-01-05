@@ -470,7 +470,6 @@ export default function Home() {
     >
       {/* Dark Overlay */}
       <div className="absolute inset-0 bg-background/85 pointer-events-none" />
-
       <div className="relative z-10 max-w-4xl mx-auto px-4 py-8">
 
         <div className="space-y-4">
@@ -494,7 +493,7 @@ export default function Home() {
                 <div className="text-center space-y-4">
                   <Crown className="w-16 h-16 text-primary mx-auto" />
                   <h3 className="text-2xl font-bold text-primary">King's Path</h3>
-                  <p className="text-sm text-accent">Navigate the board, convert tiles, and master chess piece movements in this strategic puzzle game.</p>
+                  <p className="text-sm text-accent">Conquer tiles, and master board awareness.</p>
                   <Button className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white text-lg py-6">
                     Play Now
                   </Button>
@@ -519,7 +518,6 @@ export default function Home() {
         </div>
 
       </div>
-
       {/* Bottom Navigation */}
       <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-4">
         <Button
@@ -547,7 +545,6 @@ export default function Home() {
           Settings
         </Button>
       </div>
-
       {/* Footer Links */}
       <div className="fixed bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-4 text-xs">
         <button
@@ -571,7 +568,6 @@ export default function Home() {
           Contact
         </button>
       </div>
-
       {/* Rules Dialog */}
       <Dialog open={showRulesDialog} onOpenChange={setShowRulesDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -598,7 +594,6 @@ export default function Home() {
           </div>
         </DialogContent>
       </Dialog>
-
       {/* Settings Dialog */}
       <Dialog open={showSettingsDialog} onOpenChange={setShowSettingsDialog}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -677,7 +672,6 @@ export default function Home() {
           </div>
         </DialogContent>
       </Dialog>
-
       {/* Bot Tools Dialog */}
       <Dialog open={showBotTools} onOpenChange={setShowBotTools}>
         <DialogContent className="sm:max-w-5xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
@@ -803,7 +797,6 @@ export default function Home() {
           )}
         </DialogContent>
       </Dialog>
-
       {/* Game Modes Dialog */}
       <Dialog open={showGameModes} onOpenChange={setShowGameModes}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -853,7 +846,6 @@ export default function Home() {
           </div>
         </DialogContent>
       </Dialog>
-
       {/* Bot Detail Dialog */}
       <Dialog open={!!selectedBot} onOpenChange={() => setSelectedBot(null)}>
         <DialogContent className="sm:max-w-3xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
@@ -963,7 +955,6 @@ export default function Home() {
           )}
         </DialogContent>
       </Dialog>
-
       {/* Test Daily Puzzle Date Dialog */}
       <Dialog open={showDevCalendar} onOpenChange={setShowDevCalendar}>
         <DialogContent className="sm:max-w-md bg-card border-primary/20">
@@ -981,7 +972,6 @@ export default function Home() {
           </div>
         </DialogContent>
       </Dialog>
-
       {/* Origin Story Dialog */}
       <Dialog open={showOriginStory} onOpenChange={setShowOriginStory}>
         <DialogContent className="sm:max-w-2xl bg-card border-primary/20 max-h-[90vh] overflow-y-auto">
@@ -1023,9 +1013,8 @@ export default function Home() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
     </div>
-  )
+  );
 }
 
 function FeatureCard({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
